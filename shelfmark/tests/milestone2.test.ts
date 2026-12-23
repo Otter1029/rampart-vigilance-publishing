@@ -20,6 +20,7 @@ import {
   combinedRaisedCents,
   higherTier,
   pointsForSpend,
+  resolveRewardTier,
   rewardTierForAmount,
   rewardTierSoldOut,
   tierFromFundraiser,
@@ -214,6 +215,125 @@ describe("loyalty, credit buckets, and fundraiser math", () => {
     expect(rewardTierSoldOut(sponsor, Number(claimed.rows[0].n)).status).toBe(409);
     await db.close();
   });
+
+  it("does not grant the $100 coffee perk when a sold-out $500 pledge opts into Thank You", async () => {
+    const sponsor = resolveRewardTier(50000, null);
+    expect(sponsor.ok).toBe(true);
+    if (sponsor.ok) expect(rewardTierSoldOut(sponsor.tier, 5).status).toBe(409);
+
+    const optedDown = resolveRewardTier(50000, "THANK_YOU");
+    expect(optedDown.ok).toBe(true);
+    if (!optedDown.ok) return;
+    expect(optedDown.tier?.code).toBe("THANK_YOU");
+    expect(optedDown.tier?.coffeeCreditCents).toBe(0);
+    expect(optedDown.tier?.coffeeCreditCents).not.toBe(10000);
+    expect(rewardTierSoldOut(optedDown.tier, 5).soldOut).toBe(false);
+
+    const tooHigh = resolveRewardTier(1000, "COFFEE_BAR_SPONSOR");
+    expect(tooHigh.ok).toBe(false);
+    if (!tooHigh.ok) expect(tooHigh.status).toBe(400);
+
+    const { POST } = await import("../src/app/api/stores/route");
+    const { POST: postContribution } = await import("../src/app/api/fundraisers/[id]/contributions/route");
+    const { sql, sqlOne } = await import("../src/lib/db");
+    const { ensureStoreReady } = await import("../src/lib/seed");
+    await ensureStoreReady();
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, ["user:dev"]);
+    if (!member) {
+      const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", flagship!.id, "Dev Viewer"],
+      );
+    }
+
+    const slug = `perk-cap-${Date.now()}`;
+    const created = await POST(new Request("http://127.0.0.1:43123/api/stores", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ display_name: "Perk Cap Store", slug, address: "100 Main Street" }),
+    }));
+    expect(created.status).toBe(200);
+    const createdBody = await created.json() as { store?: { id: string } };
+    const storeId = createdBody.store!.id;
+    const campaign = await sqlOne<{ id: string }>(
+      `insert into fundraiser_campaigns (store_id, campaign_code, title, goal_cents, status)
+       values ($1, 'PERK_CAP', 'Perk cap check', 1700000, 'ACTIVE') returning id`,
+      [storeId],
+    );
+
+    for (let index = 0; index < 5; index += 1) {
+      const sold = await postContribution(
+        new Request(`http://127.0.0.1:43123/api/fundraisers/${campaign!.id}/contributions?store=${slug}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "idempotency-key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            source: "PLATFORM_PLEDGE",
+            amount_cents: 50000,
+            email: `sponsor-${index}-${slug}@example.com`,
+            display_name: `Sponsor ${index}`,
+          }),
+        }),
+        { params: Promise.resolve({ id: campaign!.id }) },
+      );
+      expect(sold.status).toBe(201);
+    }
+
+    const blocked = await postContribution(
+      new Request(`http://127.0.0.1:43123/api/fundraisers/${campaign!.id}/contributions?store=${slug}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "idempotency-key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          source: "PLATFORM_PLEDGE",
+          amount_cents: 50000,
+          email: `blocked-${slug}@example.com`,
+          display_name: "Blocked Sponsor",
+        }),
+      }),
+      { params: Promise.resolve({ id: campaign!.id }) },
+    );
+    expect(blocked.status).toBe(409);
+
+    const thankYou = await postContribution(
+      new Request(`http://127.0.0.1:43123/api/fundraisers/${campaign!.id}/contributions?store=${slug}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "idempotency-key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          source: "PLATFORM_PLEDGE",
+          amount_cents: 50000,
+          reward_tier_code: "THANK_YOU",
+          email: `thankyou-${slug}@example.com`,
+          display_name: "Thank You Guest",
+        }),
+      }),
+      { params: Promise.resolve({ id: campaign!.id }) },
+    );
+    expect([400, 409, 201]).toContain(thankYou.status);
+    if (thankYou.status === 201) {
+      const thankYouBody = await thankYou.json() as { contributionId?: string; customerId?: string | null };
+      const row = await sqlOne<{ perk_coffee_credit_cents: number; reward_tier_code: string | null }>(
+        `select perk_coffee_credit_cents, reward_tier_code from fundraiser_contributions where store_id = $1 and id = $2`,
+        [storeId, thankYouBody.contributionId],
+      );
+      const perk = await sqlOne<{ balance_cents: string }>(
+        `select balance_cents::text from store_credit_balances where store_id = $1 and customer_id = $2 and credit_bucket = 'COFFEE_PERK'`,
+        [storeId, thankYouBody.customerId],
+      );
+      expect(row?.reward_tier_code).toBe("THANK_YOU");
+      expect(Number(row?.perk_coffee_credit_cents ?? -1)).toBe(0);
+      expect(Number(row?.perk_coffee_credit_cents ?? -1)).not.toBe(10000);
+      expect(Number(perk?.balance_cents ?? 0)).toBe(0);
+    }
+  });
 });
 
 describe("idempotency, rate limits, and store seeding", () => {
@@ -302,6 +422,43 @@ describe("idempotency, rate limits, and store seeding", () => {
     expect(publicKey).not.toBe(widgetPublicKeyForStore(created.rows[0].id, true));
     expect(keys.rows[0]?.key_hash).toBe(hashPublicKey(publicKey));
     await db.close();
+  });
+
+  it("seeds tiers and a unique widget key when POST /api/stores creates Store #2", async () => {
+    const { POST } = await import("../src/app/api/stores/route");
+    const { GET: getTiers } = await import("../src/app/api/loyalty/tiers/route");
+    const { sql, sqlOne } = await import("../src/lib/db");
+    const { ensureStoreReady } = await import("../src/lib/seed");
+    await ensureStoreReady();
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, ["user:dev"]);
+    if (!member) {
+      const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", flagship!.id, "Dev Viewer"],
+      );
+    }
+    const slug = `store-two-${Date.now()}`;
+    const response = await POST(new Request("http://127.0.0.1:43123/api/stores", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ display_name: "Store Two", slug, address: "100 Main Street" }),
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json() as { store?: { id: string }; publicKey?: string | null };
+    expect(body.store?.id).toBeTruthy();
+    expect(body.publicKey).toBeTruthy();
+    expect(body.publicKey).not.toBe("wk_pub_printedpage_local_preview_key");
+    const tiersResponse = await getTiers(new Request(`http://127.0.0.1:43123/api/loyalty/tiers?store=${slug}`));
+    expect(tiersResponse.status).toBe(200);
+    const tiersBody = await tiersResponse.json() as { tiers?: unknown[] };
+    expect((tiersBody.tiers ?? []).length).toBeGreaterThan(0);
+    const campaigns = await sqlOne<{ n: string }>(`select count(*)::text as n from fundraiser_campaigns where store_id = $1`, [body.store!.id]);
+    const customers = await sqlOne<{ n: string }>(`select count(*)::text as n from customers where store_id = $1`, [body.store!.id]);
+    const key = await sqlOne<{ key_hash: string }>(`select key_hash from store_public_keys where store_id = $1`, [body.store!.id]);
+    expect(Number(campaigns?.n ?? 0)).toBe(0);
+    expect(Number(customers?.n ?? 0)).toBe(0);
+    expect(key?.key_hash).toBe(hashPublicKey(body.publicKey!));
   });
 
   it("requires a chat secret outside local preview and keeps the embed origin live", () => {

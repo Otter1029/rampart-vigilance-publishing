@@ -7,8 +7,7 @@ import {
   canRedeem,
   higherTier,
   pointsForSpend,
-  FLAGSHIP_REWARD_TIERS,
-  rewardTierForAmount,
+  resolveRewardTier,
   rewardTierSoldOut,
   tierFromFundraiser,
   tierFromSpend,
@@ -291,9 +290,10 @@ export async function postFundraiserContribution(input: {
     });
     customerId = customer.id;
   }
-  const reward = rewardTierForAmount(input.amountCents);
-  const tierCode = input.rewardTierCode || reward?.code || null;
-  const claimedTier = FLAGSHIP_REWARD_TIERS.find((tier) => tier.code === tierCode) ?? reward;
+  const resolved = resolveRewardTier(input.amountCents, input.rewardTierCode);
+  if (!resolved.ok) return resolved;
+  const reward = resolved.tier;
+  const tierCode = reward?.code ?? null;
   const recorded = await withTransaction(async (query) => {
     await query(
       `select id from fundraiser_campaigns where store_id = $1 and id = $2 for update`,
@@ -301,13 +301,13 @@ export async function postFundraiserContribution(input: {
     );
     const existing = await queryOneSafe(query, input.storeId, input.idempotencyKey);
     if (existing) return { kind: "replay" as const, id: existing.id, customerId: existing.customer_id };
-    if (claimedTier?.limit != null && input.amountCents > 0) {
+    if (reward?.limit != null && input.amountCents > 0) {
       const counted = await query<{ n: string }>(
         `select count(*)::text as n from fundraiser_contributions
          where store_id = $1 and fundraiser_campaign_id = $2 and reward_tier_code = $3 and amount_cents > 0`,
-        [input.storeId, input.campaignId, claimedTier.code],
+        [input.storeId, input.campaignId, reward.code],
       );
-      const availability = rewardTierSoldOut(claimedTier, Number(counted[0]?.n ?? 0));
+      const availability = rewardTierSoldOut(reward, Number(counted[0]?.n ?? 0));
       if (availability.soldOut) return { kind: "sold" as const, error: availability.error || "That reward tier is sold out." };
     }
     const rows = await query<{ id: string }>(

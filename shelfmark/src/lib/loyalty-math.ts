@@ -38,6 +38,22 @@ export function rewardTierForAmount(amountCents: number, tiers: RewardTier[] = F
   return eligible[0] ?? null;
 }
 
+export function resolveRewardTier(
+  amountCents: number,
+  requestedCode?: string | null,
+  tiers: RewardTier[] = FLAGSHIP_REWARD_TIERS,
+): { ok: true; tier: RewardTier | null } | { ok: false; status: 400; error: string } {
+  const earned = rewardTierForAmount(amountCents, tiers);
+  const code = requestedCode?.trim() || "";
+  if (!code) return { ok: true, tier: earned };
+  const requested = tiers.find((tier) => tier.code === code) ?? null;
+  if (!requested) return { ok: false, status: 400, error: "That reward tier is not available." };
+  if (amountCents < requested.amountCents) {
+    return { ok: false, status: 400, error: "That reward tier does not match the pledge amount." };
+  }
+  return { ok: true, tier: requested };
+}
+
 export function rewardTierSoldOut(tier: RewardTier | null, claimed: number): { soldOut: boolean; remaining: number | null; status: 409 | null; error: string | null } {
   if (!tier || tier.limit == null) return { soldOut: false, remaining: null, status: null, error: null };
   const remaining = Math.max(0, tier.limit - claimed);
