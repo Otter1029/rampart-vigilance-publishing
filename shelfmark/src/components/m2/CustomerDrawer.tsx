@@ -19,7 +19,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-export function CustomerDrawer({ open, storeQuery, onClose, onError }: { open: boolean; storeQuery: string; onClose: () => void; onError: (value: string) => void }) {
+export function CustomerDrawer({ open, storeQuery, onClose, onError, onOpened }: { open: boolean; storeQuery: string; onClose: () => void; onError: (value: string) => void; onOpened?: () => void }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -31,6 +31,10 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError }: { open: b
   const [quick, setQuick] = useState({ name: "", contact: "" });
   const [busy, setBusy] = useState(false);
   const intent = useRef("");
+
+  useEffect(() => {
+    if (open) onOpened?.();
+  }, [open, onOpened]);
 
   useEffect(() => {
     if (!open) return;
@@ -112,8 +116,8 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError }: { open: b
             {bucket === "TRADE_IN" && mode === "redeem" ? (
               <label className="field">Used-book subtotal ($)<input value={usedSubtotal} onChange={(event) => setUsedSubtotal(event.target.value)} /></label>
             ) : null}
-            {mode === "redeem" ? <p className="muted">Redeem up to {money(bucketBalance)} from {CREDIT_BUCKET[bucket]}.</p> : null}
-            {overBucket ? <p className="banner">That amount is more than the {CREDIT_BUCKET[bucket]} balance of {money(bucketBalance)}.</p> : null}
+            {mode === "redeem" ? <p className="muted">Max {money(bucketBalance)} from {CREDIT_BUCKET[bucket]}.</p> : null}
+            {overBucket ? <p className="banner">Max {money(bucketBalance)}. That amount is more than the {CREDIT_BUCKET[bucket]} balance.</p> : null}
             <button className="btn copper" type="button" disabled={busy || cents <= 0 || overBucket} onClick={() => {
               if (busy || cents <= 0 || overBucket) return;
               const path = mode === "redeem" ? "redeem" : "grant";

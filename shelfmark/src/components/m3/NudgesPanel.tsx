@@ -1,0 +1,39 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Nudge = { id: string; kind: string; title: string; detail: string; catalog_item_id?: string; channel?: string };
+
+export function NudgesPanel({ storeQuery, onError }: { storeQuery: string; onError: (value: string) => void }) {
+  const [nudges, setNudges] = useState<Nudge[]>([]);
+  useEffect(() => {
+    fetch(`/api/nudges?${storeQuery}`)
+      .then((response) => response.json())
+      .then((data: { nudges?: Nudge[] }) => setNudges(data.nudges ?? []))
+      .catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not load nudges."));
+  }, [onError, storeQuery]);
+  if (nudges.length === 0) return null;
+  return (
+    <section className="card" style={{ marginBottom: 14 }}>
+      <h2>Nudges</h2>
+      {nudges.slice(0, 6).map((nudge) => (
+        <div key={nudge.id} className="banner">
+          <strong>{nudge.title}</strong>
+          {nudge.channel ? <span className="pill"> {nudge.channel}</span> : null}
+          <div className="muted">{nudge.detail}</div>
+          {nudge.kind === "LOW_STOCK" && nudge.catalog_item_id ? (
+            <button className="btn" type="button" onClick={() => {
+              fetch(`/api/nudges/draft-po?${storeQuery}`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ catalog_item_id: nudge.catalog_item_id }),
+              }).catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not add the draft PO."));
+            }}>Add to DRAFT PO</button>
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
+}
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

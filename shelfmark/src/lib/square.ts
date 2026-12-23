@@ -71,10 +71,13 @@ export async function pushCatalogToSquare(storeId: string): Promise<{ pushed: nu
     square_item_id: string | null;
     square_variation_id: string | null;
     square_catalog_version: string | null;
+    item_type: string;
+    track_inventory_in_square: boolean;
   }>(
-    `select id, title, sku, isbn_13, upc, retail_price_cents, square_item_id, square_variation_id, square_catalog_version::text
+    `select id, title, sku, isbn_13, upc, retail_price_cents, square_item_id, square_variation_id, square_catalog_version::text,
+            item_type, track_inventory_in_square
      from catalog_items
-     where store_id = $1 and archived_at is null and qty_on_hand > 0
+     where store_id = $1 and archived_at is null and qty_on_hand > 0 and is_sample = false
      order by title
      limit 100`,
     [storeId],
@@ -104,7 +107,7 @@ export async function pushCatalogToSquare(storeId: string): Promise<{ pushed: nu
                   item.retail_price_cents === null
                     ? undefined
                     : { amount: item.retail_price_cents, currency: "USD" },
-                track_inventory: true,
+                track_inventory: item.item_type === "coffee_beverage" ? false : item.track_inventory_in_square,
               },
             },
           ],

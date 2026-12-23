@@ -37,6 +37,24 @@ async function seedIfEmpty(): Promise<void> {
     [store.id],
   );
   const count = await sqlOne<{ n: string }>(`select count(*)::text as n from catalog_items where store_id = $1`, [store.id]);
+  if (!settings?.sample_cleared) {
+    await sql(
+      `insert into catalog_items (
+        store_id, item_type, sku, title, retail_price_cents, cost_cents, qty_on_hand, shelf_section, shelf_bin,
+        track_inventory_in_square, metadata_source, is_sample, notes
+      ) values ($1,'coffee_beverage','COF-DRIP-12','Sample · Drip Coffee',350,40,0,'COF','COF-01-A',false,'manual',true,'Sample data. Clear before the real floor scan.')
+      on conflict (store_id, sku) do nothing`,
+      [store.id],
+    );
+  }
+  await sql(
+    `insert into catalog_items (
+      store_id, item_type, sku, title, retail_price_cents, qty_on_hand, shelf_section, shelf_bin,
+      track_inventory_in_square, metadata_source, is_sample, notes
+    ) values ($1,'coffee_beverage','COF-HOUSE-12','House drip coffee',350,0,'COF','COF-01-A',false,'manual',false,'Made-to-order drink. Square does not track this count.')
+    on conflict (store_id, sku) do nothing`,
+    [store.id],
+  );
   if (settings?.sample_cleared || Number(count?.n ?? 0) > 0) return;
 
   const samples = [
@@ -116,6 +134,19 @@ async function seedIfEmpty(): Promise<void> {
       reorder_point: 6,
       shelf_section: "COOLER",
       shelf_bin: "COOLER-A",
+      condition_grade: null,
+      online_eligible: false,
+      estimated_online_net_cents: null,
+    },
+    {
+      item_type: "coffee_beverage",
+      sku: "COF-DRIP-12",
+      title: "Sample · Drip Coffee",
+      retail_price_cents: 350,
+      cost_cents: 40,
+      qty_on_hand: 0,
+      shelf_section: "COF",
+      shelf_bin: "COF-01-A",
       condition_grade: null,
       online_eligible: false,
       estimated_online_net_cents: null,
@@ -236,5 +267,25 @@ export async function clearSampleData(storeId: string): Promise<void> {
   await sql(`delete from inventory_ledger where store_id = $1 and catalog_item_id in (select id from catalog_items where store_id = $1 and is_sample)`, [storeId]);
   await sql(`delete from catalog_items where store_id = $1 and is_sample`, [storeId]);
   await sql(`update store_settings set sample_cleared = true, updated_at = now() where store_id = $1`, [storeId]);
+}
+
+export async function restoreSampleData(storeId: string): Promise<void> {
+  await sql(`update store_settings set sample_cleared = false, updated_at = now() where store_id = $1`, [storeId]);
+  const samples = await sqlOne<{ n: string }>(
+    `select count(*)::text as n from catalog_items where store_id = $1 and is_sample = true`,
+    [storeId],
+  );
+  if (Number(samples?.n ?? 0) > 0) return;
+  await sql(
+    `insert into catalog_items (
+      store_id, item_type, sku, isbn_13, title, author, condition_grade, shelf_section, shelf_bin,
+      retail_price_cents, qty_on_hand, metadata_source, is_sample, notes
+    ) values
+      ($1,'book_new','9781416591061','9781416591061','Sample · Empire of the Summer Moon','S. C. Gwynne','NEW','NEW-TEXANA','NEW-TEXANA-01',1899,2,'manual',true,'Sample data. Clear before the real floor scan.'),
+      ($1,'coffee_beverage','COF-DRIP-12',null,'Sample · Drip Coffee',null,null,'COF','COF-01-A',350,0,'manual',true,'Sample data. Clear before the real floor scan.')
+    on conflict (store_id, sku) do nothing`,
+    [storeId],
+  );
+  await sql(`update catalog_items set track_inventory_in_square = false where store_id = $1 and sku = 'COF-DRIP-12'`, [storeId]);
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

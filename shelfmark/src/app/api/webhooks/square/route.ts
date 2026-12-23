@@ -1,8 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
-import { writeLedger } from "@/lib/inventory";
 import { loadSquareConfig, verifySquareSignature } from "@/lib/square";
 import { ingestSquareLoyaltyEvent } from "@/lib/square-loyalty";
+import { reconcileInventoryCount } from "@/lib/square-recon";
 
 export const dynamic = "force-dynamic";
 
@@ -66,29 +66,17 @@ export async function POST(request: Request) {
     ],
   );
 
-  if (store && eventType === "inventory.count.updated" && first.state === "IN_STOCK" && typeof first.catalog_object_id === "string") {
+  if (eventType === "inventory.count.updated") {
     const qty = typeof first.quantity === "string" ? Number(first.quantity) : Number(first.quantity ?? NaN);
-    const item = await sqlOne<{ id: string; qty_on_hand: number; online_status: string }>(
-      `select id, qty_on_hand, online_status from catalog_items where store_id = $1 and square_variation_id = $2`,
-      [store.id, first.catalog_object_id],
-    );
-    if (item && Number.isFinite(qty)) {
-      const delta = qty - item.qty_on_hand;
-      await sql(`update catalog_items set qty_on_hand = $3, updated_at = now() where store_id = $1 and id = $2`, [store.id, item.id, qty]);
-      if (delta !== 0) {
-        await writeLedger({
-          storeId: store.id,
-          itemId: item.id,
-          delta,
-          after: qty,
-          reason: "SQUARE_WEBHOOK_SYNC",
-          actor: "square",
-        });
-      }
-      if (qty === 0 && item.online_status === "LISTED_LIVE") {
-        await sql(`update catalog_items set online_status = 'DELIST_REQUIRED', updated_at = now() where store_id = $1 and id = $2`, [store.id, item.id]);
-      }
-    }
+    await reconcileInventoryCount({
+      storeId: store?.id ?? null,
+      locationId,
+      variationId: typeof first.catalog_object_id === "string" ? first.catalog_object_id : null,
+      quantity: Number.isFinite(qty) ? qty : null,
+      state: typeof first.state === "string" ? first.state : null,
+      referenceId: typeof first.reference_id === "string" ? first.reference_id : null,
+      eventId,
+    });
   }
 
   if (store && eventType !== "inventory.count.updated") {

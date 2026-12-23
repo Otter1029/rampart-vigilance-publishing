@@ -63,6 +63,7 @@ button, input, select, textarea { font: inherit; }
   border-radius: 999px;
   padding: 8px 14px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .nav button.active, .btn.primary {
@@ -130,8 +131,57 @@ th { color: var(--muted); font-weight: 600; }
 .pill-approved, .pill-ordered, .pill-queued_for_weekly_order { background: #e4eef8; color: #1d4a73; }
 .pill-submitted, .pill-partially_received, .pill-notified { background: #efe7d8; color: #5c4a32; }
 .pill-canceled, .pill-expired_shelved { background: #f3e4e1; color: #7a3030; }
+.floor-pills, .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bay-pill, .queue-pill, .camera-toggle, .mobile-nav button, .floor-scan .btn { min-height: 48px; min-width: 48px; touch-action: manipulation; }
+.queue-pill.ready { background: #eef6f1; }
+.queue-pill.amber { background: #fff1d6; }
+.sheet { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
+.code-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.viewfinder { position: relative; min-height: 180px; max-height: 220px; }
+.viewfinder video, .camera video { width: 100%; max-height: 180px; object-fit: cover; }
+.reticle { pointer-events: none; position: absolute; inset: 18% 17%; border: 2px solid rgba(255,255,255,0.85); border-radius: 8px; }
+.camera .hint { color: #f7f3ea; padding: 6px 10px; margin: 0; font-size: 0.85rem; }
+.scan-toast { position: sticky; bottom: 76px; display: flex; justify-content: space-between; gap: 8px; align-items: center; background: #1e4636; color: white; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.cheat-sheet { background: white; color: black; width: min(800px, 100%); margin: 24px auto; padding: 24px; max-height: calc(100dvh - 48px); overflow: auto; }
+.cheat-sheet h1 { font-size: 1.45rem; margin: 0 0 8px; }
+.cheat-sheet h2 { font-size: 1.15rem; margin: 16px 0 6px; }
+.cheat-sheet li { margin: 4px 0; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+.drawer { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.mobile-nav { display: none; }
+.topbar { padding-top: max(16px, env(safe-area-inset-top)); }
+.store-select { max-width: 220px; margin-top: 6px; }
+
 @media print {
-  .topbar, .nav, footer, .banner:not(.print-receipt), .no-print { display: none !important; }
+  .topbar, .nav, .mobile-nav, footer, .banner:not(.print-receipt), .no-print { display: none !important; }
+  body * { visibility: hidden; }
+  .cheat-sheet, .cheat-sheet * { visibility: visible; }
+  .drawer-backdrop { position: static; background: white; }
+  .cheat-sheet { position: absolute; left: 0; top: 0; margin: 0; padding: 0; width: 100%; max-height: none; overflow: visible; }
+  body { background: white; }
+}
+
+@media (max-width: 767px) {
+  .nav { display: none; }
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    background: #efe7d8;
+    border-top: 1px solid var(--line);
+    padding: 6px 6px max(12px, env(safe-area-inset-bottom));
+  }
+  .mobile-nav button { border: 0; background: transparent; min-height: 48px; }
+  .mobile-nav button.active { color: var(--forest); font-weight: 700; }
+  input, select, textarea { font-size: 16px; }
+  main { padding: 12px 12px 88px; }
+  main, .card, .banner, .fund-strip { max-width: 100%; }
+  .topbar { padding: 10px 14px; gap: 8px; }
+  .fund-strip .btn { width: 100%; }
 }
 .row-actions { display: flex; gap: 4px; }
 .cover { width: 72px; height: 104px; object-fit: cover; border-radius: 6px; background: #efe7d8; }
@@ -160,7 +210,8 @@ footer {
 .credit-total { font-size: 1.8rem; font-variant-numeric: tabular-nums; margin: 8px 0; }
 .thermo { height: 16px; background: #efe7d8; border-radius: 999px; overflow: hidden; }
 .thermo span { display: block; height: 100%; background: var(--forest); }
-.fund-strip { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.fund-strip { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; max-width: 100%; }
+.fund-strip .btn, .banner .btn { max-width: 100%; white-space: normal; }
 .nav .btn { min-height: 44px; }
 
 @media (max-width: 860px) {
