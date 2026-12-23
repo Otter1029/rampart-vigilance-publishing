@@ -30,6 +30,7 @@ export type CatalogExportRow = {
   online_net_floor_cents?: number | null;
   cover_url?: string | null;
   image_urls?: string[] | null;
+  buyer_condition_note?: string | null;
   archived_at: string | null;
   track_inventory_in_square: boolean;
   price_variable: boolean;
@@ -259,7 +260,7 @@ export function amazonCsv(items: CatalogExportRow[]): string {
       gone ? 0 : item.qty_on_hand,
       item.item_type === "book_used" ? amazonCondition(item.condition_grade) : "11",
       gone ? "d" : "a",
-      (item.condition_notes || listingCopy(item)).slice(0, 2000),
+      (item.buyer_condition_note || item.condition_notes || listingCopy(item)).slice(0, 2000),
       item.author ?? "",
       item.subtitle ? `${item.title}: ${item.subtitle}` : item.title,
       item.publisher ?? "",
@@ -320,7 +321,7 @@ export function ebayCsv(items: CatalogExportRow[], location = "Ingram, TX"): str
         gone ? 0 : item.qty_on_hand,
         listingImages(item).join("|"),
         ebayCondition(item.condition_grade, item.item_type),
-        item.condition_notes ?? "",
+        item.buyer_condition_note || item.condition_notes || "",
         listingCopy(item),
         "FixedPrice",
         "GTC",
@@ -383,7 +384,7 @@ export function abebooksCsv(items: CatalogExportRow[]): string {
       abeAuthor(item.author),
       centsToDollars(item.online_list_price_cents),
       gone ? 0 : item.qty_on_hand,
-      item.condition_notes || listingCopy(item),
+      item.buyer_condition_note || item.condition_notes || listingCopy(item),
       abeBinding(item.binding ?? null),
       abeCondition(item.condition_grade, item.item_type),
       item.publisher ?? "",

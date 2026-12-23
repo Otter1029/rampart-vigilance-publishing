@@ -4,6 +4,7 @@ import { decryptSecret } from "@/lib/secrets";
 import { loadSquareConfig, verifySquareSignature } from "@/lib/square";
 import { ingestSquareLoyaltyEvent } from "@/lib/square-loyalty";
 import { reconcileInventoryCount } from "@/lib/square-recon";
+import { quarantineSquareWebhook } from "@/lib/webhook-quarantine";
 
 export const dynamic = "force-dynamic";
 
@@ -62,13 +63,27 @@ export async function POST(request: Request) {
 
   const existing = await sqlOne(`select id from square_webhook_events where square_event_id = $1`, [eventId]);
   if (existing) return Response.json({ ok: true, duplicate: true });
+  const quarantined = await sqlOne(`select id from square_webhook_quarantine where square_event_id = $1`, [eventId]);
+  if (quarantined) return Response.json({ ok: true, duplicate: true, quarantined: true });
+
+  if (!store) {
+    const reason = !locationId ? "MALFORMED_ROUTING" : "UNMAPPED_LOCATION";
+    await quarantineSquareWebhook({
+      eventId,
+      eventType,
+      locationId,
+      reason,
+      payload,
+    });
+    return Response.json({ ok: true, quarantined: true, reason });
+  }
 
   await sql(
     `insert into square_webhook_events (
       store_id, square_event_id, event_type, square_location_id, catalog_object_id, inventory_state, quantity, signature_valid, payload
     ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
     [
-      store?.id ?? null,
+      store.id,
       eventId,
       eventType,
       locationId,
@@ -83,7 +98,7 @@ export async function POST(request: Request) {
   if (eventType === "inventory.count.updated") {
     const qty = typeof first.quantity === "string" ? Number(first.quantity) : Number(first.quantity ?? NaN);
     await reconcileInventoryCount({
-      storeId: store?.id ?? null,
+      storeId: store.id,
       locationId,
       variationId: typeof first.catalog_object_id === "string" ? first.catalog_object_id : null,
       quantity: Number.isFinite(qty) ? qty : null,
@@ -93,7 +108,7 @@ export async function POST(request: Request) {
     });
   }
 
-  if (store && eventType !== "inventory.count.updated") {
+  if (eventType !== "inventory.count.updated") {
     try {
       await ingestSquareLoyaltyEvent(store.id, eventType, payload);
     } catch (error) {

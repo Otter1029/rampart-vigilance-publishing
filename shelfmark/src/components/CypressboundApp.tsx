@@ -21,6 +21,9 @@ import { WebsiteSocialsCard } from "./m5/WebsiteSocialsCard";
 import { EmbedStudioScreen } from "./m5/EmbedStudioScreen";
 import { ShareStudioScreen } from "./m5/ShareStudioScreen";
 import { BrandingSettingsCard } from "./m6/BrandingSettingsCard";
+import { IntegrationsCutoverCard } from "./m7/IntegrationsCutoverCard";
+import { CatalogImportExportCard } from "./m7/CatalogImportExportCard";
+import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
@@ -403,6 +406,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         ) : null}
         {boot && (screen === "floor" || screen === "trade") ? <FundraiserCounterStrip storeQuery={storeQuery} onOpenCustomer={() => setCustomerOpen(true)} /> : null}
         {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={() => markChecklist({ floor_scan: true })} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
+        {boot && screen === "floor" ? <BarcodeLabelCard storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "floor" ? <NudgesPanel storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} receiptFooter={boot.branding?.receipt_footer || boot.store.address} onChanged={() => { markChecklist({ trade_in: true }); reload(); }} onError={setError} /> : null}
         {boot && screen === "inbox" ? <InboxScreen storeQuery={storeQuery} onError={(value) => { markChecklist({ inbox_customer: true }); setError(value); }} /> : null}
@@ -992,6 +996,7 @@ function SellScreen({ storeQuery, boot, onError, onPreview }: { storeQuery: stri
         <p>Delist alerts waiting: {boot.stats.delist}</p>
         {(settings?.log ?? []).length === 0 ? <p className="muted">No Square sync events yet.</p> : null}
       </section>
+      <CatalogImportExportCard storeQuery={storeQuery} onError={onError} onChanged={() => undefined} />
       <div onClick={onPreview}>
         <SquareSyncWizard storeId={boot.store.id} onError={onError} />
         <p className="muted">Webhook path: <code>{settings?.webhookPath ?? "/api/webhooks/square"}</code>. Count differences stay in the reconciliation queue until a manager resolves them.</p>
@@ -1167,6 +1172,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
     <div className="grid-2">
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
+      <IntegrationsCutoverCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <section className="card">
         <h2>Store and Square</h2>
         <p className="muted">The app runs without Square credentials. CSV export stays available. Tokens are stored on the server and never shown back in full.</p>

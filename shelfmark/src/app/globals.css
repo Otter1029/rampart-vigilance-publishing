@@ -255,6 +255,12 @@ footer {
   .camera-toggle { width: 100%; }
 }
 
+.rapid-scan-input { outline: 2px solid var(--gold); background: #fffdf8; }
+.cutover-grid p, .import-report p, .export-report p { margin: 6px 0; }
+.quarantine-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.label-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 10px; }
+.label-chip { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; }
+.label-chip strong, .label-chip span { display: block; font-size: 0.78rem; }
 .channel-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .channel-pills a { border: 1px solid var(--gold); color: var(--forest); border-radius: 999px; padding: 6px 12px; text-decoration: none; background: #fffdf8; }
 .upload-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; border-radius: 999px; }

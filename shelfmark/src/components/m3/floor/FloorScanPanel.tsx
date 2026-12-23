@@ -58,6 +58,9 @@ export function FloorScanPanel({
   const [vintage, setVintage] = useState({ title: "", author: "", price: "500", year: "", binding: "", hold: false, isbn: "" });
   const [cameraError, setCameraError] = useState("");
   const [mode, setMode] = useState<"bay" | "lookup">("bay");
+  const [rapid, setRapid] = useState(true);
+  const [duplicateNote, setDuplicateNote] = useState("");
+  const lastScan = useRef<{ key: string; at: number } | null>(null);
 
   const refreshQueue = useCallback(async () => {
     const next = await listPendingScans(storeId);
@@ -82,6 +85,7 @@ export function FloorScanPanel({
           store_id: storeId,
           scans: pending.map((row) => ({
             idempotency_key: row.idempotency_key,
+            client_scan_id: row.idempotency_key,
             action: "COUNT_ADD",
             raw_barcode: row.raw_barcode,
             normalized_isbn13: row.normalized_isbn13,
@@ -129,7 +133,7 @@ export function FloorScanPanel({
     if (mode === "lookup") {
       onLookup?.(raw);
       setCode("");
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
       return;
     }
     const dispatched = dispatcher.current.accept({ raw_barcode: raw, source, captured_at: new Date().toISOString() });
@@ -140,6 +144,18 @@ export function FloorScanPanel({
       return;
     }
     if (dispatched.nonIsbnUpc) onError("Non-ISBN UPC — check inside front cover for 978 barcode.");
+    else if (dispatched.code_type === "PLU") {
+      setToast({ key: `plu-${dispatched.raw_barcode}`, text: `PLU ${dispatched.raw_barcode} · matching shelf item or sending to review` });
+    } else if (!dispatched.normalized_isbn13 && dispatched.code_type !== "UNBARCODED") {
+      onError("Non-ISBN / non-PLU code. Type the shelf SKU or use No Barcode / Vintage.");
+    }
+    const scanKey = dispatched.normalized_isbn13 || dispatched.raw_barcode;
+    if (lastScan.current && lastScan.current.key === scanKey && Date.now() - lastScan.current.at > 800) {
+      setDuplicateNote(`Duplicate scan · ${scanKey} was already counted this session. Undo the last scan if this was the same copy.`);
+    } else {
+      setDuplicateNote("");
+    }
+    lastScan.current = { key: scanKey, at: Date.now() };
     const scan: PendingScan = {
       idempotency_key: crypto.randomUUID(),
       store_id: storeId,
@@ -208,6 +224,18 @@ export function FloorScanPanel({
     window.localStorage.setItem(`cypressbound-shelf-${storeId}`, shelf);
     setBayCount(0);
   }, [shelf, storeId]);
+
+  useEffect(() => {
+    if (!rapid) return;
+    const lock = () => {
+      const active = document.activeElement;
+      if (active && (active.tagName === "TEXTAREA" || active.tagName === "SELECT" || (active.tagName === "INPUT" && active !== inputRef.current))) return;
+      inputRef.current?.focus({ preventScroll: true });
+    };
+    lock();
+    const timer = window.setInterval(lock, 800);
+    return () => window.clearInterval(timer);
+  }, [rapid]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -294,12 +322,14 @@ export function FloorScanPanel({
   return (
     <section className="card floor-scan">
       <h2>Scan the floor</h2>
+      <p className="muted">HID rapid-scan stays locked on the barcode field for USB and Bluetooth scanners. ISBN-10, ISBN-13, UPC, and PLU 4100–4499 are accepted. Enter ends each scan.</p>
       <div className="floor-pills">
         <button className="btn bay-pill" type="button" onClick={() => setPickerOpen((value) => !value)}>Bay: {shelf}</button>
         <button className={`btn queue-pill ${pending || !online ? "amber" : "ready"}`} type="button" onClick={() => setQueueOpen(true)}>
           {online && pending === 0 ? "Online · Synced" : `${online ? "Online" : "Offline"} · ${pending} queued`}
         </button>
         <button className="btn" type="button" onClick={() => setMuted((value) => !value)}>{muted ? "Unmute" : "Mute"}</button>
+        <button className={rapid ? "btn primary" : "btn"} type="button" onClick={() => { setRapid((value) => !value); inputRef.current?.focus({ preventScroll: true }); }}>{rapid ? "Rapid-scan locked" : "Enable rapid-scan"}</button>
       </div>
       <p className="muted">Bay Count ({shelf}): {bayCount} scanned. Pending Sync: {pending}.</p>
       {pickerOpen ? (
@@ -316,11 +346,11 @@ export function FloorScanPanel({
         </div>
       ) : null}
       <div className="toolbar">
-        <button className={mode === "bay" ? "btn primary" : "btn"} type="button" onClick={() => { setMode("bay"); inputRef.current?.focus(); }}>Add to Bay</button>
-        <button className={mode === "lookup" ? "btn primary" : "btn"} type="button" onClick={() => { setMode("lookup"); inputRef.current?.focus(); }}>Look Up</button>
+        <button className={mode === "bay" ? "btn primary" : "btn"} type="button" onClick={() => { setMode("bay"); inputRef.current?.focus({ preventScroll: true }); }}>Add to Bay</button>
+        <button className={mode === "lookup" ? "btn primary" : "btn"} type="button" onClick={() => { setMode("lookup"); inputRef.current?.focus({ preventScroll: true }); }}>Look Up</button>
       </div>
-      <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void queueScan(code, "manual"); setCode(""); inputRef.current?.focus(); }}>
-        <input ref={inputRef} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type ISBN, UPC, or SKU" inputMode="numeric" autoFocus />
+      <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void queueScan(code, "manual"); setCode(""); inputRef.current?.focus({ preventScroll: true }); }}>
+        <input ref={inputRef} className={rapid ? "rapid-scan-input" : undefined} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type ISBN, UPC, PLU, or SKU" inputMode="numeric" autoFocus />
         <button className="btn primary camera-toggle" type="button" onClick={() => { setCameraError(""); setCameraOpen((value) => !value); }}>{cameraOpen ? "Close camera" : "Camera Scan"}</button>
       </form>
       <button className="btn" type="button" onClick={() => setVintageOpen(true)}>No Barcode / Vintage</button>
@@ -337,6 +367,7 @@ export function FloorScanPanel({
           </div>
         </div>
       ) : null}
+      {duplicateNote ? <p className="banner" role="status">{duplicateNote}</p> : null}
       {toast ? (
         <div className="scan-toast" role="status" aria-live="polite">
           <span>{toast.text}</span>

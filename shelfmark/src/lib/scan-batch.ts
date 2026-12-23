@@ -8,6 +8,7 @@ import { isUuid } from "./http";
 
 export type ScanBatchItem = {
   idempotency_key?: string;
+  client_scan_id?: string;
   action?: string;
   raw_barcode?: string;
   normalized_isbn13?: string | null;
@@ -48,6 +49,9 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
   if (!isUuid(key)) {
     return { idempotency_key: key, status: "REJECTED", review_reason: "CONFLICT" };
   }
+  const clientScanId = typeof scan.client_scan_id === "string" && scan.client_scan_id.trim()
+    ? scan.client_scan_id.trim().slice(0, 80)
+    : key;
   const existing = await sqlOne<{
     sync_status: string;
     catalog_item_id: string | null;
@@ -55,8 +59,9 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
     review_reason: string | null;
   }>(
     `select sync_status, catalog_item_id, qty_on_hand, review_reason
-     from floor_scan_events where store_id = $1 and idempotency_key = $2`,
-    [storeId, key],
+     from floor_scan_events
+     where store_id = $1 and (idempotency_key = $2 or client_scan_id = $3)`,
+    [storeId, key, clientScanId],
   );
   if (existing) {
     return {
@@ -76,12 +81,12 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
   const source = scan.source === "camera" || scan.source === "hid_wedge" || scan.source === "manual" ? scan.source : "manual";
 
   if (normalized.rejected) {
-    await insertScanEvent(storeId, key, raw, normalized.normalized_isbn13, normalized.code_type, qty, shelf.bin, source, actor, "REJECTED", "CONFLICT", null, null);
+    await insertScanEvent(storeId, key, clientScanId, raw, normalized.normalized_isbn13, normalized.code_type, qty, shelf.bin, source, actor, "REJECTED", "CONFLICT", null, null);
     return { idempotency_key: key, status: "REJECTED", review_reason: "CONFLICT" };
   }
 
   if (normalized.code_type === "UNBARCODED") {
-    await insertScanEvent(storeId, key, "UNBARCODED", null, "UNBARCODED", qty, shelf.bin, source, actor, "NEEDS_REVIEW", "UNBARCODED_TOTE", null, null);
+    await insertScanEvent(storeId, key, clientScanId, "UNBARCODED", null, "UNBARCODED", qty, shelf.bin, source, actor, "NEEDS_REVIEW", "UNBARCODED_TOTE", null, null);
     return { idempotency_key: key, status: "NEEDS_REVIEW", review_reason: "UNBARCODED_TOTE" };
   }
 
@@ -90,7 +95,7 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
   const local = await sqlOne<{ id: string; item_type: string; qty_on_hand: number; title: string }>(
     `select id, item_type, qty_on_hand, title from catalog_items
      where store_id = $1 and archived_at is null
-       and (isbn_13 = $2 or upc = $3 or sku = $3)
+       and (isbn_13 = $2 or upc = $3 or sku = $3 or plu = $3)
      order by qty_on_hand desc, created_at desc
      limit 1`,
     [storeId, isbn, lookupCode],
@@ -102,7 +107,7 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
       storeId, local.id, next, shelf.section, shelf.bin,
     ]);
     await writeLedger({ storeId, itemId: local.id, delta: qty, after: next, reason: "ADJUSTMENT", actor, notes: "Floor scan +1" });
-    await insertScanEvent(storeId, key, raw, isbn, normalized.code_type, qty, shelf.bin, source, actor, "SYNCED", null, local.id, next);
+    await insertScanEvent(storeId, key, clientScanId, raw, isbn, normalized.code_type, qty, shelf.bin, source, actor, "SYNCED", null, local.id, next);
     return { idempotency_key: key, status: "SYNCED", catalog_item_id: local.id, qty_on_hand: next, title: local.title };
   }
 
@@ -148,7 +153,7 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
     const duplicate = onHand + 1 >= cap && onHand >= 1;
     const status = miss || duplicate ? "NEEDS_REVIEW" : "SYNCED";
     const reason = miss ? "METADATA_MISS" : duplicate ? "DUPLICATE_CAP_HIT" : null;
-    await insertScanEvent(storeId, key, raw, isbn, normalized.code_type, qty, shelf.bin, source, actor, status, reason, created?.id ?? null, created?.qty_on_hand ?? 1);
+    await insertScanEvent(storeId, key, clientScanId, raw, isbn, normalized.code_type, qty, shelf.bin, source, actor, status, reason, created?.id ?? null, created?.qty_on_hand ?? 1);
     return {
       idempotency_key: key,
       status,
@@ -159,13 +164,14 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
     };
   }
 
-  await insertScanEvent(storeId, key, raw, null, normalized.code_type, qty, shelf.bin, source, actor, "NEEDS_REVIEW", "METADATA_MISS", local?.id ?? null, local?.qty_on_hand ?? null);
+  await insertScanEvent(storeId, key, clientScanId, raw, null, normalized.code_type, qty, shelf.bin, source, actor, "NEEDS_REVIEW", "METADATA_MISS", local?.id ?? null, local?.qty_on_hand ?? null);
   return { idempotency_key: key, status: "NEEDS_REVIEW", review_reason: "METADATA_MISS", catalog_item_id: local?.id ?? null, qty_on_hand: local?.qty_on_hand ?? null };
 }
 
 async function insertScanEvent(
   storeId: string,
   key: string,
+  clientScanId: string,
   raw: string,
   isbn: string | null,
   codeType: string,
@@ -180,9 +186,9 @@ async function insertScanEvent(
 ): Promise<void> {
   await sql(
     `insert into floor_scan_events (
-      store_id, idempotency_key, raw_barcode, normalized_isbn13, code_type, qty_delta, shelf_code, source, scanned_by, sync_status, review_reason, catalog_item_id, qty_on_hand
-    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-    [storeId, key, raw, isbn, codeType, qty, shelf, source, actor, status, reason, itemId, qtyOnHand],
+      store_id, idempotency_key, client_scan_id, raw_barcode, normalized_isbn13, code_type, qty_delta, shelf_code, source, scanned_by, sync_status, review_reason, catalog_item_id, qty_on_hand
+    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    [storeId, key, clientScanId, raw, isbn, codeType, qty, shelf, source, actor, status, reason, itemId, qtyOnHand],
   );
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

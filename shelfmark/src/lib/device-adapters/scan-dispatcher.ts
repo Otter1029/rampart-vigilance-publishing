@@ -26,7 +26,7 @@ export class ScanDispatcher {
     if (event.key === "Enter" || event.key === "Tab") {
       const value = this.buffer;
       this.buffer = "";
-      return value.length >= 8 ? value : null;
+      return value.length >= 4 ? value : null;
     }
     if (event.key.length !== 1) return null;
     if (this.buffer && event.timeStamp - this.lastStroke > 50) this.buffer = "";

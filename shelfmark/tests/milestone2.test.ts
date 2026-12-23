@@ -37,7 +37,7 @@ const tiers: LoyaltyTierRule[] = [
 
 async function migratedDb() {
   const db = new PGlite();
-  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql", "006_widget_key_plain.sql", "007_m3_square_sync_and_api.sql", "008_m4_customer_portal.sql", "009_m4_app_role_grants.sql", "010_m5_website_social_embeds.sql", "011_m5_channel_rls_writes.sql", "012_m6_white_label.sql"]) {
+  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql", "006_widget_key_plain.sql", "007_m3_square_sync_and_api.sql", "008_m4_customer_portal.sql", "009_m4_app_role_grants.sql", "010_m5_website_social_embeds.sql", "011_m5_channel_rls_writes.sql", "012_m6_white_label.sql", "013_m7_store_cutover_and_exports.sql"]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
   return db;

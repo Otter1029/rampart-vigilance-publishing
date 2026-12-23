@@ -2,6 +2,7 @@
 import { requireSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { abebooksCsv, amazonCsv, ebayCsv, ingramCsv, squareCsv, type CatalogExportRow } from "@/lib/exports";
+import { exportedCellsAreSafe } from "@/lib/export-validate";
 import { csvResponse, isUuid, json } from "@/lib/http";
 import { loadSquareConfig } from "@/lib/square";
 
@@ -14,21 +15,25 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   const items = await sql<CatalogExportRow>(
     `select sku, title, subtitle, author, isbn_13, isbn_10, upc, item_type, condition_grade, retail_price_cents, cost_cents, qty_on_hand,
             reorder_point, notes, condition_notes, publisher, publication_year, binding, online_eligible, online_channels, online_status,
-            online_sku, online_list_price_cents, estimated_online_net_cents, online_net_floor_cents, cover_url, image_urls,
+            online_sku, online_list_price_cents, estimated_online_net_cents, online_net_floor_cents, cover_url, image_urls, buyer_condition_note,
             archived_at::text, track_inventory_in_square, price_variable, square_item_id, square_variation_id, is_sample
      from catalog_items where store_id = $1 and archived_at is null`,
     [session.store.id],
   );
   const square = await loadSquareConfig(session.store.id);
+  const safeCsv = (filename: string, body: string, contentType?: string) => {
+    if (!exportedCellsAreSafe(body)) return json({ error: "Export blocked because a cell failed formula-injection checks." }, 500);
+    return csvResponse(filename, body, contentType);
+  };
   if (kind === "square") {
-    return csvResponse(
+    return safeCsv(
       "square-item-library.csv",
       squareCsv(square.locationName, items, session.store.square_tax_name, session.store.tax_rate_bps),
     );
   }
-  if (kind === "amazon") return csvResponse("amazon-listings.tsv", amazonCsv(items), "text/tab-separated-values; charset=utf-8");
-  if (kind === "ebay") return csvResponse("ebay-listings.csv", ebayCsv(items, "Ingram, TX"));
-  if (kind === "abebooks") return csvResponse("abebooks-listings.tsv", abebooksCsv(items), "text/tab-separated-values; charset=utf-8");
+  if (kind === "amazon") return safeCsv("amazon-listings.tsv", amazonCsv(items), "text/tab-separated-values; charset=utf-8");
+  if (kind === "ebay") return safeCsv("ebay-listings.csv", ebayCsv(items, "Ingram, TX"));
+  if (kind === "abebooks") return safeCsv("abebooks-listings.tsv", abebooksCsv(items), "text/tab-separated-values; charset=utf-8");
   if (kind === "ingram") {
     const poId = new URL(request.url).searchParams.get("po") ?? "";
     if (!poId) return json({ error: "Choose a purchase order to export." }, 400);

@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { isbn10ToIsbn13, isValidIsbn10, isValidIsbn13 } from "./isbn";
 
-export type FloorCodeType = "ISBN_13" | "ISBN_10" | "UPC_A" | "EAN_13" | "UNBARCODED";
+export type FloorCodeType = "ISBN_13" | "ISBN_10" | "UPC_A" | "EAN_13" | "PLU" | "UNBARCODED";
 
 export type FloorScan = {
   raw_barcode: string;
@@ -29,6 +29,9 @@ export function normalizeFloorScan(rawInput: string): FloorScan {
     return { raw_barcode: "UNBARCODED", normalized_isbn13: null, code_type: "UNBARCODED", rejected: false, reason: null, nonIsbnUpc: false };
   }
   const compact = stripBooklandAddon(raw);
+  if (/^4[1-4]\d{2}$/.test(compact)) {
+    return { raw_barcode: raw, normalized_isbn13: null, code_type: "PLU", rejected: false, reason: null, nonIsbnUpc: false };
+  }
   if (!compact || compact.length < 8 || compact.length > 18) {
     return { raw_barcode: raw, normalized_isbn13: null, code_type: "EAN_13", rejected: true, reason: "Barcode length is outside 8 to 18 characters.", nonIsbnUpc: false };
   }
