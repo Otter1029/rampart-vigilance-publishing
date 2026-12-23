@@ -1,6 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
-import { decryptSecret } from "@/lib/secrets";
 import { loadSquareConfig, verifySquareSignature } from "@/lib/square";
 import { ingestSquareLoyaltyEvent } from "@/lib/square-loyalty";
 import { reconcileInventoryCount } from "@/lib/square-recon";
@@ -17,17 +16,6 @@ export async function POST(request: Request) {
   }
   const signature = request.headers.get("x-square-hmacsha256-signature");
   const notificationUrl = process.env.SQUARE_WEBHOOK_NOTIFICATION_URL?.trim() || new URL(request.url).toString();
-  const envKey = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY?.trim() || "";
-  const storedKeys = envKey
-    ? []
-    : (await sql<{ square_webhook_signature_key: string | null }>(
-      `select square_webhook_signature_key from store_settings where square_webhook_signature_key is not null`,
-    )).map((row) => decryptSecret(row.square_webhook_signature_key)).filter((value): value is string => Boolean(value));
-  const candidateKeys = envKey ? [envKey] : storedKeys;
-  const verifiedEarly = candidateKeys.some((key) => verifySquareSignature(key, notificationUrl, raw, signature));
-  if (!verifiedEarly) {
-    return Response.json({ error: "Signature not verified" }, { status: 403 });
-  }
 
   let payload: Record<string, unknown> = {};
   try {
@@ -51,8 +39,15 @@ export async function POST(request: Request) {
   const store = locationId
     ? await sqlOne<{ id: string }>(`select id from stores where square_location_id = $1`, [locationId])
     : null;
-  const config = store ? await loadSquareConfig(store.id) : null;
-  const signatureKey = envKey || config?.webhookKey || "";
+  const flagship = store
+    ? null
+    : await sqlOne<{ id: string }>(`select id from stores where is_flagship = true limit 1`);
+  const config = store
+    ? await loadSquareConfig(store.id)
+    : flagship
+      ? await loadSquareConfig(flagship.id)
+      : null;
+  const signatureKey = config?.webhookKey || "";
   const signatureValid = signatureKey
     ? verifySquareSignature(signatureKey, notificationUrl, raw, signature)
     : false;
