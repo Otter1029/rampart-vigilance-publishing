@@ -3,7 +3,7 @@ import { canApprove } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { isUuid, json, readJson, text } from "@/lib/http";
 import { requireStaffStore } from "@/lib/staff-store";
-import { listOpenQuarantine, loadQuarantine } from "@/lib/webhook-quarantine";
+import { listOpenQuarantine, loadQuarantine, quarantineVisibleToStore } from "@/lib/webhook-quarantine";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ async function requireManagerStore(request: Request, mutation = false) {
 export async function GET(request: Request) {
   const session = await requireManagerStore(request);
   if (session instanceof Response) return session;
-  const events = await listOpenQuarantine();
+  const events = await listOpenQuarantine(session.storeId);
   return json({
     events: events.map((event) => ({
       id: event.id,
@@ -37,17 +37,39 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   const id = text(body.id);
   if (!isUuid(id)) return json({ error: "Choose a quarantined webhook event." }, 400);
-  const event = await loadQuarantine(id);
-  if (!event || event.status !== "OPEN") return json({ error: "That quarantined event is no longer open." }, 404);
+  const event = await loadQuarantine(id, session.storeId);
+  if (!event) {
+    const hidden = await sqlOne<{ id: string; store_id: string | null; mapped_store_id: string | null }>(
+      `select id, store_id, mapped_store_id from square_webhook_quarantine where id = $1`,
+      [id],
+    );
+    if (hidden && !quarantineVisibleToStore(hidden, session.storeId, false)) {
+      return json({ error: "That quarantined event is not available to this store." }, 403);
+    }
+    return json({ error: "That quarantined event is no longer open." }, 404);
+  }
+  if (event.status !== "OPEN") return json({ error: "That quarantined event is no longer open." }, 404);
 
   const action = text(body.action).toLowerCase();
   if (action === "dismiss") {
-    await sql(
+    const dismissed = await sqlOne<{ id: string }>(
       `update square_webhook_quarantine
-          set status = 'DISMISSED', reviewed_by = $2, reviewed_at = now(), review_note = $3, updated_at = now()
-        where id = $1`,
-      [id, session.userSub, text(body.note) || "Dismissed after review"],
+          set status = 'DISMISSED', reviewed_by = $3, reviewed_at = now(), review_note = $4, updated_at = now()
+        where id = $1
+          and status = 'OPEN'
+          and (
+            store_id = $2
+            OR mapped_store_id = $2
+            OR (
+              store_id IS NULL
+              AND mapped_store_id IS NULL
+              AND EXISTS (SELECT 1 FROM stores s WHERE s.id = $2 AND s.is_flagship = true)
+            )
+          )
+        returning id`,
+      [id, session.storeId, session.userSub, text(body.note) || "Dismissed after review"],
     );
+    if (!dismissed) return json({ error: "That quarantined event is not available to this store." }, 403);
     return json({ ok: true, status: "DISMISSED" });
   }
   if (action !== "map") return json({ error: "Choose map or dismiss." }, 400);
@@ -62,19 +84,31 @@ export async function POST(request: Request) {
     }
   }
 
+  const mapped = await sqlOne<{ id: string }>(
+    `update square_webhook_quarantine
+        set status = 'MAPPED', store_id = $2, mapped_store_id = $2, reviewed_by = $3, reviewed_at = now(),
+            review_note = $4, updated_at = now()
+      where id = $1
+        and status = 'OPEN'
+        and (
+          store_id = $2
+          OR mapped_store_id = $2
+          OR (
+            store_id IS NULL
+            AND mapped_store_id IS NULL
+            AND EXISTS (SELECT 1 FROM stores s WHERE s.id = $2 AND s.is_flagship = true)
+          )
+        )
+      returning id`,
+    [id, session.storeId, session.userSub, text(body.note) || "Mapped to this store"],
+  );
+  if (!mapped) return json({ error: "That quarantined event is not available to this store." }, 403);
   await sql(
     `insert into square_webhook_events (
       store_id, square_event_id, event_type, square_location_id, signature_valid, payload
     ) values ($1,$2,$3,$4,true,$5::jsonb)
     on conflict (square_event_id) do nothing`,
     [session.storeId, event.square_event_id, event.event_type, event.square_location_id, JSON.stringify(event.payload ?? {})],
-  );
-  await sql(
-    `update square_webhook_quarantine
-        set status = 'MAPPED', mapped_store_id = $2, reviewed_by = $3, reviewed_at = now(),
-            review_note = $4, updated_at = now()
-      where id = $1`,
-    [id, session.storeId, session.userSub, text(body.note) || "Mapped to this store"],
   );
   return json({ ok: true, status: "MAPPED", store_id: session.storeId });
 }

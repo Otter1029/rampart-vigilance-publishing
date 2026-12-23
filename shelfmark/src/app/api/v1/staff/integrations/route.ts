@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { canApprove } from "@/lib/auth";
 import { sqlOne } from "@/lib/db";
+import { countOpenQuarantine } from "@/lib/webhook-quarantine";
 import { embedOrigin } from "@/lib/embed-origin";
 import { json } from "@/lib/http";
 import { loadSquareConfig } from "@/lib/square";
@@ -22,9 +23,7 @@ export async function GET(request: Request) {
     `select count(*)::text as n from square_tax_mappings where store_id = $1 and square_tax_id is not null`,
     [session.storeId],
   );
-  const openQuarantine = await sqlOne<{ n: string }>(
-    `select count(*)::text as n from square_webhook_quarantine where status = 'OPEN'`,
-  );
+  const openQuarantine = await countOpenQuarantine(session.storeId);
   const environment = (square.environment || "sandbox").toUpperCase() === "PRODUCTION" ? "PRODUCTION" : "SANDBOX";
   const locationMapped = Boolean(store?.square_location_id || square.locationId);
   const taxMapped = Number(tax?.n ?? 0) > 0;
@@ -58,7 +57,7 @@ export async function GET(request: Request) {
         ? "Google Books is available as an optional lookup after Open Library."
         : "No Google Books key is set. Lookups stay on the $0 Open Library fallback.",
     },
-    quarantine_open: Number(openQuarantine?.n ?? 0),
+    quarantine_open: openQuarantine,
   });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

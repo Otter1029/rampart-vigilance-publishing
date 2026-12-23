@@ -25,4 +25,8 @@ export function setTenantContext(context: TenantContext): void {
   }
   storage.enterWith({ userSub: context.userSub, storeId: context.storeId });
 }
+
+export function clearTenantContext(): void {
+  storage.enterWith(undefined as unknown as TenantContext);
+}
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

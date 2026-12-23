@@ -11,6 +11,7 @@ import { normalizeFloorScan } from "../src/lib/floor-scan";
 import { applyScanBatch } from "../src/lib/scan-batch";
 import { ensureStoreReady } from "../src/lib/seed";
 import { sql, sqlOne } from "../src/lib/db";
+import { clearTenantContext } from "../src/lib/tenant-context";
 import { quarantineSquareWebhook } from "../src/lib/webhook-quarantine";
 
 async function migratedDb() {
@@ -29,6 +30,7 @@ async function migratedDb() {
     "011_m5_channel_rls_writes.sql",
     "012_m6_white_label.sql",
     "013_m7_store_cutover_and_exports.sql",
+    "014_m7_scan_idempotency_and_quarantine_scope.sql",
   ]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
@@ -159,6 +161,162 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
       [store!.id],
     );
     expect(copies?.n).toBe("1");
+    expect(second[0]?.already_processed).toBe(true);
+  });
+
+  it("deduplicates eight concurrent floor scans that share one client_scan_id", async () => {
+    await ensureStoreReady();
+    const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 and store_id = $2`, ["user:dev", store!.id]);
+    if (!member) {
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", store!.id, "Dev Viewer"],
+      );
+    }
+    const isbn = "9780140449136";
+    const clientScanId = `scan-race-${crypto.randomUUID()}`;
+    const before = await sqlOne<{ copies: string; units: string }>(
+      `select count(*)::text as copies, coalesce(sum(qty_on_hand),0)::text as units
+         from catalog_items
+        where store_id = $1 and isbn_13 = $2 and item_type = 'book_used' and archived_at is null`,
+      [store!.id, isbn],
+    );
+    const { POST } = await import("../src/app/api/v1/inventory/scans/batch/route");
+    const responses = await Promise.all(Array.from({ length: 8 }, () => POST(new Request("http://127.0.0.1:43123/api/v1/inventory/scans/batch", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "127.0.0.1:43123",
+        origin: "http://127.0.0.1:43123",
+        "x-store-id": store!.id,
+        "idempotency-key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        scans: [{
+          idempotency_key: crypto.randomUUID(),
+          client_scan_id: clientScanId,
+          raw_barcode: isbn,
+          qty_delta: 1,
+          shelf_code: "TEX-01-A",
+          source: "hid_wedge",
+        }],
+      }),
+    }))));
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 500)).toEqual([]);
+    expect(statuses.every((status) => status === 200 || status === 202)).toBe(true);
+    const bodies = await Promise.all(responses.map((response) => response.json() as Promise<{
+      data?: { results?: Array<{ status: string; already_processed?: boolean }> };
+    }>));
+    const replayed = bodies.filter((body) => body.data?.results?.[0]?.already_processed === true);
+    expect(replayed.length).toBeGreaterThanOrEqual(7);
+    clearTenantContext();
+    const after = await sqlOne<{ copies: string; units: string }>(
+      `select count(*)::text as copies, coalesce(sum(qty_on_hand),0)::text as units
+         from catalog_items
+        where store_id = $1 and isbn_13 = $2 and item_type = 'book_used' and archived_at is null`,
+      [store!.id, isbn],
+    );
+    expect(Number(after?.copies ?? 0) - Number(before?.copies ?? 0)).toBe(1);
+    expect(Number(after?.units ?? 0) - Number(before?.units ?? 0)).toBe(1);
+    const events = await sqlOne<{ n: string }>(
+      `select count(*)::text as n from floor_scan_events where store_id = $1 and client_scan_id = $2`,
+      [store!.id, clientScanId],
+    );
+    expect(events?.n).toBe("1");
+    clearTenantContext();
+  }, 30000);
+
+  it("keeps unmapped Square quarantine events off a second tenant store", async () => {
+    clearTenantContext();
+    await ensureStoreReady();
+    const flagship = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 and store_id = $2`, ["user:dev", flagship!.id]);
+    if (!member) {
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", flagship!.id, "Dev Viewer"],
+      );
+    }
+    const storeB = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address, is_flagship)
+       values ($1,'Store B','Store B','100 Test Street', false)
+       returning id`,
+      [`store-b-${crypto.randomUUID().slice(0, 8)}`],
+    );
+    await sql(`insert into store_settings (store_id) values ($1)`, [storeB!.id]);
+    await sql(
+      `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+      ["user:dev", storeB!.id, "Store B Owner"],
+    );
+    const storeBSlug = await sqlOne<{ slug: string }>(`select slug from stores where id = $1`, [storeB!.id]);
+    await quarantineSquareWebhook({
+      eventId: `evt-p1-open-${crypto.randomUUID()}`,
+      eventType: "inventory.count.updated",
+      locationId: "UNKNOWN-LOC-P1",
+      reason: "UNMAPPED_LOCATION",
+      payload: { event_id: "evt-p1-open" },
+    });
+    await quarantineSquareWebhook({
+      eventId: `evt-p1-dismiss-${crypto.randomUUID()}`,
+      eventType: "payment.updated",
+      locationId: null,
+      reason: "MALFORMED_ROUTING",
+      payload: { event_id: "evt-p1-dismiss" },
+    });
+    const openRows = await sql<{ id: string; square_event_id: string }>(
+      `select id, square_event_id from square_webhook_quarantine
+        where status = 'OPEN' and store_id is null and square_location_id in ('UNKNOWN-LOC-P1')
+           or (status = 'OPEN' and store_id is null and reason = 'MALFORMED_ROUTING' and square_event_id like 'evt-p1-dismiss-%')
+        order by received_at desc`,
+    );
+    expect(openRows.length).toBeGreaterThanOrEqual(2);
+    const mapTarget = openRows.find((row) => row.square_event_id.startsWith("evt-p1-open-"));
+    const dismissTarget = openRows.find((row) => row.square_event_id.startsWith("evt-p1-dismiss-"));
+    expect(mapTarget).toBeTruthy();
+    expect(dismissTarget).toBeTruthy();
+
+    const { GET: healthGet } = await import("../src/app/api/v1/staff/integrations/route");
+    const storeBHealth = await healthGet(new Request(`http://127.0.0.1:43123/api/v1/staff/integrations?store=${storeBSlug!.slug}`));
+    expect(storeBHealth.status).toBe(200);
+    expect(await storeBHealth.json()).toMatchObject({ quarantine_open: 0 });
+
+    const { GET: listQuarantine, POST: reviewQuarantine } = await import("../src/app/api/v1/staff/webhooks/quarantine/route");
+    const storeBList = await listQuarantine(new Request(`http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=${storeBSlug!.slug}`));
+    expect(storeBList.status).toBe(200);
+    const storeBListed = await storeBList.json() as { events: Array<{ id: string }> };
+    expect(storeBListed.events).toEqual([]);
+
+    const mapped = await reviewQuarantine(new Request(`http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=${storeBSlug!.slug}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: mapTarget!.id, action: "map" }),
+    }));
+    expect([403, 404]).toContain(mapped.status);
+    const dismissed = await reviewQuarantine(new Request(`http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=${storeBSlug!.slug}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: dismissTarget!.id, action: "dismiss" }),
+    }));
+    expect([403, 404]).toContain(dismissed.status);
+
+    clearTenantContext();
+    const stillOpen = await sql<{ id: string; status: string; store_id: string | null }>(
+      `select id, status, store_id from square_webhook_quarantine where id in ($1, $2) order by id`,
+      [mapTarget!.id, dismissTarget!.id],
+    );
+    expect(stillOpen).toHaveLength(2);
+    expect(stillOpen.every((row) => row.status === "OPEN" && row.store_id == null)).toBe(true);
+
+    const flagshipHealth = await healthGet(new Request("http://127.0.0.1:43123/api/v1/staff/integrations?store=the-printed-page-ingram"));
+    expect(flagshipHealth.status).toBe(200);
+    const flagshipBody = await flagshipHealth.json() as { quarantine_open: number };
+    expect(flagshipBody.quarantine_open).toBeGreaterThanOrEqual(2);
+    const flagshipList = await listQuarantine(new Request("http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=the-printed-page-ingram"));
+    const flagshipListed = await flagshipList.json() as { events: Array<{ id: string }> };
+    expect(flagshipListed.events.some((event) => event.id === mapTarget!.id)).toBe(true);
+    expect(flagshipListed.events.some((event) => event.id === dismissTarget!.id)).toBe(true);
   });
 
   it("isolates quarantined webhooks across tenants under FORCE RLS", async () => {
