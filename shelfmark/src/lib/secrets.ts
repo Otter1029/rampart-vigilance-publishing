@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 const PREFIX = "enc:v1:";
 
@@ -8,7 +8,8 @@ function secretsKey(): Buffer | null {
   if (!raw) return null;
   if (/^[0-9a-f]{64}$/i.test(raw)) return Buffer.from(raw, "hex");
   const buf = Buffer.from(raw, "base64");
-  return buf.length === 32 ? buf : null;
+  if (buf.length === 32) return buf;
+  return createHash("sha256").update(raw).digest();
 }
 
 export function encryptSecret(plain: string): string {
