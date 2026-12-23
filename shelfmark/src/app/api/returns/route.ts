@@ -1,8 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertWritable, requireSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
-import { intOrNull, json, readJson, text } from "@/lib/http";
-import { allocateCode, writeLedger, yyyymm } from "@/lib/inventory";
+import { intOrNull, isUuid, json, readJson, text } from "@/lib/http";
+import { adjustQuantity, allocateCode, writeLedger, yyyymm } from "@/lib/inventory";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const body = await readJson(request);
   const vendorId = text(body.vendor_id);
+  if (!isUuid(vendorId)) return json({ error: "Choose a vendor." }, 400);
   const vendor = await sqlOne(`select id from vendors where store_id = $1 and id = $2`, [session.store.id, vendorId]);
   if (!vendor) return json({ error: "Choose a vendor." }, 400);
   const qty = Math.max(1, intOrNull(body.qty) ?? 1);
@@ -47,6 +48,7 @@ export async function PATCH(request: Request) {
   if (blocked) return blocked;
   const body = await readJson(request);
   const id = text(body.id);
+  if (!isUuid(id)) return json({ error: "Return not found." }, 404);
   const status = text(body.status);
   const rma = text(body.rma_number);
   const current = await sqlOne<{ catalog_item_id: string | null; qty: number; status: string }>(
@@ -55,7 +57,7 @@ export async function PATCH(request: Request) {
   );
   if (!current) return json({ error: "Return not found." }, 404);
   if (["SHIPPED", "CREDIT_PENDING", "CREDITED"].includes(status) && !rma && current.status !== "SHIPPED") {
-    const existing = await sqlOne<{ rma_number: string | null }>(`select rma_number from vendor_returns where id = $1`, [id]);
+    const existing = await sqlOne<{ rma_number: string | null }>(`select rma_number from vendor_returns where store_id = $1 and id = $2`, [session.store.id, id]);
     if (!existing?.rma_number) return json({ error: "Record the RMA number before marking a return shipped." }, 400);
   }
   await sql(
@@ -69,14 +71,9 @@ export async function PATCH(request: Request) {
       current.catalog_item_id,
     ]);
     if (item) {
-      const next = Math.max(0, item.qty_on_hand - current.qty);
-      const delta = next - item.qty_on_hand;
-      await sql(`update catalog_items set qty_on_hand = $3, updated_at = now() where store_id = $1 and id = $2`, [
-        session.store.id,
-        current.catalog_item_id,
-        next,
-      ]);
-      if (delta !== 0) {
+      const delta = -Math.min(item.qty_on_hand, current.qty);
+      const next = await adjustQuantity(session.store.id, current.catalog_item_id, delta);
+      if (next !== null && delta !== 0) {
         await writeLedger({
           storeId: session.store.id,
           itemId: current.catalog_item_id,

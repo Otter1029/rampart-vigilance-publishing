@@ -14,6 +14,7 @@ type Store = {
   square_location_name: string;
   square_location_id: string | null;
   tax_rate_bps: number;
+  square_tax_name?: string;
 };
 
 type Item = {
@@ -75,6 +76,7 @@ type TradeLine = {
   cover_url: string;
   metadata_source: string;
   list_cents: number;
+  list_price_assumed: boolean;
   condition_grade: string;
   buyback_category: string;
   accepted: boolean;
@@ -82,17 +84,44 @@ type TradeLine = {
   creditCents: number;
   cashCents: number;
   shelfPriceCents: number;
+  stickerLabel: string;
   note: string;
   wishlists: Array<{ request_id: string; customer_name: string; preferred_contact: string }>;
+};
+
+type Receipt = {
+  buybackNumber: string;
+  seller: string;
+  payout: string;
+  creditCents: number;
+  cashCents: number;
+  acceptedCount: number;
+  lines: Array<{ title: string; creditCents: number; cashCents: number; accepted: boolean }>;
 };
 
 const money = (cents: number | null | undefined) =>
   cents === null || cents === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
+const REQUEST_LABEL: Record<string, string> = {
+  NEW_REQUEST: "New request",
+  QUEUED_FOR_WEEKLY_ORDER: "Queued for order",
+  ORDERED: "Ordered",
+  ARRIVED_HOLD_SHELF: "On hold shelf",
+  NOTIFIED: "Notified",
+  PICKED_UP: "Picked up",
+  EXPIRED_SHELVED: "Expired, shelved",
+  CANCELED: "Canceled",
+};
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string; onboarding?: boolean; flagshipOpen?: boolean };
+  if (!response.ok) {
+    const error = new Error(data.error || `Request failed (${response.status})`) as Error & { onboarding?: boolean; flagshipOpen?: boolean };
+    error.onboarding = data.onboarding;
+    error.flagshipOpen = data.flagshipOpen;
+    throw error;
+  }
   return data;
 }
 
@@ -101,19 +130,42 @@ export function ShelfmarkApp() {
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [error, setError] = useState("");
   const [storeSlug, setStoreSlug] = useState("");
+  const [onboarding, setOnboarding] = useState<{ flagshipOpen: boolean } | null>(null);
+  const [checklistOpen, setChecklistOpen] = useState(true);
 
   const reload = useCallback(async (slug?: string) => {
     const query = slug || storeSlug ? `?store=${encodeURIComponent(slug || storeSlug)}` : "";
-    const data = await api<Bootstrap>(`/api/bootstrap${query}`);
-    setBoot(data);
-    setStoreSlug(data.store.slug);
+    try {
+      const data = await api<Bootstrap>(`/api/bootstrap${query}`);
+      setBoot(data);
+      setStoreSlug(data.store.slug);
+      setOnboarding(null);
+      setError("");
+    } catch (err) {
+      const failure = err as Error & { onboarding?: boolean; flagshipOpen?: boolean };
+      if (failure.onboarding) {
+        setOnboarding({ flagshipOpen: Boolean(failure.flagshipOpen) });
+        setBoot(null);
+        setError("");
+        return;
+      }
+      throw err;
+    }
   }, [storeSlug]);
 
   useEffect(() => {
     reload().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the store."));
   }, [reload]);
 
+  useEffect(() => {
+    setChecklistOpen(window.localStorage.getItem("shelfmark-checklist-dismissed") !== "1");
+  }, []);
+
   const storeQuery = boot ? `store=${encodeURIComponent(boot.store.slug)}` : "";
+
+  if (onboarding) {
+    return <OnboardingScreen flagshipOpen={onboarding.flagshipOpen} onDone={() => reload()} />;
+  }
 
   return (
     <div className="shell">
@@ -146,11 +198,20 @@ export function ShelfmarkApp() {
       <main>
         {error ? <div className="banner">{error}</div> : null}
         {boot?.viewer.stage === "preview" ? <div className="banner">Preview is read-only. Open the published app to save scans, trade-ins, and orders.</div> : null}
+        {boot && checklistOpen ? (
+          <div className="banner checklist">
+            <strong>First shift:</strong> 1. Scan the floor → 2. Buy used books → 3. Export to Square
+            <button className="btn" style={{ marginLeft: 10 }} type="button" onClick={() => {
+              window.localStorage.setItem("shelfmark-checklist-dismissed", "1");
+              setChecklistOpen(false);
+            }}>Dismiss</button>
+          </div>
+        ) : null}
         {boot && boot.stats.samples > 0 ? (
           <div className="banner">
-            Sample floor is loaded and labeled Sample. Clear it before scanning real Ingram inventory.
+            Sample floor is loaded and labeled Sample. Clear it before scanning real Ingram inventory. Sample rows stay out of Square and marketplace files.
             <button className="btn copper" style={{ marginLeft: 10 }} type="button" onClick={() => {
-              api("/api/sample", { method: "POST" }).then(() => reload()).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not clear sample data."));
+              api(`/api/sample?${storeQuery}`, { method: "POST" }).then(() => reload()).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not clear sample data."));
             }}>Clear sample data / start clean floor scan</button>
           </div>
         ) : null}
@@ -163,6 +224,41 @@ export function ShelfmarkApp() {
       <footer>
         © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. Shelfmark is proprietary bookstore software. Flagship deployment: The Printed Page, Ingram, TX.
       </footer>
+    </div>
+  );
+}
+
+function OnboardingScreen({ flagshipOpen, onDone }: { flagshipOpen: boolean; onDone: () => void }) {
+  const [form, setForm] = useState({ display_name: "", slug: "", address: "" });
+  const [error, setError] = useState("");
+  return (
+    <div className="shell">
+      <header className="topbar"><div className="brand"><strong>Shelfmark</strong><span>Create a store to continue</span></div></header>
+      <main>
+        <section className="card">
+          <h2>Create store</h2>
+          <p className="muted">This account is not a member of any store. Create a new store, or claim the flagship only if it has no owner yet.</p>
+          {error ? <div className="banner">{error}</div> : null}
+          {flagshipOpen ? (
+            <button className="btn primary" type="button" onClick={() => {
+              api("/api/onboarding", { method: "POST", body: JSON.stringify({ action: "claim-flagship" }) })
+                .then(onDone)
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not claim the flagship."));
+            }}>Claim The Printed Page</button>
+          ) : null}
+          <div className="fields" style={{ marginTop: 12 }}>
+            <label className="field">Store name<input value={form.display_name} onChange={(event) => setForm({ ...form, display_name: event.target.value })} /></label>
+            <label className="field">Slug<input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="second-store" /></label>
+            <label className="field span">Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
+          </div>
+          <button className="btn" type="button" onClick={() => {
+            api("/api/onboarding", { method: "POST", body: JSON.stringify({ action: "create", ...form }) })
+              .then(onDone)
+              .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not create the store."));
+          }}>Create store</button>
+        </section>
+      </main>
+      <footer>© 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.</footer>
     </div>
   );
 }
@@ -188,6 +284,8 @@ function FloorScreen({ storeQuery, stats, onChanged, onError }: { storeQuery: st
     cost: "",
     retail: "",
     online_eligible: false,
+    online_channel: "AMZ",
+    online_price: "",
     cover_url: "",
     category: "",
     metadata_source: "manual",
@@ -246,6 +344,7 @@ function FloorScreen({ storeQuery, stats, onChanged, onError }: { storeQuery: st
           qty_on_hand: Number(form.qty_on_hand || 1),
           cost_cents: form.cost ? Math.round(Number(form.cost) * 100) : null,
           retail_price_cents: form.retail ? Math.round(Number(form.retail) * 100) : null,
+          online_list_price_cents: form.online_price ? Math.round(Number(form.online_price) * 100) : (form.retail ? Math.round(Number(form.retail) * 100) : null),
         }),
       });
       setLookup(null);
@@ -303,7 +402,13 @@ function FloorScreen({ storeQuery, stats, onChanged, onError }: { storeQuery: st
                   <div className="muted">On hand: {lookup.onHand} · Source: {form.metadata_source.replaceAll("_", " ")}</div>
                 </div>
               </div>
-              {lookup.local.length ? <p>Already in this store: {lookup.local.map((item) => `${item.sku} (${item.qty_on_hand})`).join(", ")}</p> : <p className="muted">Not in this store yet. Confirm the fields and add it.</p>}
+              {lookup.local.length ? (
+                <p>Already in this store: {lookup.local.map((item) => `${item.sku} (${item.qty_on_hand})`).join(", ")}
+                  {lookup.local[0] && lookup.local[0].item_type !== "book_used" ? (
+                    <button className="btn primary" style={{ marginLeft: 8 }} type="button" onClick={() => void adjust(lookup.local[0].id, "adjust", 1)}>+1 to existing</button>
+                  ) : null}
+                </p>
+              ) : <p className="muted">Not in this store yet. Confirm the fields and add it.</p>}
             </div>
             <div className="fields">
               <label className="field">Item type
@@ -337,14 +442,26 @@ function FloorScreen({ storeQuery, stats, onChanged, onError }: { storeQuery: st
                   <option value="yes">Eligible for online sale</option>
                 </select>
               </label>
+              {form.online_eligible ? (
+                <>
+                  <label className="field">Online channel
+                    <select value={form.online_channel} onChange={(event) => setForm({ ...form, online_channel: event.target.value })}>
+                      <option value="AMZ">Amazon only</option>
+                      <option value="EBY">eBay only</option>
+                      <option value="ABE">AbeBooks only</option>
+                    </select>
+                  </label>
+                  <label className="field">Online list price<input value={form.online_price} onChange={(event) => setForm({ ...form, online_price: event.target.value })} placeholder={form.retail || "Separate from shelf price"} /></label>
+                </>
+              ) : null}
               <button className="btn primary" type="button" onClick={() => void saveItem()}>Add to inventory</button>
             </div>
           </div>
-        ) : null}
+        ) : <p className="muted">Scan a barcode to look up a title, then add it to the floor.</p>}
       </section>
       <section className="card" style={{ marginTop: 14 }}>
         <div className="toolbar">
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title, author, SKU, ISBN" />
+          <input className="search-wide" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title, author, SKU, ISBN" />
           <select value={type} onChange={(event) => setType(event.target.value)}>
             <option value="">All types</option>
             <option value="book_new">New books</option>
@@ -352,6 +469,7 @@ function FloorScreen({ storeQuery, stats, onChanged, onError }: { storeQuery: st
             <option value="convenience_packaged">Convenience</option>
           </select>
         </div>
+        {items.length === 0 ? <p className="muted">No titles on the floor yet. Scan the first book above.</p> : null}
         <table>
           <thead><tr><th>Item</th><th>SKU</th><th>Condition</th><th>Shelf</th><th>Qty</th><th>Retail</th><th></th></tr></thead>
           <tbody>
@@ -384,38 +502,45 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
   const [payout, setPayout] = useState("STORE_CREDIT");
   const [cashApproved, setCashApproved] = useState(false);
   const [lines, setLines] = useState<TradeLine[]>([]);
-  const [receipt, setReceipt] = useState("");
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
 
   const totals = useMemo(() => ({
-    credit: lines.filter((line) => line.accepted).reduce((sum, line) => sum + line.creditCents, 0),
-    cash: lines.filter((line) => line.accepted).reduce((sum, line) => sum + line.cashCents, 0),
+    credit: payout === "CASH_EXCEPTION" ? 0 : lines.filter((line) => line.accepted).reduce((sum, line) => sum + line.creditCents, 0),
+    cash: payout === "CASH_EXCEPTION" ? lines.filter((line) => line.accepted).reduce((sum, line) => sum + line.cashCents, 0) : 0,
     accepted: lines.filter((line) => line.accepted).length,
     rejected: lines.filter((line) => !line.accepted).length,
-  }), [lines]);
+  }), [lines, payout]);
 
   async function requote(next: TradeLine[]) {
-    const data = await api<{ quotes: Array<{ creditCents: number; cashCents: number; shelfPriceCents: number; note: string; onHand: number; wishlists: TradeLine["wishlists"]; accepted: boolean }> }>(
-      `/api/trade-in?${storeQuery}`,
-      { method: "POST", body: JSON.stringify({ action: "quote", lines: next }) },
-    );
-    setLines(next.map((line, index) => ({
-      ...line,
-      creditCents: data.quotes[index]?.creditCents ?? 0,
-      cashCents: data.quotes[index]?.cashCents ?? 0,
-      shelfPriceCents: data.quotes[index]?.shelfPriceCents ?? 0,
-      note: data.quotes[index]?.note ?? "",
-      onHand: data.quotes[index]?.onHand ?? 0,
-      wishlists: data.quotes[index]?.wishlists ?? [],
-      accepted: line.condition_grade === "REJECT_DONATE" ? false : line.accepted,
-    })));
+    try {
+      const data = await api<{ quotes: Array<{ creditCents: number; cashCents: number; shelfPriceCents: number; note: string; onHand: number; wishlists: TradeLine["wishlists"]; accepted: boolean; listPriceAssumed: boolean; sticker: { label: string } }> }>(
+        `/api/trade-in?${storeQuery}`,
+        { method: "POST", body: JSON.stringify({ action: "quote", lines: next }) },
+      );
+      setLines(next.map((line, index) => ({
+        ...line,
+        creditCents: data.quotes[index]?.creditCents ?? 0,
+        cashCents: data.quotes[index]?.cashCents ?? 0,
+        shelfPriceCents: data.quotes[index]?.shelfPriceCents ?? 0,
+        stickerLabel: data.quotes[index]?.sticker?.label ?? "",
+        note: data.quotes[index]?.note ?? "",
+        onHand: data.quotes[index]?.onHand ?? 0,
+        wishlists: data.quotes[index]?.wishlists ?? [],
+        list_price_assumed: data.quotes[index]?.listPriceAssumed ?? line.list_price_assumed,
+        accepted: line.condition_grade === "REJECT_DONATE" ? false : line.accepted,
+      })));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Could not re-quote the batch.");
+    }
   }
 
   async function scan(value: string) {
     try {
       const data = await api<Lookup>(`/api/lookup?${storeQuery}`, { method: "POST", body: JSON.stringify({ code: value }) });
       const meta = data.metadata;
+      const assumed = !meta?.list_price_cents;
       const line: TradeLine = {
         code: value,
         isbn_13: data.normalized.isbn13 || "",
@@ -427,6 +552,7 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
         cover_url: meta?.cover_url || "",
         metadata_source: meta?.metadata_source || "manual",
         list_cents: meta?.list_price_cents || 1500,
+        list_price_assumed: assumed,
         condition_grade: "VG",
         buyback_category: data.suggestedCategory || "OTHER",
         accepted: true,
@@ -434,6 +560,7 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
         creditCents: 0,
         cashCents: 0,
         shelfPriceCents: 0,
+        stickerLabel: "",
         note: "",
         wishlists: data.wishlists,
       };
@@ -447,11 +574,19 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
 
   async function acceptBatch() {
     try {
-      const data = await api<{ buybackNumber: string; creditCents: number; cashCents: number; acceptedCount: number }>(`/api/trade-in?${storeQuery}`, {
+      const data = await api<{ buybackNumber: string; creditCents: number; cashCents: number; acceptedCount: number; receipts: Receipt["lines"] }>(`/api/trade-in?${storeQuery}`, {
         method: "POST",
         body: JSON.stringify({ seller_display_name: seller, payout_method: payout, cash_approved: cashApproved, lines }),
       });
-      setReceipt(`${data.buybackNumber}: ${data.acceptedCount} accepted. Store credit ${money(data.creditCents)}. Cash ${money(data.cashCents)}.`);
+      setReceipt({
+        buybackNumber: data.buybackNumber,
+        seller,
+        payout,
+        creditCents: data.creditCents,
+        cashCents: data.cashCents,
+        acceptedCount: data.acceptedCount,
+        lines: data.receipts,
+      });
       setLines([]);
       onChanged();
     } catch (err) {
@@ -468,10 +603,12 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
           <button className="btn primary" type="submit">Add to batch</button>
           <CameraScan onCode={(value) => void scan(value)} />
         </form>
+        {lines.length === 0 ? <p className="muted">Scan a used book to start this buy.</p> : null}
         {lines.map((line, index) => (
           <div key={`${line.code}-${index}`} className="card" style={{ marginBottom: 8 }}>
             <strong>{line.title}</strong>
-            <div className="muted">{line.author} · on hand {line.onHand} · shelf {money(line.shelfPriceCents)}</div>
+            <div className="muted">{line.author} · on hand {line.onHand} · shelf {money(line.shelfPriceCents)} · {line.stickerLabel || "Sticker pending"}</div>
+            {line.list_price_assumed ? <div className="banner">List price missing. Quote uses the $15.00 fallback until you enter a list price.</div> : null}
             {line.wishlists.length ? <div className="banner match">Wishlist: {line.wishlists.map((row) => `${row.request_id} ${row.customer_name}`).join(", ")}</div> : null}
             <div className="fields">
               <label className="field">Grade
@@ -500,6 +637,21 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
                   <option value="OTHER">Other</option>
                 </select>
               </label>
+              <label className="field">List price
+                <input
+                  value={(line.list_cents / 100).toFixed(2)}
+                  onChange={(event) => {
+                    const cents = Math.round(Number(event.target.value) * 100);
+                    const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: Number.isFinite(cents) ? cents : row.list_cents, list_price_assumed: false } : row);
+                    setLines(next);
+                  }}
+                  onBlur={(event) => {
+                    const cents = Math.round(Number(event.currentTarget.value) * 100);
+                    const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: Number.isFinite(cents) && cents > 0 ? cents : row.list_cents, list_price_assumed: false } : row);
+                    void requote(next);
+                  }}
+                />
+              </label>
             </div>
             <p className="muted">{line.note} Credit {money(line.creditCents)} · Cash {money(line.cashCents)}</p>
             <button className="btn" type="button" onClick={() => setLines(lines.filter((_, rowIndex) => rowIndex !== index))}>Remove</button>
@@ -518,11 +670,20 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
         {payout === "CASH_EXCEPTION" ? (
           <label className="field"><span><input type="checkbox" checked={cashApproved} onChange={(event) => setCashApproved(event.target.checked)} /> Owner approved cash</span></label>
         ) : null}
-        <p>Accepted {totals.accepted} · Rejected {totals.rejected}</p>
-        <p>Store credit {money(totals.credit)}</p>
-        <p>Cash {money(payout === "CASH_EXCEPTION" ? totals.cash : 0)}</p>
+        <div className="receipt-box">
+          <p>Accepted {totals.accepted} · Rejected {totals.rejected}</p>
+          <p><strong>Store credit {money(totals.credit)}</strong></p>
+          <p><strong>Cash {money(totals.cash)}</strong></p>
+        </div>
         <button className="btn primary" type="button" disabled={!lines.length} onClick={() => void acceptBatch()}>Accept batch</button>
-        {receipt ? <p className="banner match">{receipt}</p> : null}
+        {receipt ? (
+          <div className="banner match print-receipt">
+            <strong>{receipt.buybackNumber}</strong> · {receipt.acceptedCount} accepted
+            <div>{receipt.seller || "Walk-in seller"} · {receipt.payout === "CASH_EXCEPTION" ? `Cash ${money(receipt.cashCents)}` : `Store credit ${money(receipt.creditCents)}`}</div>
+            <ul>{receipt.lines.filter((line) => line.accepted).map((line, index) => <li key={index}>{line.title} · {receipt.payout === "CASH_EXCEPTION" ? money(line.cashCents) : money(line.creditCents)}</li>)}</ul>
+            <button className="btn primary" type="button" onClick={() => window.print()}>Print receipt</button>
+          </div>
+        ) : null}
       </aside>
     </div>
   );
@@ -544,14 +705,17 @@ function SellScreen({ storeQuery, boot, onError }: { storeQuery: string; boot: B
     <div className="grid-2">
       <section className="card">
         <h2>Square and marketplace exports</h2>
-        <p className="muted">Square stays the register. Download the Item Library CSV and import it in Square today. Marketplace files include only in-stock items marked eligible for online sale.</p>
+        <p className="muted">Square stays the register. Marketplace files include only one-channel items that are draft-ready or approved, in stock, and above the $8 net floor. Sample rows are left out.</p>
         <div className="toolbar">
           <button className="btn primary" type="button" onClick={() => download("square")}>Square bulk import CSV</button>
-          <button className="btn" type="button" onClick={() => download("amazon")}>Amazon CSV</button>
+          <button className="btn" type="button" onClick={() => download("amazon")}>Amazon TSV</button>
           <button className="btn" type="button" onClick={() => download("ebay")}>eBay CSV</button>
-          <button className="btn" type="button" onClick={() => download("abebooks")}>AbeBooks CSV</button>
+          <button className="btn" type="button" onClick={() => download("abebooks")}>AbeBooks TSV</button>
         </div>
+        <p className="muted">In Square, open Items → Item library → Actions → Import library, choose this CSV, and keep the Token column. Leave sample data cleared before the first live import.</p>
+        {boot.stats.samples > 0 ? <p className="banner">Sample rows are still on the floor. Clear sample data before importing into Square.</p> : null}
         <p>Delist alerts waiting: {boot.stats.delist}</p>
+        {(settings?.log ?? []).length === 0 ? <p className="muted">No Square sync events yet.</p> : null}
       </section>
       <section className="card">
         <h2>Square live sync</h2>
@@ -568,9 +732,9 @@ function SellScreen({ storeQuery, boot, onError }: { storeQuery: string; boot: B
         }}>Push catalog to Square</button>
         {pushNote ? <p>{pushNote}</p> : null}
         <h3>Sync log</h3>
-        <ul>{(settings?.log ?? []).map((row, index) => <li key={index}>{row.kind}: {row.status} — {row.detail}</li>)}</ul>
+        {(settings?.log ?? []).length === 0 ? <p className="muted">No sync log rows yet.</p> : <ul>{(settings?.log ?? []).map((row, index) => <li key={index}>{row.kind}: {row.status} — {row.detail}</li>)}</ul>}
         <h3>Webhook log</h3>
-        <ul>{(settings?.hooks ?? []).map((row) => <li key={row.square_event_id}>{row.event_type} · {row.signature_valid ? "signed" : "unsigned"} {row.process_error ?? ""}</li>)}</ul>
+        {(settings?.hooks ?? []).length === 0 ? <p className="muted">No webhook deliveries yet.</p> : <ul>{(settings?.hooks ?? []).map((row) => <li key={row.square_event_id}>{row.event_type} · {row.signature_valid ? "signed" : "unsigned"} {row.process_error ?? ""}</li>)}</ul>}
       </section>
     </div>
   );
@@ -586,6 +750,7 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
   const [vendorId, setVendorId] = useState("");
   const [isbn, setIsbn] = useState("");
   const [qty, setQty] = useState("1");
+  const [listPrice, setListPrice] = useState("");
   const [receiveCode, setReceiveCode] = useState("");
   const [customer, setCustomer] = useState({ customer_name: "", title: "", isbn_13: "", preferred_contact: "CALL", request_type: "NEW_SPECIAL_ORDER", phone: "" });
   const [returnForm, setReturnForm] = useState({ vendor_id: "", isbn_13: "", qty: "1", reason: "SLOW_SELLER_60_90" });
@@ -600,7 +765,7 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
     setSelected((current) => current || data.orders[0]?.id || "");
     setReturnForm((current) => ({ ...current, vendor_id: current.vendor_id || data.vendors[0]?.id || "" }));
     const wishes = await api<{ requests: typeof requests }>(`/api/wishlists?${storeQuery}`);
-    setRequests(wishes.requests);
+    setRequests(wishes.requests.filter((row) => row.customer_name !== "Browser Walkthrough" && row.customer_name !== "Browser Tester"));
   }, [storeQuery]);
 
   useEffect(() => { load().catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load orders.")); }, [load, onError]);
@@ -629,22 +794,32 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
             </select>
             <button className="btn primary" type="button" onClick={() => void run({ action: "create", vendor_id: vendorId })}>New PO</button>
           </div>
-          <ul>
+          {orders.length === 0 ? <p className="muted">No purchase orders yet. Create one for Ingram or another vendor.</p> : null}
+          <ul className="po-list">
             {orders.map((order) => (
-              <li key={order.id}>
-                <button className="btn" type="button" onClick={() => setSelected(order.id)}>{order.po_number}</button> {order.vendor_name} · {order.status}
+              <li key={order.id} className={selected === order.id ? "po-row selected" : "po-row"}>
+                <button className="btn" type="button" onClick={() => setSelected(order.id)}>{order.po_number}</button>
+                <span>{order.vendor_name}</span>
+                <span className={`pill pill-${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span>
               </li>
             ))}
           </ul>
           {selected ? (
             <>
+              <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void run({ action: "receive", purchase_order_id: selected, code: receiveCode, qty: 1 }); setReceiveCode(""); }}>
+                <input value={receiveCode} onChange={(event) => setReceiveCode(event.target.value)} placeholder="Scan arriving ISBN to receive" />
+                <button className="btn primary" type="submit">Receive scan</button>
+              </form>
               <div className="toolbar">
                 <input value={isbn} onChange={(event) => setIsbn(event.target.value)} placeholder="ISBN-13 or SKU" />
                 <input value={qty} onChange={(event) => setQty(event.target.value)} style={{ width: 70 }} />
-                <button className="btn" type="button" onClick={() => void run({ action: "add-line", purchase_order_id: selected, isbn_13: isbn, description: isbn, qty_ordered: Number(qty), unit_list_cents: 1899 })}>Add line</button>
-                <button className="btn" type="button" onClick={() => void run({ action: "approve", purchase_order_id: selected })}>Approve</button>
+                <input value={listPrice} onChange={(event) => setListPrice(event.target.value)} placeholder="List price" style={{ width: 110 }} />
+                <button className="btn" type="button" onClick={() => void run({ action: "add-line", purchase_order_id: selected, isbn_13: isbn, description: isbn, qty_ordered: Number(qty), unit_list_cents: listPrice ? Math.round(Number(listPrice) * 100) : null })}>Add line</button>
+              </div>
+              <div className="toolbar po-actions">
+                <button className="btn primary" type="button" disabled={orders.find((order) => order.id === selected)?.status !== "DRAFT" && orders.find((order) => order.id === selected)?.status !== "PENDING_APPROVAL"} onClick={() => void run({ action: "approve", purchase_order_id: selected })}>Approve</button>
                 <button className="btn" type="button" onClick={() => void run({ action: "submit", purchase_order_id: selected })}>Mark submitted</button>
-                <a className="btn" href={`/api/export/ingram?${storeQuery}&po=${selected}`}>Ingram CSV</a>
+                <a className="btn secondary" href={`/api/export/ingram?${storeQuery}&po=${selected}`}>Ingram CSV</a>
               </div>
               <table>
                 <thead><tr><th>Line</th><th>Ordered</th><th>Received</th><th></th></tr></thead>
@@ -659,10 +834,6 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
                   ))}
                 </tbody>
               </table>
-              <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void run({ action: "receive", purchase_order_id: selected, code: receiveCode, qty: 1 }); setReceiveCode(""); }}>
-                <input value={receiveCode} onChange={(event) => setReceiveCode(event.target.value)} placeholder="Scan arriving ISBN to receive" />
-                <button className="btn primary" type="submit">Receive scan</button>
-              </form>
             </>
           ) : null}
         </section>
@@ -681,10 +852,20 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
           <button className="btn primary" type="button" onClick={() => {
             api(`/api/wishlists?${storeQuery}`, { method: "POST", body: JSON.stringify(customer) }).then(() => load()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save request."));
           }}>Save request</button>
-          <ul>
+          {requests.length === 0 ? <p className="muted">No customer requests yet. Save a hold or special order above.</p> : null}
+          <ul className="request-list">
             {requests.map((row) => (
-              <li key={row.id}>{row.request_id} · {row.customer_name} · {row.title} · {row.status}{row.is_sample ? " · sample" : ""}
-                <button className="btn" type="button" onClick={() => api(`/api/wishlists?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ id: row.id, status: "NOTIFIED" }) }).then(() => load())}>Mark notified</button>
+              <li key={row.id} className="request-row">
+                <div>
+                  <strong>{row.customer_name}</strong> · {row.title}{row.is_sample ? " · sample" : ""}
+                  <div className="muted">{row.request_id} · {row.preferred_contact}</div>
+                </div>
+                <span className={`pill pill-${row.status.toLowerCase()}`}>{REQUEST_LABEL[row.status] ?? row.status}</span>
+                <button className="btn" type="button" onClick={() => {
+                  api(`/api/wishlists?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ id: row.id, status: "NOTIFIED" }) })
+                    .then(() => load())
+                    .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not mark notified."));
+                }}>Mark notified</button>
               </li>
             ))}
           </ul>
@@ -701,7 +882,7 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
             api(`/api/returns?${storeQuery}`, { method: "POST", body: JSON.stringify({ ...returnForm, qty: Number(returnForm.qty) }) }).then(() => load()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not log return."));
           }}>Log return</button>
         </div>
-        <ul>{returns.map((row) => <li key={row.id}>{row.return_number} · {row.vendor_name} · {row.status} · qty {row.qty}</li>)}</ul>
+        {returns.length === 0 ? <p className="muted">No vendor returns logged yet.</p> : <ul>{returns.map((row) => <li key={row.id}>{row.return_number} · {row.vendor_name} · {row.status} · qty {row.qty}</li>)}</ul>}
       </section>
     </>
   );
@@ -717,6 +898,8 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
     square_webhook_signature_key: "",
     google_books_api_key: "",
     square_environment: "production",
+    square_tax_name: boot.store.square_tax_name || "Sales Tax",
+    tax_rate: (boot.store.tax_rate_bps / 100).toFixed(2),
   });
   const [newStore, setNewStore] = useState({ display_name: "", slug: "", address: "" });
 
@@ -730,6 +913,8 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
           <label className="field span">Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
           <label className="field">Square location name<input value={form.square_location_name} onChange={(event) => setForm({ ...form, square_location_name: event.target.value })} /></label>
           <label className="field">Square location ID<input value={form.square_location_id} onChange={(event) => setForm({ ...form, square_location_id: event.target.value })} /></label>
+          <label className="field">Square tax name<input value={form.square_tax_name} onChange={(event) => setForm({ ...form, square_tax_name: event.target.value })} /></label>
+          <label className="field">Tax rate %<input value={form.tax_rate} onChange={(event) => setForm({ ...form, tax_rate: event.target.value })} /></label>
           <label className="field span">Square access token<input type="password" value={form.square_access_token} onChange={(event) => setForm({ ...form, square_access_token: event.target.value })} placeholder={boot.square.tokenHint ?? "Paste token to connect"} /></label>
           <label className="field span">Webhook signature key<input type="password" value={form.square_webhook_signature_key} onChange={(event) => setForm({ ...form, square_webhook_signature_key: event.target.value })} /></label>
           <label className="field span">Google Books API key<input type="password" value={form.google_books_api_key} onChange={(event) => setForm({ ...form, google_books_api_key: event.target.value })} /></label>
@@ -741,7 +926,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
           </label>
         </div>
         <button className="btn primary" type="button" onClick={() => {
-          api(`/api/settings?${storeQuery}`, { method: "PATCH", body: JSON.stringify(form) }).then(() => onChanged()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save settings."));
+          api(`/api/settings?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ ...form, tax_rate_bps: Math.round(Number(form.tax_rate) * 100) }) }).then(() => onChanged()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save settings."));
         }}>Save settings</button>
       </section>
       <section className="card">

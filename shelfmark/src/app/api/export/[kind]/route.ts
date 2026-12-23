@@ -2,7 +2,7 @@
 import { requireSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { abebooksCsv, amazonCsv, ebayCsv, ingramCsv, squareCsv, type CatalogExportRow } from "@/lib/exports";
-import { csvResponse, json } from "@/lib/http";
+import { csvResponse, isUuid, json } from "@/lib/http";
 import { loadSquareConfig } from "@/lib/square";
 
 export const dynamic = "force-dynamic";
@@ -12,20 +12,27 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   if (session instanceof Response) return session;
   const { kind } = await context.params;
   const items = await sql<CatalogExportRow>(
-    `select sku, title, author, isbn_13, upc, item_type, condition_grade, retail_price_cents, cost_cents, qty_on_hand,
-            reorder_point, notes, condition_notes, publisher, publication_year, binding, online_eligible, archived_at::text,
-            track_inventory_in_square, price_variable, square_item_id
+    `select sku, title, subtitle, author, isbn_13, isbn_10, upc, item_type, condition_grade, retail_price_cents, cost_cents, qty_on_hand,
+            reorder_point, notes, condition_notes, publisher, publication_year, binding, online_eligible, online_channels, online_status,
+            online_sku, online_list_price_cents, estimated_online_net_cents, online_net_floor_cents, cover_url, image_urls,
+            archived_at::text, track_inventory_in_square, price_variable, square_item_id, square_variation_id, is_sample
      from catalog_items where store_id = $1 and archived_at is null`,
     [session.store.id],
   );
   const square = await loadSquareConfig(session.store.id);
-  if (kind === "square") return csvResponse("square-item-library.csv", squareCsv(square.locationName, items));
-  if (kind === "amazon") return csvResponse("amazon-listings.csv", amazonCsv(items));
-  if (kind === "ebay") return csvResponse("ebay-listings.csv", ebayCsv(items));
-  if (kind === "abebooks") return csvResponse("abebooks-listings.csv", abebooksCsv(items));
+  if (kind === "square") {
+    return csvResponse(
+      "square-item-library.csv",
+      squareCsv(square.locationName, items, session.store.square_tax_name, session.store.tax_rate_bps),
+    );
+  }
+  if (kind === "amazon") return csvResponse("amazon-listings.tsv", amazonCsv(items), "text/tab-separated-values; charset=utf-8");
+  if (kind === "ebay") return csvResponse("ebay-listings.csv", ebayCsv(items, "Ingram, TX"));
+  if (kind === "abebooks") return csvResponse("abebooks-listings.tsv", abebooksCsv(items), "text/tab-separated-values; charset=utf-8");
   if (kind === "ingram") {
-    const poId = new URL(request.url).searchParams.get("po");
+    const poId = new URL(request.url).searchParams.get("po") ?? "";
     if (!poId) return json({ error: "Choose a purchase order to export." }, 400);
+    if (!isUuid(poId)) return json({ error: "Purchase order not found." }, 404);
     const po = await sqlOne<{ po_number: string; ship_to_account: string | null; distributor_channel: string }>(
       `select po_number, ship_to_account, distributor_channel from purchase_orders where store_id = $1 and id = $2`,
       [session.store.id, poId],

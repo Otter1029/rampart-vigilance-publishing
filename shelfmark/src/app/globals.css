@@ -114,6 +114,25 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 th { color: var(--muted); font-weight: 600; }
 
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+.search-wide { min-width: min(100%, 28rem); flex: 1 1 28rem; }
+.btn.secondary { background: transparent; }
+.receipt-box { border: 2px solid var(--forest); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: #f7fbf8; }
+.receipt-box p { margin: 4px 0; }
+.po-list, .request-list { list-style: none; padding: 0; margin: 0; }
+.po-row, .request-row { display: flex; gap: 8px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.po-row.selected { background: #eef6f1; border-radius: 10px; }
+.request-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+.request-row .btn { margin-left: 0; white-space: nowrap; }
+.pill { border-radius: 999px; padding: 2px 8px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.po-actions { margin-top: 0; }
+.pill-draft, .pill-new_request { background: #fff1d6; color: #7a4b12; }
+.pill-received, .pill-arrived_hold_shelf { background: #dcefe4; color: #1e4636; }
+.pill-approved, .pill-ordered, .pill-queued_for_weekly_order { background: #e4eef8; color: #1d4a73; }
+.pill-submitted, .pill-partially_received, .pill-notified { background: #efe7d8; color: #5c4a32; }
+.pill-canceled, .pill-expired_shelved { background: #f3e4e1; color: #7a3030; }
+@media print {
+  .topbar, .nav, footer, .banner:not(.print-receipt), .no-print { display: none !important; }
+}
 .row-actions { display: flex; gap: 4px; }
 .cover { width: 72px; height: 104px; object-fit: cover; border-radius: 6px; background: #efe7d8; }
 

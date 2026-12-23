@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const log = await sql(`select kind, status, detail, created_at from sync_log where store_id = $1 order by created_at desc limit 20`, [session.store.id]);
   const hooks = await sql(
     `select square_event_id, event_type, signature_valid, processed_at, process_error, received_at
-     from square_webhook_events where store_id = $1 or store_id is null order by received_at desc limit 20`,
+     from square_webhook_events where store_id = $1 order by received_at desc limit 20`,
     [session.store.id],
   );
   return json({
@@ -40,7 +40,7 @@ export async function PATCH(request: Request) {
   const blocked = assertWritable(session);
   if (blocked) return blocked;
   const body = await readJson(request);
-  if (text(body.display_name) || text(body.address) || text(body.square_location_name) || text(body.square_location_id) || body.tax_rate_bps !== undefined) {
+  if (text(body.display_name) || text(body.address) || text(body.square_location_name) || text(body.square_location_id) || body.tax_rate_bps !== undefined || text(body.square_tax_name)) {
     await sql(
       `update stores set
          display_name = coalesce(nullif($2,''), display_name),
@@ -48,6 +48,7 @@ export async function PATCH(request: Request) {
          square_location_name = coalesce(nullif($4,''), square_location_name),
          square_location_id = coalesce(nullif($5,''), square_location_id),
          tax_rate_bps = coalesce($6, tax_rate_bps),
+         square_tax_name = coalesce(nullif($7,''), square_tax_name),
          updated_at = now()
        where id = $1`,
       [
@@ -57,6 +58,7 @@ export async function PATCH(request: Request) {
         text(body.square_location_name),
         text(body.square_location_id),
         typeof body.tax_rate_bps === "number" ? body.tax_rate_bps : null,
+        text(body.square_tax_name),
       ],
     );
   }

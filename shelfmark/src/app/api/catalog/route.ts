@@ -3,11 +3,13 @@ import { assertWritable, requireSession } from "@/lib/auth";
 import { estimateOnlineNet } from "@/lib/buyback";
 import { sql, sqlOne } from "@/lib/db";
 import { intOrNull, json, readJson, text } from "@/lib/http";
-import { allocateCode, flagWishlistMatches, matchWishlists, writeLedger, yyyymm } from "@/lib/inventory";
-import { isValidIsbn13, normalizeScan } from "@/lib/isbn";
+import { adjustQuantity, allocateCode, allocateOnlineSku, flagWishlistMatches, matchWishlists, writeLedger, yyyymm } from "@/lib/inventory";
+import { normalizeScan } from "@/lib/isbn";
 import { safeCoverUrl } from "@/lib/lookup";
 
 export const dynamic = "force-dynamic";
+
+const CHANNELS = new Set(["AMZ", "EBY", "ABE"]);
 
 export async function GET(request: Request) {
   const session = await requireSession(request);
@@ -39,11 +41,19 @@ export async function POST(request: Request) {
   const title = text(body.title);
   if (!title) return json({ error: "Title is required." }, 400);
   const scan = text(body.code) ? normalizeScan(text(body.code)) : null;
+  if (scan?.checkDigitFailed) return json({ error: "ISBN check digit failed. Check the barcode and scan again." }, 400);
   let isbn13 = text(body.isbn_13) || scan?.isbn13 || null;
-  if (isbn13 && !isValidIsbn13(isbn13)) return json({ error: "ISBN-13 check digit is not valid." }, 400);
+  if (isbn13) {
+    const normalized = normalizeScan(isbn13);
+    if (normalized.checkDigitFailed || !normalized.isbn13) return json({ error: "ISBN-13 check digit is not valid." }, 400);
+    isbn13 = normalized.isbn13;
+  }
   if (!itemType.startsWith("book_")) isbn13 = null;
   const condition = text(body.condition_grade) || (itemType === "book_new" ? "NEW" : itemType === "book_used" ? "VG" : "");
   if (itemType === "book_used" && (!condition || condition === "NEW")) return json({ error: "Used books need a used condition grade." }, 400);
+  if (condition && !["NEW", "LN", "VG", "G", "A", "REJECT_DONATE"].includes(condition)) {
+    return json({ error: "Unknown condition grade." }, 400);
+  }
 
   let sku = text(body.sku);
   if (!sku) {
@@ -59,27 +69,61 @@ export async function POST(request: Request) {
     else sku = `SKU-${Date.now()}`;
   }
 
-  const qty = Math.max(0, intOrNull(body.qty_on_hand) ?? (itemType === "book_used" ? 1 : 1));
-  const retail = intOrNull(body.retail_price_cents);
-  const onlineEligible = body.online_eligible === true;
-  let estimated = intOrNull(body.estimated_online_net_cents);
-  if (onlineEligible) {
-    estimated = estimated ?? (retail === null ? null : estimateOnlineNet(retail));
-    if (estimated === null || estimated < 800) {
-      return json({ error: "Online sale needs an estimated net of at least $8.00 after fees and postage." }, 400);
+  const qty = Math.max(0, intOrNull(body.qty_on_hand) ?? 1);
+  if (itemType !== "book_used") {
+    const existing = await sqlOne<{ id: string; qty_on_hand: number }>(
+      `select id, qty_on_hand from catalog_items
+       where store_id = $1 and archived_at is null and item_type <> 'book_used'
+         and (sku = $2 or ($3::text is not null and isbn_13 = $3))
+       limit 1`,
+      [session.store.id, sku, isbn13],
+    );
+    if (existing) {
+      const next = await adjustQuantity(session.store.id, existing.id, qty || 1);
+      if (next === null) return json({ error: "Could not add to the existing item." }, 400);
+      await writeLedger({
+        storeId: session.store.id,
+        itemId: existing.id,
+        delta: qty || 1,
+        after: next,
+        reason: "ADJUSTMENT",
+        actor: session.identity.sub,
+        notes: "Duplicate scan +1",
+      });
+      const item = await sqlOne(`select * from catalog_items where store_id = $1 and id = $2`, [session.store.id, existing.id]);
+      return json({ item, incremented: true });
     }
   }
 
+  const retail = intOrNull(body.retail_price_cents);
+  const onlineEligible = body.online_eligible === true;
+  const channel = text(body.online_channel).toUpperCase();
+  let estimated = intOrNull(body.estimated_online_net_cents);
+  let onlineSku: string | null = null;
+  const onlinePrice = intOrNull(body.online_list_price_cents) ?? retail;
+  if (onlineEligible) {
+    if (!CHANNELS.has(channel)) return json({ error: "Choose one online channel: Amazon, eBay, or AbeBooks." }, 400);
+    estimated = estimated ?? (onlinePrice === null ? null : estimateOnlineNet(onlinePrice));
+    if (estimated === null || estimated < 800) {
+      return json({ error: "Online sale needs an estimated net of at least $8.00 after fees and postage." }, 400);
+    }
+    if (onlinePrice === null) return json({ error: "Set an online list price before marking the item eligible." }, 400);
+    onlineSku = await allocateOnlineSku(session.store.id, channel as "AMZ" | "EBY" | "ABE");
+  }
+
+  const cover = safeCoverUrl(text(body.cover_url));
   try {
     const row = await sqlOne<{ id: string; qty_on_hand: number }>(
       `insert into catalog_items (
         store_id, item_type, sku, isbn_13, isbn_10, upc, title, subtitle, author, publisher, publication_year, binding,
-        cover_url, category, condition_grade, buyback_category, shelf_section, shelf_bin, cost_cents, retail_price_cents,
-        qty_on_hand, online_eligible, estimated_online_net_cents, online_status, metadata_source, notes, condition_notes, is_sample
+        cover_url, image_urls, category, condition_grade, buyback_category, shelf_section, shelf_bin, cost_cents, retail_price_cents,
+        qty_on_hand, online_eligible, online_channels, estimated_online_net_cents, online_status, online_sku, online_list_price_cents,
+        metadata_source, notes, condition_notes, is_sample
       ) values (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
-        $13,$14,$15,$16,$17,$18,$19,$20,
-        $21,$22,$23,$24,$25,$26,$27,false
+        $13,$14,$15,$16,$17,$18,$19,$20,$21,
+        $22,$23,$24,$25,$26,$27,$28,
+        $29,$30,$31,false
       ) returning id, qty_on_hand`,
       [
         session.store.id,
@@ -94,7 +138,8 @@ export async function POST(request: Request) {
         text(body.publisher) || null,
         intOrNull(body.publication_year),
         text(body.binding) || null,
-        safeCoverUrl(text(body.cover_url)),
+        cover,
+        cover ? [cover] : [],
         text(body.category) || null,
         condition || null,
         text(body.buyback_category) || null,
@@ -104,8 +149,11 @@ export async function POST(request: Request) {
         retail,
         qty,
         onlineEligible,
+        onlineEligible ? [channel] : [],
         onlineEligible ? estimated : null,
-        onlineEligible ? "FLAGGED_FOR_DRAFT" : "IN_STORE_ONLY",
+        onlineEligible ? "DRAFT_READY" : "IN_STORE_ONLY",
+        onlineSku,
+        onlineEligible ? onlinePrice : null,
         text(body.metadata_source) || "manual",
         text(body.notes) || null,
         text(body.condition_notes) || null,

@@ -16,20 +16,7 @@ async function seedIfEmpty(): Promise<void> {
   if (!store) return;
   await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
 
-  const vendors = [
-    ["INGRAM", "Ingram Content Group", "book_distributor", "INGRAM_IPAGE", "Prepaid Daily ACH"],
-    ["BOOKAZINE", "Bookazine", "book_distributor", "BOOKAZINE", "Net terms after account activation"],
-    ["CAFENEA", "Hill Country coffee roaster", "coffee_roaster", "COFFEE_VENDOR", "Due on receipt"],
-    ["CASHCARRY", "Cash-and-carry convenience", "cash_and_carry", "CONVENIENCE_VENDOR", "Due on receipt"],
-  ] as const;
-  for (const [code, name, type, channel, terms] of vendors) {
-    await sql(
-      `insert into vendors (store_id, vendor_code, vendor_name, vendor_type, distributor_channel, payment_terms, is_sample)
-       values ($1,$2,$3,$4,$5,$6,false)
-       on conflict (store_id, vendor_code) do nothing`,
-      [store.id, code, name, type, channel, terms],
-    );
-  }
+  await seedVendors(store.id);
 
   const settings = await sqlOne<{ sample_cleared: boolean }>(
     `select sample_cleared from store_settings where store_id = $1`,
@@ -202,6 +189,23 @@ async function seedIfEmpty(): Promise<void> {
      on conflict do nothing`,
     [store.id],
   );
+}
+
+export async function seedVendors(storeId: string): Promise<void> {
+  const vendors = [
+    ["INGRAM", "Ingram Content Group", "book_distributor", "INGRAM_IPAGE", "Prepaid Daily ACH"],
+    ["BOOKAZINE", "Bookazine", "book_distributor", "BOOKAZINE", "Net terms after account activation"],
+    ["CAFENEA", "Hill Country coffee roaster", "coffee_roaster", "COFFEE_VENDOR", "Due on receipt"],
+    ["CASHCARRY", "Cash-and-carry convenience", "cash_and_carry", "CONVENIENCE_VENDOR", "Due on receipt"],
+  ] as const;
+  for (const [code, name, type, channel, terms] of vendors) {
+    await sql(
+      `insert into vendors (store_id, vendor_code, vendor_name, vendor_type, distributor_channel, payment_terms, is_sample)
+       values ($1,$2,$3,$4,$5,$6,false)
+       on conflict (store_id, vendor_code) do nothing`,
+      [storeId, code, name, type, channel, terms],
+    );
+  }
 }
 
 export async function clearSampleData(storeId: string): Promise<void> {

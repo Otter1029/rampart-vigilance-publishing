@@ -26,4 +26,19 @@ export function csvEscape(value: string | number | null | undefined): string {
 export function toCsv(headers: string[], rows: Array<Array<string | number | null | undefined>>): string {
   return [headers.map(csvEscape).join(","), ...rows.map((row) => row.map(csvEscape).join(","))].join("\n") + "\n";
 }
+
+function tsvEscape(value: string | number | null | undefined): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  return text.replace(/\t/g, " ").replace(/\r?\n/g, " ");
+}
+
+export function toTsv(headers: string[], rows: Array<Array<string | number | null | undefined>>): string {
+  return [headers.map(tsvEscape).join("\t"), ...rows.map((row) => row.map(tsvEscape).join("\t"))].join("\n") + "\n";
+}
+
+export function taxHeader(taxName: string, taxRateBps: number): string {
+  const pct = taxRateBps / 100;
+  const label = Number.isInteger(pct) ? String(pct) : pct.toFixed(2).replace(/0$/, "").replace(/\.$/, "");
+  return `Tax - ${taxName || "Sales Tax"} (${label}%)`;
+}
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

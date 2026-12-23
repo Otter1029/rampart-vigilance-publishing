@@ -1,9 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertWritable, requireSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
-import { json, readJson, text } from "@/lib/http";
+import { isUuid, json, readJson, text } from "@/lib/http";
 import { allocateCode, yymm } from "@/lib/inventory";
-import { isValidIsbn13 } from "@/lib/isbn";
+import { normalizeScan } from "@/lib/isbn";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +23,11 @@ export async function POST(request: Request) {
   const title = text(body.title);
   const customer = text(body.customer_name);
   if (!title || !customer) return json({ error: "Customer name and title are required." }, 400);
-  const isbn = text(body.isbn_13);
-  if (isbn && !isValidIsbn13(isbn)) return json({ error: "ISBN-13 is not valid." }, 400);
+  const rawIsbn = text(body.isbn_13);
+  const scanned = rawIsbn ? normalizeScan(rawIsbn) : null;
+  if (scanned?.checkDigitFailed) return json({ error: "ISBN check digit failed." }, 400);
+  const isbn = scanned?.isbn13 ?? "";
+  if (rawIsbn && !isbn) return json({ error: "ISBN-13 is not valid." }, 400);
   const requestId = await allocateCode(
     session.store.id,
     `wishlist-${yymm()}`,
@@ -59,6 +62,7 @@ export async function PATCH(request: Request) {
   if (blocked) return blocked;
   const body = await readJson(request);
   const id = text(body.id);
+  if (!isUuid(id)) return json({ error: "Customer request not found." }, 404);
   const status = text(body.status);
   const allowed = ["NEW_REQUEST", "QUEUED_FOR_WEEKLY_ORDER", "ORDERED", "ARRIVED_HOLD_SHELF", "NOTIFIED", "PICKED_UP", "EXPIRED_SHELVED", "CANCELED"];
   if (!allowed.includes(status)) return json({ error: "Unknown request status." }, 400);

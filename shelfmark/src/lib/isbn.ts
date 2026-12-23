@@ -39,31 +39,35 @@ export type NormalizedCode = {
   isbn10: string | null;
   upc: string | null;
   lookup: string;
+  checkDigitFailed: boolean;
 };
 
 export function normalizeScan(rawInput: string): NormalizedCode {
   const raw = rawInput.trim();
   const compact = digitsOnly(raw);
   if (/^\d{4}$/.test(compact) && raw.replace(/\s/g, "") === compact) {
-    return { raw, kind: "plu", isbn13: null, isbn10: null, upc: null, lookup: compact };
+    return { raw, kind: "plu", isbn13: null, isbn10: null, upc: null, lookup: compact, checkDigitFailed: false };
   }
   if (isValidIsbn13(compact)) {
-    return { raw, kind: "isbn13", isbn13: compact, isbn10: null, upc: compact, lookup: compact };
+    return { raw, kind: "isbn13", isbn13: compact, isbn10: null, upc: compact, lookup: compact, checkDigitFailed: false };
   }
   if (isValidIsbn10(compact)) {
     const isbn13 = isbn10ToIsbn13(compact);
-    return { raw, kind: "isbn10", isbn13, isbn10: compact, upc: isbn13, lookup: isbn13 ?? compact };
+    return { raw, kind: "isbn10", isbn13, isbn10: compact, upc: isbn13, lookup: isbn13 ?? compact, checkDigitFailed: false };
+  }
+  if (/^(978|979)\d{10}$/.test(compact) || /^\d{9}[\dX]$/.test(compact)) {
+    return { raw, kind: "unknown", isbn13: null, isbn10: null, upc: null, lookup: compact, checkDigitFailed: true };
   }
   if (/^\d{12}$/.test(compact)) {
-    return { raw, kind: "upc", isbn13: null, isbn10: null, upc: compact, lookup: compact };
+    return { raw, kind: "upc", isbn13: null, isbn10: null, upc: compact, lookup: compact, checkDigitFailed: false };
   }
   if (/^\d{13}$/.test(compact)) {
-    return { raw, kind: "ean", isbn13: compact.startsWith("978") || compact.startsWith("979") ? compact : null, isbn10: null, upc: compact, lookup: compact };
+    return { raw, kind: "ean", isbn13: null, isbn10: null, upc: compact, lookup: compact, checkDigitFailed: false };
   }
   if (/^[A-Za-z0-9][A-Za-z0-9._-]{1,40}$/.test(raw)) {
-    return { raw, kind: "sku", isbn13: null, isbn10: null, upc: null, lookup: raw.toUpperCase() };
+    return { raw, kind: "sku", isbn13: null, isbn10: null, upc: null, lookup: raw.toUpperCase(), checkDigitFailed: false };
   }
-  return { raw, kind: "unknown", isbn13: null, isbn10: null, upc: null, lookup: raw };
+  return { raw, kind: "unknown", isbn13: null, isbn10: null, upc: null, lookup: raw, checkDigitFailed: false };
 }
 
 export function publicationYear(value: string | undefined | null): number | null {

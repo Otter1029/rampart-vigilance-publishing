@@ -1,8 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertWritable, canApprove, requireSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
-import { intOrNull, json, readJson, text } from "@/lib/http";
-import { allocateCode, flagWishlistMatches, matchWishlists, writeLedger } from "@/lib/inventory";
+import { intOrNull, isUuid, json, readJson, text } from "@/lib/http";
+import { adjustQuantity, allocateCode, flagWishlistMatches, matchWishlists, writeLedger } from "@/lib/inventory";
 import { isValidIsbn13, normalizeScan } from "@/lib/isbn";
 import { lookupIsbn, safeCoverUrl } from "@/lib/lookup";
 import { loadSquareConfig } from "@/lib/square";
@@ -49,6 +49,7 @@ export async function POST(request: Request) {
 
   if (action === "create") {
     const vendorId = text(body.vendor_id);
+    if (!isUuid(vendorId)) return json({ error: "Choose a vendor for this store." }, 400);
     const vendor = await sqlOne<{ id: string; distributor_channel: string }>(
       `select id, distributor_channel from vendors where store_id = $1 and id = $2`,
       [session.store.id, vendorId],
@@ -73,19 +74,39 @@ export async function POST(request: Request) {
 
   if (action === "add-line") {
     const poId = text(body.purchase_order_id);
+    if (!isUuid(poId)) return json({ error: "Purchase order not found." }, 404);
     const po = await sqlOne<{ id: string; status: string }>(`select id, status from purchase_orders where store_id = $1 and id = $2`, [session.store.id, poId]);
     if (!po) return json({ error: "Purchase order not found." }, 404);
-    const count = await sqlOne<{ n: string }>(`select count(*)::text as n from purchase_order_lines where purchase_order_id = $1`, [poId]);
-    const isbn = text(body.isbn_13);
-    if (isbn && !isValidIsbn13(isbn)) return json({ error: "ISBN-13 is not valid." }, 400);
+    const count = await sqlOne<{ n: string }>(`select count(*)::text as n from purchase_order_lines where store_id = $1 and purchase_order_id = $2`, [session.store.id, poId]);
+    const rawIsbn = text(body.isbn_13);
+    const scanned = rawIsbn ? normalizeScan(rawIsbn) : null;
+    if (scanned?.checkDigitFailed) return json({ error: "ISBN check digit failed." }, 400);
+    const isbn = scanned?.isbn13 || (rawIsbn && isValidIsbn13(rawIsbn) ? rawIsbn : "");
+    if (rawIsbn && scanned?.isbn13 === null && scanned?.kind !== "sku" && scanned?.kind !== "upc") {
+      return json({ error: "ISBN-13 is not valid." }, 400);
+    }
+    const wishlistId = text(body.wishlist_id);
+    if (wishlistId) {
+      if (!isUuid(wishlistId)) return json({ error: "Customer request not found." }, 404);
+      const wish = await sqlOne(`select id from customer_wishlists where store_id = $1 and id = $2`, [session.store.id, wishlistId]);
+      if (!wish) return json({ error: "Customer request not found." }, 404);
+    }
     const qty = Math.max(1, intOrNull(body.qty_ordered) ?? 1);
     let description = text(body.description) || isbn || "Item";
-    if (isbn && (description === isbn || description === "Item")) {
+    let lookedUpList: number | null = null;
+    if (isbn && (description === isbn || description === "Item" || intOrNull(body.unit_list_cents) === null)) {
       const square = await loadSquareConfig(session.store.id);
       const meta = await lookupIsbn(isbn, square.googleBooksKey);
-      if (meta?.title) description = meta.title;
+      if (meta?.title && (description === isbn || description === "Item")) description = meta.title;
+      lookedUpList = meta?.list_price_cents ?? null;
     }
-    const list = intOrNull(body.unit_list_cents);
+    const catalogPrice = isbn
+      ? await sqlOne<{ retail_price_cents: number | null }>(
+          `select retail_price_cents from catalog_items where store_id = $1 and isbn_13 = $2 and archived_at is null order by updated_at desc limit 1`,
+          [session.store.id, isbn],
+        )
+      : null;
+    const list = intOrNull(body.unit_list_cents) ?? catalogPrice?.retail_price_cents ?? lookedUpList;
     const discount = intOrNull(body.discount_pct) ?? 40;
     const wholesale = list === null ? null : Math.round(list * (1 - discount / 100));
     const line = await sqlOne(
@@ -106,7 +127,7 @@ export async function POST(request: Request) {
         discount,
         wholesale,
         body.returnable_flag !== false,
-        text(body.wishlist_id) || null,
+        wishlistId || null,
       ],
     );
     await sql(
@@ -121,6 +142,7 @@ export async function POST(request: Request) {
   if (action === "approve") {
     if (!canApprove(session.role)) return json({ error: "Only an owner or manager can approve a purchase order." }, 403);
     const poId = text(body.purchase_order_id);
+    if (!isUuid(poId)) return json({ error: "Purchase order not found." }, 404);
     await sql(
       `update purchase_orders set status = 'APPROVED', approved_by = $3, approved_at = now(), updated_at = now()
        where store_id = $1 and id = $2 and status in ('DRAFT','PENDING_APPROVAL')`,
@@ -131,6 +153,7 @@ export async function POST(request: Request) {
 
   if (action === "submit") {
     const poId = text(body.purchase_order_id);
+    if (!isUuid(poId)) return json({ error: "Purchase order not found." }, 404);
     const po = await sqlOne<{ approved_by: string | null }>(`select approved_by from purchase_orders where store_id = $1 and id = $2`, [session.store.id, poId]);
     if (!po?.approved_by) return json({ error: "Approve the purchase order before marking it submitted." }, 400);
     await sql(`update purchase_orders set status = 'SUBMITTED', updated_at = now() where store_id = $1 and id = $2`, [session.store.id, poId]);
@@ -140,7 +163,11 @@ export async function POST(request: Request) {
   if (action === "receive") {
     const code = text(body.code);
     const scan = normalizeScan(code);
+    if (scan.checkDigitFailed) return json({ error: "ISBN check digit failed. Check the barcode and scan again." }, 400);
     const poId = text(body.purchase_order_id);
+    if (!isUuid(poId)) return json({ error: "Purchase order not found." }, 404);
+    const po = await sqlOne(`select id from purchase_orders where store_id = $1 and id = $2`, [session.store.id, poId]);
+    if (!po) return json({ error: "Purchase order not found." }, 404);
     const line = await sqlOne<{
       id: string;
       isbn_13: string | null;
@@ -161,6 +188,9 @@ export async function POST(request: Request) {
     if (!line) return json({ error: "That scan is not on this purchase order." }, 404);
     const qty = Math.max(1, intOrNull(body.qty) ?? 1);
     const sellable = Math.max(0, intOrNull(body.qty_sellable) ?? qty);
+    if (line.qty_received + sellable > line.qty_ordered) {
+      return json({ error: `Cannot receive more than the ${line.qty_ordered} ordered on this line.` }, 400);
+    }
     await sql(`update purchase_order_lines set qty_received = qty_received + $3, updated_at = now() where store_id = $1 and id = $2`, [
       session.store.id,
       line.id,
@@ -217,8 +247,8 @@ export async function POST(request: Request) {
         ],
       );
     } else if (sellable > 0) {
-      const next = item.qty_on_hand + sellable;
-      await sql(`update catalog_items set qty_on_hand = $3, updated_at = now() where store_id = $1 and id = $2`, [session.store.id, item.id, next]);
+      const next = await adjustQuantity(session.store.id, item.id, sellable);
+      if (next === null) return json({ error: "Could not update on-hand quantity." }, 400);
       item = { id: item.id, qty_on_hand: next };
     }
     if (item && sellable > 0) {
@@ -241,8 +271,8 @@ export async function POST(request: Request) {
       [session.store.id, line.id, item?.id ?? null, scan.lookup, qty, sellable, Math.max(0, qty - sellable), text(body.issue) || "none", text(body.invoice_number) || null],
     );
     const remaining = await sqlOne<{ open: string }>(
-      `select count(*)::text as open from purchase_order_lines where purchase_order_id = $1 and qty_received < qty_ordered`,
-      [poId],
+      `select count(*)::text as open from purchase_order_lines where store_id = $1 and purchase_order_id = $2 and qty_received < qty_ordered`,
+      [session.store.id, poId],
     );
     await sql(`update purchase_orders set status = $3, updated_at = now() where store_id = $1 and id = $2`, [
       session.store.id,
@@ -255,6 +285,7 @@ export async function POST(request: Request) {
 
   if (action === "backorder") {
     const lineId = text(body.line_id);
+    if (!isUuid(lineId)) return json({ error: "Purchase order line not found." }, 404);
     await sql(
       `update purchase_order_lines set backorder_since = current_date, backorder_action = $3, updated_at = now()
        where store_id = $1 and id = $2`,

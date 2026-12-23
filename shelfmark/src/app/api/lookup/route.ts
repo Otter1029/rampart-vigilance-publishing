@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { normalizeScan } from "@/lib/isbn";
-import { matchWishlists } from "@/lib/inventory";
+import { duplicateCap, matchWishlists } from "@/lib/inventory";
 import { lookupIsbn } from "@/lib/lookup";
 import { loadSquareConfig } from "@/lib/square";
 import { quoteBuyback, suggestCategory, type UsedGrade } from "@/lib/buyback";
@@ -17,6 +17,7 @@ export async function POST(request: Request) {
   const code = text(body.code);
   if (!code || code.length > 64) return json({ error: "Enter or scan a barcode, ISBN, UPC, PLU, or SKU." }, 400);
   const normalized = normalizeScan(code);
+  if (normalized.checkDigitFailed) return json({ error: "ISBN check digit failed. Check the barcode and scan again." }, 400);
   const local = await sql(
     `select * from catalog_items
      where store_id = $1 and archived_at is null
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
     category,
     listCents,
     onHand: Number(onHand[0]?.n ?? 0),
+    duplicateCap: await duplicateCap(session.store.id),
+    listPriceAssumed: metadata?.list_price_cents == null && !(local[0] as { retail_price_cents?: number } | undefined)?.retail_price_cents,
   });
   if (session.identity.stage !== "preview") {
     await sql(`insert into scan_events (store_id, code, title, result) values ($1,$2,$3,$4)`, [

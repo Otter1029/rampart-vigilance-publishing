@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { matrixQuote } from "./buyback-matrix";
 
 export const BUYBACK_CATEGORIES = [
   "HILL_COUNTRY_TEXAS_HISTORY",
@@ -87,6 +88,7 @@ export type BuybackQuote = {
   cashCents: number;
   cashEligible: boolean;
   duplicateCapHit: boolean;
+  listPriceAssumed: boolean;
   note: string;
 };
 
@@ -96,15 +98,17 @@ export function quoteBuyback(input: {
   listCents: number;
   onHand: number;
   duplicateCap?: number;
+  listPriceAssumed?: boolean;
 }): BuybackQuote {
   const cap = input.duplicateCap ?? 2;
   const duplicateCapHit = input.onHand >= cap;
+  const listPriceAssumed = input.listPriceAssumed === true || !input.listCents;
   if (input.grade === "REJECT_DONATE") {
     return {
       accepted: false,
       grade: input.grade,
       category: input.category,
-      bandCents: nearestBand(input.listCents || 1000),
+      bandCents: nearestBand(input.listCents || 1500),
       shelfPriceCents: 0,
       sticker: stickerForPrice(0),
       creditRateBps: 0,
@@ -113,24 +117,28 @@ export function quoteBuyback(input: {
       cashCents: 0,
       cashEligible: false,
       duplicateCapHit,
+      listPriceAssumed,
       note: "Rejected for donation. Payout is $0.00.",
     };
   }
-  const bandCents = nearestBand(Math.max(input.listCents || 1000, 500));
-  let shelfPriceCents = shelfFromBand(bandCents, input.grade, input.category);
+  const bandCents = nearestBand(Math.max(input.listCents || 1500, 500));
+  const matrixCategory = input.category === "OTHER" ? "CLASSICS_LITERARY" : input.category;
+  const matrix = input.grade === "A" ? null : matrixQuote(matrixCategory, input.grade, bandCents);
+  let shelfPriceCents = matrix?.shelfCents ?? shelfFromBand(bandCents, input.grade, input.category);
   if (duplicateCapHit) shelfPriceCents = 100;
-  const high = HIGH_DEMAND.has(input.category);
-  const creditRateBps = high && (input.grade === "LN" || input.grade === "VG") ? 3000 : 2500;
-  const creditCents = Math.round((shelfPriceCents * creditRateBps) / 10000);
-  const cashEligible = bandCents >= 2500 && input.grade !== "A";
-  const cashRateBps = !cashEligible ? 0 : input.grade === "LN" ? 1500 : 1000;
-  const cashCents = Math.round((shelfPriceCents * cashRateBps) / 10000);
+  const creditRateBps = matrix?.creditRateBps ?? 2500;
+  const creditCents = duplicateCapHit ? Math.round((shelfPriceCents * creditRateBps) / 10000) : (matrix?.creditCents ?? Math.round((shelfPriceCents * creditRateBps) / 10000));
+  const cashEligible = matrix ? matrix.cashEligible : false;
+  const cashRateBps = cashEligible ? (matrix?.cashRateBps ?? 0) : 0;
+  const cashCents = duplicateCapHit ? Math.round((shelfPriceCents * cashRateBps) / 10000) : (cashEligible ? (matrix?.cashCents ?? 0) : 0);
   const sticker = stickerForPrice(shelfPriceCents);
-  const note = duplicateCapHit
+  if (matrix && !duplicateCapHit) sticker.label = matrix.stickerLabel;
+  const assumedNote = listPriceAssumed ? " List price was missing, so the $15.00 fallback was assumed." : "";
+  const note = (duplicateCapHit
     ? `Already ${input.onHand} on hand (cap ${cap}). Accept only at the $1 tier if the shelf has room.`
     : cashEligible
       ? "Store credit is the default. Cash needs owner approval and a verified comp of $25 or more."
-      : "Store credit only. Cash is reserved for owner-approved comps of $25 or more.";
+      : "Store credit only. Cash is reserved for owner-approved comps of $25 or more.") + assumedNote;
   return {
     accepted: true,
     grade: input.grade,
@@ -144,8 +152,20 @@ export function quoteBuyback(input: {
     cashCents,
     cashEligible,
     duplicateCapHit,
+    listPriceAssumed,
     note,
   };
+}
+
+export function payoutTotals(
+  payout: string,
+  lines: Array<{ accepted: boolean; creditCents: number; cashCents: number }>,
+): { creditCents: number; cashCents: number } {
+  const accepted = lines.filter((line) => line.accepted);
+  if (payout === "CASH_EXCEPTION") {
+    return { creditCents: 0, cashCents: accepted.reduce((sum, line) => sum + line.cashCents, 0) };
+  }
+  return { creditCents: accepted.reduce((sum, line) => sum + line.creditCents, 0), cashCents: 0 };
 }
 
 export function estimateOnlineNet(priceCents: number): number {
