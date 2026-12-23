@@ -3,6 +3,7 @@ import { assertWritable, requireSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { loadSquareConfig, maskSecret } from "@/lib/square";
+import { requireManager } from "@/lib/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,13 @@ export async function PATCH(request: Request) {
   const blocked = assertWritable(session);
   if (blocked) return blocked;
   const body = await readJson(request);
+  const token = text(body.square_access_token);
+  const webhook = text(body.square_webhook_signature_key);
+  const google = text(body.google_books_api_key);
+  if (token || webhook || google) {
+    const manager = requireManager(session);
+    if (manager) return manager;
+  }
   if (text(body.display_name) || text(body.address) || text(body.square_location_name) || text(body.square_location_id) || body.tax_rate_bps !== undefined || text(body.square_tax_name)) {
     await sql(
       `update stores set
@@ -62,9 +70,6 @@ export async function PATCH(request: Request) {
       ],
     );
   }
-  const token = text(body.square_access_token);
-  const webhook = text(body.square_webhook_signature_key);
-  const google = text(body.google_books_api_key);
   if (token || webhook || google || text(body.square_environment)) {
     await sql(
       `update store_settings set

@@ -47,8 +47,20 @@ export function readSession(token: string | null): ChatSession | null {
   return session;
 }
 
+export function requestOrigin(request: Request): string | null {
+  const origin = request.headers.get("origin")?.trim() ?? "";
+  if (origin && origin !== "null") return origin;
+  const referer = request.headers.get("referer")?.trim() ?? "";
+  if (!referer) return null;
+  try {
+    return new URL(referer).origin;
+  } catch {
+    return null;
+  }
+}
+
 export async function authorizePublicKey(storeSlug: string, key: string, origin: string | null) {
-  if (!key) return null;
+  if (!key || !origin) return null;
   const row = await sqlOne<{ id: string; store_id: string; allowed_origins: string[]; slug: string }>(
     `select k.id, k.store_id, k.allowed_origins, s.slug
      from store_public_keys k
@@ -57,8 +69,21 @@ export async function authorizePublicKey(storeSlug: string, key: string, origin:
     [hashPublicKey(key), storeSlug],
   );
   if (!row) return null;
-  if (origin && !row.allowed_origins.includes(origin)) return null;
+  if (!row.allowed_origins.includes(origin)) return null;
   return row;
+}
+
+export async function rememberAllowedOrigin(storeId: string, origin: string | null): Promise<void> {
+  if (!origin) return;
+  await sql(
+    `update store_public_keys
+        set allowed_origins = (
+          select coalesce(array_agg(distinct value), '{}')
+            from unnest(allowed_origins || ARRAY[$2]::text[]) as value
+        )
+      where store_id = $1 and is_active = true and revoked_at is null`,
+    [storeId, origin],
+  );
 }
 
 export function publicKeyFrom(request: Request): string {

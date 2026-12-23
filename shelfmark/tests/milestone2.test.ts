@@ -6,10 +6,10 @@ import { BRAND } from "../src/lib/brand";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { coffeeBarReply, inventorySearchQuery, looksLikeInjection, routeIntent } from "../src/lib/chat-guard";
-import { chatSessionSecret } from "../src/lib/chat-engine";
+import { chatSessionSecret, requestOrigin } from "../src/lib/chat-engine";
 import { snippetForOrigin, embedOrigin } from "../src/lib/embed-origin";
 import { hashPublicKey } from "../src/lib/contact";
-import { seedMilestone2, widgetPublicKeyForStore } from "../src/lib/milestone2-seed";
+import { generateWidgetPublicKey, seedMilestone2 } from "../src/lib/milestone2-seed";
 import { allowPublicRequest, resetPublicRateLimits, PUBLIC_IP_LIMIT } from "../src/lib/rate-limit";
 import { intentKey } from "../src/lib/staff";
 
@@ -37,7 +37,7 @@ const tiers: LoyaltyTierRule[] = [
 
 async function migratedDb() {
   const db = new PGlite();
-  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql"]) {
+  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql", "006_widget_key_plain.sql"]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
   return db;
@@ -416,13 +416,22 @@ describe("idempotency, rate limits, and store seeding", () => {
       `select count(*)::text as n from loyalty_tiers where store_id = $1`,
       [created.rows[0].id],
     );
-    const keys = await db.query<{ key_hash: string }>(
-      `select key_hash from store_public_keys where store_id = $1`,
+    const keys = await db.query<{ key_hash: string; key_plain: string }>(
+      `select key_hash, key_plain from store_public_keys where store_id = $1`,
       [created.rows[0].id],
     );
+    const again = await seedMilestone2(created.rows[0].id, {
+      run: async (text, params = []) => {
+        await db.query(text, params);
+      },
+      one: async <T,>(text: string, params: unknown[] = []) => ((await db.query<T>(text, params)).rows[0] ?? null) as T | null,
+    });
     expect(Number(tiers.rows[0].n)).toBe(4);
-    expect(publicKey).toBe(widgetPublicKeyForStore(created.rows[0].id, false));
-    expect(publicKey).not.toBe(widgetPublicKeyForStore(created.rows[0].id, true));
+    expect(publicKey.startsWith("wk_pub_")).toBe(true);
+    expect(publicKey.length).toBeGreaterThan(20);
+    expect(publicKey).not.toBe(generateWidgetPublicKey());
+    expect(again).toBe(publicKey);
+    expect(keys.rows[0]?.key_plain).toBe(publicKey);
     expect(keys.rows[0]?.key_hash).toBe(hashPublicKey(publicKey));
     await db.close();
   });
@@ -451,7 +460,8 @@ describe("idempotency, rate limits, and store seeding", () => {
     const body = await response.json() as { store?: { id: string }; publicKey?: string | null };
     expect(body.store?.id).toBeTruthy();
     expect(body.publicKey).toBeTruthy();
-    expect(body.publicKey).not.toBe("wk_pub_printedpage_local_preview_key");
+    expect(body.publicKey?.startsWith("wk_pub_")).toBe(true);
+    expect((body.publicKey ?? "").length).toBeGreaterThan(20);
     const tiersResponse = await getTiers(new Request(`http://127.0.0.1:43123/api/loyalty/tiers?store=${slug}`));
     expect(tiersResponse.status).toBe(200);
     const tiersBody = await tiersResponse.json() as { tiers?: unknown[] };
@@ -472,6 +482,16 @@ describe("idempotency, rate limits, and store seeding", () => {
     expect(embedOrigin(request)).toBe("https://books.example");
     expect(snippetForOrigin('<script async src="http://127.0.0.1:43123/widget/v1/chat.js"></script>', "https://books.example"))
       .toContain('src="https://books.example/widget/v1/chat.js"');
+  });
+
+  it("reads a widget origin from Origin or Referer and rejects a missing origin", () => {
+    expect(requestOrigin(new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/chat/config", {
+      headers: { origin: "https://www.theprintedpage-ingram.com" },
+    }))).toBe("https://www.theprintedpage-ingram.com");
+    expect(requestOrigin(new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/chat/config", {
+      headers: { referer: "http://127.0.0.1:43123/chat" },
+    }))).toBe("http://127.0.0.1:43123");
+    expect(requestOrigin(new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/chat/config"))).toBeNull();
   });
 });
 

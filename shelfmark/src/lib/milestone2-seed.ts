@@ -1,12 +1,11 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { randomBytes } from "node:crypto";
 import { BRAND } from "./brand";
 import { sql, sqlOne } from "./db";
 import { hashPublicKey } from "./contact";
 
-export const FLAGSHIP_WIDGET_PUBLIC_KEY = "wk_pub_printedpage_local_preview_key";
-
-export function widgetPublicKeyForStore(storeId: string, flagship: boolean): string {
-  return flagship ? FLAGSHIP_WIDGET_PUBLIC_KEY : `wk_pub_${storeId.replace(/-/g, "")}`;
+export function generateWidgetPublicKey(): string {
+  return `wk_pub_${randomBytes(24).toString("base64url")}`;
 }
 
 type SeedDb = {
@@ -94,15 +93,39 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
     await db.run(`select refresh_fundraiser_milestones($1, $2)`, [storeId, campaign.id]);
   }
 
-  const publicKey = widgetPublicKeyForStore(store.id, store.is_flagship);
   const origins = store.is_flagship
     ? ["http://localhost:43123", "http://127.0.0.1:43123", "https://www.theprintedpage-ingram.com"]
     : ["http://localhost:43123", "http://127.0.0.1:43123"];
+  const existing = await db.one<{ id: string; key_plain: string | null }>(
+    `select id, key_plain from store_public_keys
+      where store_id = $1 and is_active = true and revoked_at is null
+      order by created_at desc limit 1`,
+    [storeId],
+  );
+  if (existing?.key_plain) {
+    await db.run(
+      `update store_public_keys
+          set allowed_origins = (
+            select coalesce(array_agg(distinct value), '{}')
+              from unnest(allowed_origins || $2::text[]) as value
+          )
+        where id = $1`,
+      [existing.id, origins],
+    );
+    return existing.key_plain;
+  }
+  if (existing) {
+    await db.run(
+      `update store_public_keys set is_active = false, revoked_at = now() where id = $1`,
+      [existing.id],
+    );
+  }
+  const publicKey = generateWidgetPublicKey();
   await db.run(
-    `insert into store_public_keys (store_id, key_prefix, key_hash, allowed_origins)
-     values ($1, $2, $3, $4)
+    `insert into store_public_keys (store_id, key_prefix, key_hash, key_plain, allowed_origins)
+     values ($1, $2, $3, $4, $5)
      on conflict (key_hash) do nothing`,
-    [storeId, publicKey.slice(0, 12), hashPublicKey(publicKey), origins],
+    [storeId, publicKey.slice(0, 12), hashPublicKey(publicKey), publicKey, origins],
   );
   return publicKey;
 }
