@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { randomUUID } from "node:crypto";
-import { sql, sqlOne } from "@/lib/db";
+import { sql, withTransaction } from "@/lib/db";
 import { isUuid, json, readJson, text } from "@/lib/http";
 import {
   listTransfers,
@@ -61,29 +61,44 @@ export async function POST(request: Request) {
   if (!(await storesShareOrganization(organization.id, fromStoreId, toStoreId))) {
     return json({ error: "Both stores must belong to this store group." }, 400);
   }
-  const items = Array.isArray(body.items) ? body.items : [];
-  if (items.length === 0) return json({ error: "Add at least one transfer item." }, 400);
-  const transfer = await sqlOne<{ id: string; status: string }>(
-    `insert into inter_store_transfers (
-       organization_id, from_store_id, to_store_id, status, transfer_ref, notes, created_by
-     ) values ($1,$2,$3,'DRAFT',$4,$5,$6)
-     returning id, status`,
-    [organization.id, fromStoreId, toStoreId, text(body.transfer_ref) || `XFER-${randomUUID().slice(0, 8)}`, text(body.notes) || null, session.userSub],
-  );
-  if (!transfer) return json({ error: "Could not create the transfer." }, 500);
-  for (const raw of items) {
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length === 0) return json({ error: "Add at least one transfer item." }, 400);
+  const items: Array<{ isbn: string | null; title: string; condition_code: string | null; qty: number; unit_cost_cents: number | null }> = [];
+  for (const raw of rawItems) {
     const item = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
     const title = text(item.title);
     const qty = Number(item.qty);
     if (!title || !Number.isInteger(qty) || qty < 1) {
       return json({ error: "Each transfer item needs a title and a quantity of at least 1." }, 400);
     }
-    await sql(
-      `insert into inter_store_transfer_items (transfer_id, isbn, title, condition_code, qty, unit_cost_cents)
-       values ($1,$2,$3,$4,$5,$6)`,
-      [transfer.id, text(item.isbn) || null, title, text(item.condition_code) || null, qty, Number.isFinite(Number(item.unit_cost_cents)) ? Math.round(Number(item.unit_cost_cents)) : null],
-    );
+    items.push({
+      isbn: text(item.isbn) || null,
+      title,
+      condition_code: text(item.condition_code) || null,
+      qty,
+      unit_cost_cents: Number.isFinite(Number(item.unit_cost_cents)) ? Math.round(Number(item.unit_cost_cents)) : null,
+    });
   }
+  const transfer = await withTransaction(async (query) => {
+    const rows = await query<{ id: string; status: string }>(
+      `insert into inter_store_transfers (
+         organization_id, from_store_id, to_store_id, status, transfer_ref, notes, created_by
+       ) values ($1,$2,$3,'DRAFT',$4,$5,$6)
+       returning id, status`,
+      [organization.id, fromStoreId, toStoreId, text(body.transfer_ref) || `XFER-${randomUUID().slice(0, 8)}`, text(body.notes) || null, session.userSub],
+    );
+    const created = rows[0];
+    if (!created) return null;
+    for (const item of items) {
+      await query(
+        `insert into inter_store_transfer_items (transfer_id, isbn, title, condition_code, qty, unit_cost_cents)
+         values ($1,$2,$3,$4,$5,$6)`,
+        [created.id, item.isbn, item.title, item.condition_code, item.qty, item.unit_cost_cents],
+      );
+    }
+    return created;
+  });
+  if (!transfer) return json({ error: "Could not create the transfer." }, 500);
   return json({ transfer });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

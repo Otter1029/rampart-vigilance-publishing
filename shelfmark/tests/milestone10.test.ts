@@ -25,6 +25,7 @@ const MIGRATIONS = [
   "016_m8_ai_pricing_reorder.sql",
   "017_m9_saas_onboarding_billing.sql",
   "018_m10_mobile_pwa_multi_location.sql",
+  "019_m10_organization_stores_write_tighten.sql",
 ];
 
 async function migratedDb() {
@@ -32,6 +33,8 @@ async function migratedDb() {
   for (const file of MIGRATIONS) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
+  await db.exec(await readFile("migrations/018_m10_mobile_pwa_multi_location.sql", "utf8"));
+  await db.exec(await readFile("migrations/019_m10_organization_stores_write_tighten.sql", "utf8"));
   return db;
 }
 
@@ -144,6 +147,91 @@ describe("milestone 10 mobile pwa and multi-location", () => {
       `insert into inter_store_transfer_items (transfer_id, title, qty) values ($1,'Bleed book',1)`,
       [transferA.rows[0].id],
     )).rejects.toThrow();
+    await db.close();
+  });
+
+  it("blocks organization_stores join exploits and still allows a legitimate create and link", async () => {
+    const db = await migratedDb();
+    const orgAStore = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address) values ('rls-org-a-store','Org A Store','Org A Store','A') returning id`,
+    );
+    const ungroupedB2 = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address) values ('rls-ungrouped-b2','B2','B2','B2') returning id`,
+    );
+    const orgBStore = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address) values ('rls-org-b-store','Org B Store','Org B Store','B') returning id`,
+    );
+    const victimC1 = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address) values ('rls-victim-c1','C1','C1','C1') returning id`,
+    );
+    const legitStore = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address) values ('rls-legit-store','Legit','Legit','L') returning id`,
+    );
+    const legitBranch = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address) values ('rls-legit-branch','Legit Branch','Legit Branch','L2') returning id`,
+    );
+    await db.query(
+      `insert into store_memberships (user_sub, store_id, role) values
+        ('user:a',$1,'OWNER'), ('user:b',$2,'OWNER'), ('user:b',$3,'OWNER'),
+        ('user:c',$4,'OWNER'), ('user:d',$5,'OWNER'), ('user:d',$6,'OWNER')`,
+      [orgAStore.rows[0].id, ungroupedB2.rows[0].id, orgBStore.rows[0].id, victimC1.rows[0].id, legitStore.rows[0].id, legitBranch.rows[0].id],
+    );
+    const orgA = await db.query<{ id: string }>(
+      `insert into store_organizations (org_name, slug, owner_sub) values ('Victim Org A','rls-victim-org-a','user:a') returning id`,
+    );
+    const orgB = await db.query<{ id: string }>(
+      `insert into store_organizations (org_name, slug, owner_sub) values ('Attacker Org B','rls-attacker-org-b','user:b') returning id`,
+    );
+    await db.query(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary) values
+        ($1,$2,'A primary',true), ($3,$4,'B primary',true)`,
+      [orgA.rows[0].id, orgAStore.rows[0].id, orgB.rows[0].id, orgBStore.rows[0].id],
+    );
+
+    await db.exec("set role cypressbound_app");
+    await db.query(`select set_config('app.current_store_id', $1, false)`, [ungroupedB2.rows[0].id]);
+    await db.query(`select set_config('app.current_user_sub', 'user:b', false)`);
+    await expect(db.query(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary)
+       values ($1,$2,'self-join',false)`,
+      [orgA.rows[0].id, ungroupedB2.rows[0].id],
+    )).rejects.toThrow();
+
+    await db.query(`select set_config('app.current_store_id', $1, false)`, [orgBStore.rows[0].id]);
+    await db.query(`select set_config('app.current_user_sub', 'user:b', false)`);
+    await expect(db.query(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary)
+       values ($1,$2,'hijack',false)`,
+      [orgB.rows[0].id, victimC1.rows[0].id],
+    )).rejects.toThrow();
+
+    await db.query(`select set_config('app.current_store_id', $1, false)`, [legitStore.rows[0].id]);
+    await db.query(`select set_config('app.current_user_sub', 'user:d', false)`);
+    const legitOrg = await db.query<{ id: string }>(
+      `insert into store_organizations (org_name, slug, owner_sub) values ('Legit Org','rls-legit-org','user:d') returning id`,
+    );
+    await db.query(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary)
+       values ($1,$2,'primary',true)`,
+      [legitOrg.rows[0].id, legitStore.rows[0].id],
+    );
+    await db.query(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary)
+       values ($1,$2,'branch',false)`,
+      [legitOrg.rows[0].id, legitBranch.rows[0].id],
+    );
+    const linked = await db.query<{ store_id: string }>(
+      `select store_id from organization_stores where organization_id = $1 order by is_primary desc`,
+      [legitOrg.rows[0].id],
+    );
+    expect(linked.rows.map((row) => row.store_id).sort()).toEqual([legitStore.rows[0].id, legitBranch.rows[0].id].sort());
+
+    await db.exec("reset role");
+    const stolen = await db.query<{ n: string }>(
+      `select count(*)::text as n from organization_stores where store_id in ($1,$2)`,
+      [ungroupedB2.rows[0].id, victimC1.rows[0].id],
+    );
+    expect(stolen.rows[0].n).toBe("0");
     await db.close();
   });
 
@@ -285,6 +373,152 @@ describe("milestone 10 mobile pwa and multi-location", () => {
       }),
     }));
     expect(clerk.status).toBe(403);
+  });
+
+  it("rejects a transfer with an invalid item and leaves no draft header behind", async () => {
+    await ensureStoreReady();
+    clearTenantContext();
+    const flagship = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    expect(flagship).toBeTruthy();
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 and store_id = $2`, ["user:dev", flagship!.id]);
+    if (!member) {
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", flagship!.id, "Dev Viewer"],
+      );
+    }
+    const org = await sqlOne<{ organization_id: string }>(
+      `select organization_id from organization_stores where store_id = $1`,
+      [flagship!.id],
+    );
+    const branch = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('m10-branch','M10 Branch','M10 Branch','2 Branch Rd')
+       on conflict (slug) do update set display_name = excluded.display_name
+       returning id`,
+    );
+    await sql(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary)
+       values ($1,$2,'M10 Branch',false)
+       on conflict (store_id) do nothing`,
+      [org!.organization_id, branch!.id],
+    );
+    const before = await sqlOne<{ n: string }>(`select count(*)::text as n from inter_store_transfers`);
+    const { POST: createTransfer } = await import("../src/app/api/v1/staff/organizations/transfers/route");
+    const response = await createTransfer(new Request("http://127.0.0.1:43123/api/v1/staff/organizations/transfers?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: originHeaders(),
+      body: JSON.stringify({
+        from_store_id: flagship!.id,
+        to_store_id: branch!.id,
+        transfer_ref: "XFER-INVALID-ITEMS",
+        items: [{ title: "Valid Item 1", qty: 1 }, { title: "Invalid Item 2", qty: 0 }],
+      }),
+    }));
+    expect(response.status).toBe(400);
+    clearTenantContext();
+    const after = await sqlOne<{ n: string }>(`select count(*)::text as n from inter_store_transfers`);
+    expect(after?.n).toBe(before?.n);
+    expect(await sqlOne(`select id from inter_store_transfers where transfer_ref = 'XFER-INVALID-ITEMS'`)).toBeNull();
+  });
+
+  it("lets only one of eight parallel ship, receive, and cancel transitions succeed", async () => {
+    await ensureStoreReady();
+    clearTenantContext();
+    const flagship = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    expect(flagship).toBeTruthy();
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 and store_id = $2`, ["user:dev", flagship!.id]);
+    if (!member) {
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", flagship!.id, "Dev Viewer"],
+      );
+    }
+    const org = await sqlOne<{ organization_id: string }>(
+      `select organization_id from organization_stores where store_id = $1`,
+      [flagship!.id],
+    );
+    const branch = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('m10-branch','M10 Branch','M10 Branch','2 Branch Rd')
+       on conflict (slug) do update set display_name = excluded.display_name
+       returning id`,
+    );
+    await sql(
+      `insert into organization_stores (organization_id, store_id, branch_label, is_primary)
+       values ($1,$2,'M10 Branch',false)
+       on conflict (store_id) do nothing`,
+      [org!.organization_id, branch!.id],
+    );
+
+    const { POST: createTransfer } = await import("../src/app/api/v1/staff/organizations/transfers/route");
+    const { POST: shipTransfer } = await import("../src/app/api/v1/staff/organizations/transfers/[id]/ship/route");
+    const { POST: receiveTransfer } = await import("../src/app/api/v1/staff/organizations/transfers/[id]/receive/route");
+    const { POST: cancelTransfer } = await import("../src/app/api/v1/staff/organizations/transfers/[id]/cancel/route");
+
+    async function createDraft(ref: string) {
+      const created = await createTransfer(new Request("http://127.0.0.1:43123/api/v1/staff/organizations/transfers?store=the-printed-page-ingram", {
+        method: "POST",
+        headers: originHeaders(),
+        body: JSON.stringify({
+          from_store_id: flagship!.id,
+          to_store_id: branch!.id,
+          transfer_ref: ref,
+          items: [{ title: "Race copy", qty: 1 }],
+        }),
+      }));
+      expect(created.status).toBe(200);
+      return (await created.json() as { transfer: { id: string } }).transfer.id;
+    }
+
+    function tally(responses: Response[]) {
+      return {
+        ok: responses.filter((response) => response.status === 200).length,
+        conflict: responses.filter((response) => response.status === 409).length,
+      };
+    }
+
+    const shipId = await createDraft("XFER-RACE-SHIP");
+    const shipResults = await Promise.all(Array.from({ length: 8 }, () => shipTransfer(
+      new Request(`http://127.0.0.1:43123/api/v1/staff/organizations/transfers/${shipId}/ship?store=the-printed-page-ingram`, {
+        method: "POST",
+        headers: originHeaders(),
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: shipId }) },
+    )));
+    expect(tally(shipResults)).toEqual({ ok: 1, conflict: 7 });
+
+    const receiveId = await createDraft("XFER-RACE-RECEIVE");
+    const primed = await shipTransfer(
+      new Request(`http://127.0.0.1:43123/api/v1/staff/organizations/transfers/${receiveId}/ship?store=the-printed-page-ingram`, {
+        method: "POST",
+        headers: originHeaders(),
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: receiveId }) },
+    );
+    expect(primed.status).toBe(200);
+    const receiveResults = await Promise.all(Array.from({ length: 8 }, () => receiveTransfer(
+      new Request(`http://127.0.0.1:43123/api/v1/staff/organizations/transfers/${receiveId}/receive?store=the-printed-page-ingram`, {
+        method: "POST",
+        headers: originHeaders(),
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: receiveId }) },
+    )));
+    expect(tally(receiveResults)).toEqual({ ok: 1, conflict: 7 });
+
+    const cancelId = await createDraft("XFER-RACE-CANCEL");
+    const cancelResults = await Promise.all(Array.from({ length: 8 }, () => cancelTransfer(
+      new Request(`http://127.0.0.1:43123/api/v1/staff/organizations/transfers/${cancelId}/cancel?store=the-printed-page-ingram`, {
+        method: "POST",
+        headers: originHeaders(),
+        body: "{}",
+      }),
+      { params: Promise.resolve({ id: cancelId }) },
+    )));
+    expect(tally(cancelResults)).toEqual({ ok: 1, conflict: 7 });
   });
 
   it("ships a valid CypressBound web manifest and a network-only API service worker", async () => {
