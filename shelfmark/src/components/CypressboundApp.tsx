@@ -27,6 +27,7 @@ import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
 import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
 import { OnboardingWizard } from "./m9/OnboardingWizard";
 import { PlanBillingScreen } from "./m9/PlanBillingScreen";
+import { MultiLocationScreen } from "./m10/MultiLocationScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
@@ -1129,6 +1130,7 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
 }
 
 function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: string; boot: Bootstrap; onChanged: () => void; onError: (value: string) => void }) {
+  const [tab, setTab] = useState<"store" | "billing" | "locations">("store");
   const [form, setForm] = useState({
     display_name: boot.store.display_name,
     address: boot.store.address,
@@ -1144,6 +1146,15 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
   const [newStore, setNewStore] = useState({ display_name: "", slug: "", address: "" });
 
   return (
+    <div className="settings-screen">
+      <div className="insights-tabs" role="tablist" aria-label="Store settings sections">
+        <button className={tab === "store" ? "active" : ""} type="button" role="tab" aria-selected={tab === "store"} onClick={() => setTab("store")}>Store</button>
+        <button className={tab === "billing" ? "active" : ""} type="button" role="tab" aria-selected={tab === "billing"} onClick={() => setTab("billing")}>Plan & Billing</button>
+        <button className={tab === "locations" ? "active" : ""} type="button" role="tab" aria-selected={tab === "locations"} onClick={() => setTab("locations")}>Multi-Location & Transfers</button>
+      </div>
+      {tab === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={onError} /> : null}
+      {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} onError={onError} /> : null}
+      {tab === "store" ? (
     <div className="grid-2">
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
@@ -1198,6 +1209,8 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
           api(`/api/stores?${storeQuery}`, { method: "POST", body: JSON.stringify(newStore) }).then(() => onChanged()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not add store."));
         }}>Add store</button>
       </section>
+    </div>
+      ) : null}
     </div>
   );
 }

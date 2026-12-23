@@ -16,6 +16,7 @@ import {
 } from "@/lib/device-adapters/offline-queue";
 import { FLOOR_SECTIONS, HOLD_BINS, nextShelfCode, shelfCodesForSection } from "@/lib/shelf-codes";
 import { normalizeFloorScan } from "@/lib/floor-scan";
+import { isStandaloneDisplay, wakeLockSupported } from "@/lib/pwa";
 
 type Toast = { text: string; key: string };
 
@@ -60,7 +61,15 @@ export function FloorScanPanel({
   const [mode, setMode] = useState<"bay" | "lookup">("bay");
   const [rapid, setRapid] = useState(true);
   const [duplicateNote, setDuplicateNote] = useState("");
+  const [wakeWanted, setWakeWanted] = useState(false);
+  const [wakeActive, setWakeActive] = useState(false);
+  const [wakeNote, setWakeNote] = useState("");
+  const [offlineReady, setOfflineReady] = useState(false);
+  const [installReady, setInstallReady] = useState(false);
+  const [installed, setInstalled] = useState(false);
   const lastScan = useRef<{ key: string; at: number } | null>(null);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const installEvent = useRef<{ prompt: () => Promise<void> } | null>(null);
 
   const refreshQueue = useCallback(async () => {
     const next = await listPendingScans(storeId);
@@ -252,6 +261,67 @@ export function FloorScanPanel({
   }, [queueScan]);
 
   useEffect(() => {
+    setInstalled(isStandaloneDisplay());
+    setOfflineReady(Boolean(navigator.serviceWorker?.controller) || "serviceWorker" in navigator);
+    const onInstall = (event: Event) => {
+      event.preventDefault();
+      installEvent.current = event as Event & { prompt: () => Promise<void> };
+      setInstallReady(true);
+    };
+    const onInstalled = () => { setInstalled(true); setInstallReady(false); };
+    window.addEventListener("beforeinstallprompt", onInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    void navigator.serviceWorker?.ready.then(() => setOfflineReady(true)).catch(() => undefined);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function applyWakeLock() {
+      if (!wakeWanted) {
+        await wakeLockRef.current?.release().catch(() => undefined);
+        wakeLockRef.current = null;
+        if (!cancelled) setWakeActive(false);
+        return;
+      }
+      if (!wakeLockSupported()) {
+        if (!cancelled) {
+          setWakeActive(false);
+          setWakeNote("This browser cannot keep the screen awake. Leave the device unlocked while you scan.");
+        }
+        return;
+      }
+      try {
+        const lock = await (navigator as Navigator & { wakeLock: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock.request("screen");
+        if (cancelled) {
+          await lock.release().catch(() => undefined);
+          return;
+        }
+        wakeLockRef.current = lock;
+        setWakeActive(true);
+        setWakeNote("Screen stays awake while this floor scanner is open.");
+      } catch {
+        if (!cancelled) {
+          setWakeActive(false);
+          setWakeNote("Wake lock was blocked. Keep the screen on manually while you scan.");
+        }
+      }
+    }
+    void applyWakeLock();
+    const onVisible = () => { if (document.visibilityState === "visible" && wakeWanted) void applyWakeLock(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void wakeLockRef.current?.release().catch(() => undefined);
+      wakeLockRef.current = null;
+    };
+  }, [wakeWanted]);
+
+  useEffect(() => {
     if (!cameraOpen) return;
     let cancelled = false;
     void createCameraScannerAdapter().then(async (adapter) => {
@@ -323,6 +393,21 @@ export function FloorScanPanel({
     <section className="card floor-scan">
       <h2>Scan the floor</h2>
       <p className="muted">HID rapid-scan stays locked on the barcode field for USB and Bluetooth scanners. ISBN-10, ISBN-13, UPC, and PLU 4100–4499 are accepted. Enter ends each scan.</p>
+      <div className="pwa-status">
+        <span className="pwa-badge">{offlineReady ? "Offline-ready PWA" : "Preparing offline shell"}</span>
+        <span className={`pwa-badge ${online && pending === 0 ? "" : "held"}`}>
+          {online && pending === 0 ? "Queue clear" : `${pending} queued`}
+        </span>
+        <span className="pwa-badge held">Native iOS/Android store builds held · install free with Add to Home Screen</span>
+        {installed ? <span className="pwa-badge">Installed on this device</span> : null}
+        {installReady ? (
+          <button className="btn" type="button" onClick={() => { void installEvent.current?.prompt(); }}>Install CypressBound</button>
+        ) : null}
+        <button className={wakeWanted ? "btn primary" : "btn"} type="button" onClick={() => setWakeWanted((value) => !value)}>
+          {wakeWanted ? (wakeActive ? "Wake lock on" : "Wake lock requested") : "Keep screen awake"}
+        </button>
+      </div>
+      {wakeNote ? <p className="muted">{wakeNote}</p> : <p className="muted">Screen Wake Lock keeps the scanner visible during a long floor count. If the browser blocks it, the scanner still works.</p>}
       <div className="floor-pills">
         <button className="btn bay-pill" type="button" onClick={() => setPickerOpen((value) => !value)}>Bay: {shelf}</button>
         <button className={`btn queue-pill ${pending || !online ? "amber" : "ready"}`} type="button" onClick={() => setQueueOpen(true)}>

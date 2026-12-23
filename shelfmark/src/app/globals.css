@@ -75,11 +75,13 @@ button, input, select, textarea { font: inherit; }
 
 .nav {
   display: flex;
-  gap: 8px;
-  padding: 12px 22px;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
   background: #efe7d8;
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 .nav button, .btn {
@@ -90,6 +92,11 @@ button, input, select, textarea { font: inherit; }
   padding: 8px 14px;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.nav button {
+  padding: 7px 10px;
+  font-size: 0.84rem;
 }
 
 .nav button.active, .btn.primary {
@@ -161,6 +168,10 @@ th { color: var(--muted); font-weight: 600; }
 .bay-pill, .queue-pill, .camera-toggle, .mobile-nav button, .floor-scan .btn { min-height: 48px; min-width: 48px; touch-action: manipulation; }
 .queue-pill.ready { background: #eef6f1; }
 .queue-pill.amber { background: #fff1d6; }
+.pwa-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.pwa-badge { border-radius: 999px; padding: 6px 10px; background: #eef6f1; color: #173B2D; font-size: 0.85rem; font-weight: 700; }
+.pwa-badge.held { background: #fff1d6; color: #7a4b12; }
+.settings-screen { display: grid; gap: 14px; max-width: 100%; }
 .sheet { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
 .code-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .viewfinder { position: relative; min-height: 180px; max-height: 220px; }

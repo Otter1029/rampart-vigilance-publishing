@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CypressBound">
+  <rect width="512" height="512" rx="96" fill="#173B2D"/>
+  <rect x="36" y="36" width="440" height="440" rx="76" fill="none" stroke="#C59B27" stroke-width="20"/>
+  <path d="M256 92c-18 46-62 78-62 132 0 42 28 74 62 92 34-18 62-50 62-92 0-54-44-86-62-132z" fill="#C59B27"/>
+  <path d="M168 338h176v28H168z" fill="#F6F2E8"/>
+  <path d="M188 378h136v22H188z" fill="#C59B27"/>
+</svg>
