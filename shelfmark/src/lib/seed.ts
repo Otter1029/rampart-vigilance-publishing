@@ -16,6 +16,13 @@ async function seedIfEmpty(): Promise<void> {
   const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
   if (!store) return;
   await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
+  await sql(
+    `update stores
+        set public_email = 'info@theprintedpage-ingram.com'
+      where id = $1
+        and (public_email is null or public_email = 'aaron@rampartvigilance.com')`,
+    [store.id],
+  );
 
   await seedVendors(store.id);
   await seedMilestone2ForFlagship();

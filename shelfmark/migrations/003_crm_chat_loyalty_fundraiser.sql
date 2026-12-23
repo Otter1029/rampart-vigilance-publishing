@@ -647,7 +647,7 @@ GRANT SELECT ON public.widget_catalog_public, public.widget_store_profile_public
 
 UPDATE public.stores
    SET public_phone = COALESCE(public_phone, '(830) 367-7853'),
-       public_email = COALESCE(public_email, 'aaron@rampartvigilance.com'),
+       public_email = COALESCE(public_email, 'info@theprintedpage-ingram.com'),
        website_url = COALESCE(website_url, 'https://www.theprintedpage-ingram.com/'),
        hours_text = COALESCE(hours_text, 'Tuesday–Saturday, 10:00 AM–5:00 PM CT. Closed Sunday and Monday.'),
        holiday_closures = COALESCE(holiday_closures, 'Closed December 24, 25, and 31, 2026.'),

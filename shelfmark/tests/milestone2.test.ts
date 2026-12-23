@@ -37,7 +37,7 @@ const tiers: LoyaltyTierRule[] = [
 
 async function migratedDb() {
   const db = new PGlite();
-  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql"]) {
+  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql"]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
   return db;
@@ -74,10 +74,13 @@ describe("migration 003", () => {
     );
     expect(publicColumns.rows.map((row) => row.column_name)).not.toContain("cost_cents");
     expect(publicColumns.rows.map((row) => row.column_name)).toContain("qty_on_hand");
-    const store = await db.query<{ id: string; address: string; coffee_bar_live: boolean }>(
-      `select id, address, coffee_bar_live from stores where slug = 'the-printed-page-ingram'`,
+    const store = await db.query<{ id: string; address: string; public_phone: string; public_email: string; website_url: string; coffee_bar_live: boolean }>(
+      `select id, address, public_phone, public_email, website_url, coffee_bar_live from stores where slug = 'the-printed-page-ingram'`,
     );
     expect(store.rows[0]?.address).toBe("610 Highway 39, Unit B, Ingram, TX 78025");
+    expect(store.rows[0]?.public_phone).toBe("(830) 367-7853");
+    expect(store.rows[0]?.public_email).toBe("info@theprintedpage-ingram.com");
+    expect(store.rows[0]?.website_url).toBe("https://www.theprintedpage-ingram.com/");
     expect(store.rows[0]?.coffee_bar_live).toBe(false);
 
     const tier = await db.query<{ id: string }>(
