@@ -2,6 +2,7 @@
 import { sql, sqlOne } from "./db";
 import { seedMilestone2, seedMilestone2ForFlagship } from "./milestone2-seed";
 import { seedFlagshipChannels } from "./channels";
+import { seedFlagshipBranding, seedStoreBranding } from "./branding";
 
 let ready: Promise<void> | null = null;
 
@@ -28,10 +29,12 @@ export async function seedIfEmpty(): Promise<void> {
   await seedVendors(store.id);
   await seedMilestone2ForFlagship();
   await seedFlagshipChannels(store.id);
-  const others = await sql<{ id: string }>(`select id from stores where is_flagship = false`);
+  await seedFlagshipBranding(store.id);
+  const others = await sql<{ id: string; display_name: string; address: string }>(`select id, display_name, address from stores where is_flagship = false`);
   for (const other of others) {
     await seedVendors(other.id);
     await seedMilestone2(other.id);
+    await seedStoreBranding(other.id, other.display_name, other.address);
   }
 
   const settings = await sqlOne<{ sample_cleared: boolean }>(

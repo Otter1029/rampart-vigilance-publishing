@@ -5,6 +5,7 @@ import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { seedMilestone2 } from "@/lib/milestone2-seed";
 import { seedVendors } from "@/lib/seed";
+import { seedStoreBranding } from "@/lib/branding";
 import { setTenantContext } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     store.id,
     session.identity.name || null,
   ]);
+  await seedStoreBranding(store.id, display, address);
   return json({ store, publicKey });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

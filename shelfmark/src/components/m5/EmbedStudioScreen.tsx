@@ -19,7 +19,23 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
   useEffect(() => {
     fetch(`/api/embed-studio?${storeQuery}`)
       .then((res) => res.json())
-      .then((data: Studio) => setStudio(data))
+      .then((data: Studio) => {
+        const live = window.location.origin;
+        if (live.startsWith("https://") && /127\.0\.0\.1|localhost/.test(data.origin)) {
+          const rewrite = (value: string) => value.replaceAll(data.origin, live);
+          setStudio({
+            ...data,
+            origin: live,
+            snippets: data.snippets ? {
+              search: rewrite(data.snippets.search),
+              fundraiser: rewrite(data.snippets.fundraiser),
+              portal: rewrite(data.snippets.portal),
+            } : null,
+          });
+          return;
+        }
+        setStudio(data);
+      })
       .catch(() => onError("Could not load the embed studio."));
   }, [storeQuery, onError]);
 
@@ -76,7 +92,7 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
         <h2>Wix preview</h2>
         <p className="muted">This is the same widget a Wix HTML block would load on an allowlisted origin.</p>
         <div className="wix-chrome">
-          <div className="wix-bar">Wix · The Printed Page</div>
+          <div className="wix-bar">Wix · storefront preview</div>
           <div id="embed-live-preview" />
         </div>
       </section>

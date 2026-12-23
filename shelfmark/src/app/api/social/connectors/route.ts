@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { assertWritable, canApprove } from "@/lib/auth";
+import { assertWritable } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { encryptSecret } from "@/lib/secrets";
@@ -25,7 +25,7 @@ export async function PATCH(request: Request) {
   if (session instanceof Response) return session;
   const blocked = assertWritable(session);
   if (blocked) return blocked;
-  if (!canApprove(session.role)) return json({ error: "Only an owner or manager can change social connectors." }, 403);
+  if (session.role !== "OWNER") return json({ error: "Only an owner can change social connectors." }, 403);
   const body = await readJson(request);
   if (body.draft_only_locked === false) {
     return json({ error: "Social connectors stay draft-only. Unapproved auto-posting is locked off." }, 400);
@@ -37,10 +37,11 @@ export async function PATCH(request: Request) {
   const safeWebhook = webhook ? safeHttpsUrl(webhook) : null;
   if (webhook && !safeWebhook) return json({ error: "Webhook URLs must be https://." }, 400);
   const secret = text(body.secret);
-  const existing = await sqlOne<{ id: string }>(
-    `select id from store_social_connectors where store_id = $1 and provider = $2`,
+  const existing = await sqlOne<{ id: string; is_enabled: boolean }>(
+    `select id, is_enabled from store_social_connectors where store_id = $1 and provider = $2`,
     [session.store.id, provider],
   );
+  const enabled = body.is_enabled === true ? true : body.is_enabled === false ? false : (existing?.is_enabled ?? false);
   if (existing) {
     await sql(
       `update store_social_connectors
@@ -50,13 +51,13 @@ export async function PATCH(request: Request) {
               draft_only_locked = true,
               updated_at = now()
         where store_id = $1 and id = $2`,
-      [session.store.id, existing.id, safeWebhook, secret ? encryptSecret(secret) : "", body.is_enabled === true],
+      [session.store.id, existing.id, safeWebhook, secret ? encryptSecret(secret) : "", enabled],
     );
   } else {
     await sql(
       `insert into store_social_connectors (store_id, provider, secret_encrypted, webhook_url, draft_only_locked, is_enabled)
        values ($1,$2,$3,$4,true,$5)`,
-      [session.store.id, provider, secret ? encryptSecret(secret) : null, safeWebhook, body.is_enabled === true],
+      [session.store.id, provider, secret ? encryptSecret(secret) : null, safeWebhook, enabled],
     );
   }
   return json({ ok: true, draft_only_locked: true });

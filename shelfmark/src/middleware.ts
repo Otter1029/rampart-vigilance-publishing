@@ -8,7 +8,7 @@ export function middleware(request: NextRequest) {
   if (!pathname.startsWith("/api/")) return NextResponse.next();
   const blocked = mutationGuard(request);
   if (blocked) return blocked;
-  if (!pathname.startsWith("/api/v1/")) return NextResponse.next();
+  if (!pathname.startsWith("/api/v1/") || pathname.startsWith("/api/v1/public/")) return NextResponse.next();
   const origin = request.headers.get("origin");
   const headers = corsHeaders(origin);
   if (request.method === "OPTIONS") {

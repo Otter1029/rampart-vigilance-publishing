@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { sqlOne } from "@/lib/db";
 import { json } from "@/lib/http";
 import { loadSquareConfig, maskSecret } from "@/lib/square";
+import { loadBranding, seedStoreBranding, showPoweredBy } from "@/lib/branding";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
   );
   const settings = await sqlOne<{ sample_cleared: boolean }>(`select sample_cleared from store_settings where store_id = $1`, [session.store.id]);
   const square = await loadSquareConfig(session.store.id);
+  await seedStoreBranding(session.store.id, session.store.display_name, session.store.address);
+  const branding = await loadBranding(session.store.id);
   const delist = await sqlOne<{ n: string }>(
     `select count(*)::text as n from catalog_items where store_id = $1 and online_status = 'DELIST_REQUIRED'`,
     [session.store.id],
@@ -38,6 +41,19 @@ export async function GET(request: Request) {
       delist: Number(delist?.n ?? 0),
     },
     sampleCleared: settings?.sample_cleared ?? false,
+    branding: branding ? {
+      display_name: branding.display_name,
+      tagline: branding.tagline,
+      primary_hex: branding.primary_hex,
+      accent_hex: branding.accent_hex,
+      surface_hex: branding.surface_hex,
+      ink_hex: branding.ink_hex,
+      white_label_tier: branding.white_label_tier,
+      hide_powered_by: branding.hide_powered_by,
+      receipt_footer: branding.receipt_footer,
+      logo_url: branding.logo_storage_key ? `/api/public/${session.store.slug}/logo` : null,
+      show_powered_by: showPoweredBy(branding),
+    } : null,
     square: {
       connected: Boolean(square.accessToken && square.locationId),
       locationId: square.locationId,

@@ -1,7 +1,21 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
-export function KerriCounterCheatSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function KerriCounterCheatSheet({
+  open,
+  onClose,
+  storeName = "The Printed Page",
+  address = "610 Highway 39, Unit B, Ingram, TX 78025",
+  logoUrl,
+  receiptFooter,
+}: {
+  open: boolean;
+  onClose: () => void;
+  storeName?: string;
+  address?: string;
+  logoUrl?: string | null;
+  receiptFooter?: string | null;
+}) {
   if (!open) return null;
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -10,8 +24,13 @@ export function KerriCounterCheatSheet({ open, onClose }: { open: boolean; onClo
           <button className="btn primary" type="button" onClick={() => window.print()}>Print 1-Page Sheet</button>
           <button className="btn" type="button" onClick={onClose}>Close</button>
         </div>
-        <h1>The Printed Page — 5-Minute Counter Cheat Sheet (CypressBound)</h1>
-        <p>610 Highway 39, Unit B, Ingram, TX 78025 · (830) 367-7853 · info@theprintedpage-ingram.com</p>
+        {logoUrl ? (
+          // Store logo bytes are served with a locked-down content policy.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="store-logo" src={logoUrl} alt="" referrerPolicy="no-referrer" />
+        ) : null}
+        <h1>{storeName} — 5-Minute Counter Cheat Sheet (CypressBound)</h1>
+        <p>{address} · (830) 367-7853 · info@theprintedpage-ingram.com</p>
         <h2>1. Start of Shift (60 seconds)</h2>
         <ul>
           <li>Open CypressBound in a normal browser tab. Wipe the phone camera lens or pull the barcode scanner trigger once to wake it.</li>
@@ -34,6 +53,7 @@ export function KerriCounterCheatSheet({ open, onClose }: { open: boolean; onClo
           <li>Check Inbox for Escalated or Hold Request badges, read the summary, and confirm the hold or create the special order.</li>
           <li>Square Safety Rule: Always Preview before syncing to Square. Live Square updates require human approval.</li>
         </ul>
+        <p>{receiptFooter || `${address} · info@theprintedpage-ingram.com`}</p>
         <p>© 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.</p>
       </article>
     </div>

@@ -20,6 +20,8 @@ import { QuickLaunchDrawer } from "./m5/QuickLaunchDrawer";
 import { WebsiteSocialsCard } from "./m5/WebsiteSocialsCard";
 import { EmbedStudioScreen } from "./m5/EmbedStudioScreen";
 import { ShareStudioScreen } from "./m5/ShareStudioScreen";
+import { BrandingSettingsCard } from "./m6/BrandingSettingsCard";
+import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
 type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "settings";
@@ -62,6 +64,19 @@ type Bootstrap = {
   stores: Store[];
   stats: { titles: number; units: number; retailCents: number; online: number; samples: number; delist: number };
   square: { connected: boolean; locationId: string | null; locationName: string; tokenHint: string | null };
+  branding: null | {
+    display_name: string;
+    tagline: string | null;
+    primary_hex: string;
+    accent_hex: string;
+    surface_hex: string;
+    ink_hex: string;
+    white_label_tier: "STANDARD" | "PRO";
+    hide_powered_by: boolean;
+    receipt_footer: string | null;
+    logo_url: string | null;
+    show_powered_by: boolean;
+  };
 };
 
 type Lookup = {
@@ -207,6 +222,16 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   }, [reload]);
 
   useEffect(() => {
+    if (!boot?.branding) return;
+    applyBrandVars({
+      primary: boot.branding.primary_hex,
+      accent: boot.branding.accent_hex,
+      surface: boot.branding.surface_hex,
+      ink: boot.branding.ink_hex,
+    });
+  }, [boot?.branding]);
+
+  useEffect(() => {
     setOfflineBanner(!navigator.onLine);
     const onOnline = () => setOfflineBanner(false);
     const onOffline = () => setOfflineBanner(true);
@@ -283,8 +308,15 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <strong>{BRAND.displayName}</strong>
-          <span>{boot ? `${boot.store.display_name} · ${boot.store.address}` : "Loading flagship store…"}</span>
+          <span className="brand-lockup">
+            {boot?.branding?.logo_url ? (
+              // Store logo bytes are served with a locked-down content policy.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="store-logo" src={boot.branding.logo_url} alt="" referrerPolicy="no-referrer" />
+            ) : null}
+            <strong>{boot?.branding?.display_name || BRAND.displayName}</strong>
+          </span>
+          <span>{boot ? `${boot.branding?.display_name || boot.store.display_name} · ${boot.store.address}` : "Loading flagship store…"}</span>
         </div>
         <div className="topbar-actions">
           <div className="viewer-meta">{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}</div>
@@ -372,19 +404,19 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && (screen === "floor" || screen === "trade") ? <FundraiserCounterStrip storeQuery={storeQuery} onOpenCustomer={() => setCustomerOpen(true)} /> : null}
         {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={() => markChecklist({ floor_scan: true })} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
         {boot && screen === "floor" ? <NudgesPanel storeQuery={storeQuery} onError={setError} /> : null}
-        {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} onChanged={() => { markChecklist({ trade_in: true }); reload(); }} onError={setError} /> : null}
+        {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} receiptFooter={boot.branding?.receipt_footer || boot.store.address} onChanged={() => { markChecklist({ trade_in: true }); reload(); }} onError={setError} /> : null}
         {boot && screen === "inbox" ? <InboxScreen storeQuery={storeQuery} onError={(value) => { markChecklist({ inbox_customer: true }); setError(value); }} /> : null}
         {boot && screen === "fundraiser" ? <FundraiserScreen storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "chat" ? <ChatPreviewScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
         {boot && screen === "embeds" ? <EmbedStudioScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
-        {boot && screen === "share" ? <ShareStudioScreen storeQuery={storeQuery} storeName={boot.store.display_name} address={boot.store.address} preset={sharePreset} onError={setError} /> : null}
+        {boot && screen === "share" ? <ShareStudioScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} address={boot.store.address} branding={boot.branding} preset={sharePreset} onError={setError} /> : null}
         {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} /> : null}
         {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
       </main>
       <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} onOpened={() => markChecklist({ inbox_customer: true })} />
       <QuickLaunchDrawer open={linksOpen} storeQuery={storeQuery} onClose={() => setLinksOpen(false)} onError={setError} />
-      <KerriCounterCheatSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
+      <KerriCounterCheatSheet open={sheetOpen} onClose={() => setSheetOpen(false)} storeName={boot?.branding?.display_name || boot?.store.display_name} address={boot?.store.address} logoUrl={boot?.branding?.logo_url} receiptFooter={boot?.branding?.receipt_footer} />
       {moreOpen ? (
         <div className="drawer-backdrop" onClick={() => setMoreOpen(false)}>
           <aside className="drawer" onClick={(event) => event.stopPropagation()}>
@@ -686,7 +718,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
   );
 }
 
-function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; onChanged: () => void; onError: (value: string) => void }) {
+function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError }: { storeQuery: string; storeName: string; receiptFooter: string; onChanged: () => void; onError: (value: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [seller, setSeller] = useState("");
@@ -920,10 +952,12 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
         <button className="btn primary" type="button" disabled={!lines.length} onClick={() => void acceptBatch()}>Accept batch</button>
         {receipt ? (
           <div className="banner match print-receipt">
-            <strong>{receipt.buybackNumber}</strong> · {receipt.acceptedCount} accepted
+            <strong>{storeName}</strong>
+            <div><strong>{receipt.buybackNumber}</strong> · {receipt.acceptedCount} accepted</div>
             <div>{receipt.seller || "Walk-in seller"} · {receipt.payout === "CASH_EXCEPTION" ? `Cash ${money(receipt.cashCents)}` : `Store credit ${money(receipt.creditCents)}`}</div>
             <ul>{receipt.lines.filter((line) => line.accepted).map((line, index) => <li key={index}>{line.title} · {receipt.payout === "CASH_EXCEPTION" ? money(line.cashCents) : money(line.creditCents)}</li>)}</ul>
-            <button className="btn primary" type="button" onClick={() => window.print()}>Print receipt</button>
+            <p>{receiptFooter}</p>
+            <button className="btn primary no-print" type="button" onClick={() => window.print()}>Print receipt</button>
           </div>
         ) : null}
       </aside>
@@ -1131,6 +1165,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
 
   return (
     <div className="grid-2">
+      <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
       <section className="card">
         <h2>Store and Square</h2>

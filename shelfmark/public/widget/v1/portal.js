@@ -23,8 +23,11 @@
     .muted { color: #6d6458; font-size: 13px; }\
     .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }\
     .pills a { color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 13px sans-serif; }\
+    .logo { max-width: 160px; max-height: 48px; object-fit: contain; display: block; margin-bottom: 8px; }\
+    .powered { display: inline-block; margin-top: 10px; color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 12px sans-serif; }\
   </style>\
   <section class='card'>\
+    <img class='logo' alt='' hidden />\
     <h2>Customer account</h2>\
     <p class='muted'>Sign in to see store credit, holds, and shelf picks.</p>\
     <a class='account' target='_blank' rel='noopener noreferrer'>Open customer portal</a>\
@@ -32,6 +35,7 @@
     <p class='notice muted'></p>\
     <div class='pills'></div>\
     <p class='foot muted'></p>\
+    <a class='powered' hidden>Powered by CypressBound</a>\
   </section>";
 
   var headers = { "content-type": "application/json", "x-cypressbound-public-key": key, "x-cypressbound-embed-origin": location.origin };
@@ -65,5 +69,27 @@
       root.querySelector(".notice").textContent = data.ok ? "You are on the newsletter list." : (data.error || "Could not save that email.");
     });
   };
+
+  fetch(origin + "/api/v1/public/" + encodeURIComponent(slug) + "/widgets/config", { headers: headers })
+    .then(function (res) { return res.json(); })
+    .then(function (brand) {
+      if (!brand || !brand.primary) return;
+      var style = root.querySelector("style");
+      style.textContent += ":host{color:" + brand.ink + "} .card{background:" + brand.surface + "} h2,.pills a,.powered{color:" + brand.primary + "} a.account,button{background:" + brand.primary + ";color:" + (brand.buttonText || "#fff") + "} .pills a,.powered{border-color:" + brand.accent + "}";
+      if (brand.displayName) root.querySelector("h2").textContent = brand.displayName + " account";
+      if (brand.logoUrl) {
+        var logo = root.querySelector(".logo");
+        logo.src = brand.logoUrl;
+        logo.hidden = false;
+      }
+      if (brand.showPoweredBy) {
+        var pill = root.querySelector(".powered");
+        pill.href = brand.poweredByUrl;
+        pill.target = "_blank";
+        pill.rel = "noopener noreferrer";
+        pill.hidden = false;
+      }
+    })
+    .catch(function () { /* Keep default colors if branding is unavailable. */ });
 })();
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

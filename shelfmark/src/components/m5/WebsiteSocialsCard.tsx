@@ -122,7 +122,7 @@ export function WebsiteSocialsCard({ storeQuery, onError }: { storeQuery: string
       }}>Save announcement</button>
       {notes.map((note) => <p key={note.id}>{note.kind} · {note.title}</p>)}
       <h3>Draft-only Buffer or webhook slot</h3>
-      <p className="muted">Optional bring-your-own connector. Secrets are encrypted. CypressBound stores drafts only and never auto-posts.</p>
+      <p className="muted">Optional bring-your-own connector. Only the owner can save it. New connectors stay off until the owner enables them. Secrets are encrypted. CypressBound stores drafts only and never auto-posts.</p>
       <div className="fields">
         <label className="field">Provider
           <select value={connector.provider} onChange={(event) => setConnector({ ...connector, provider: event.target.value })}>
@@ -132,9 +132,10 @@ export function WebsiteSocialsCard({ storeQuery, onError }: { storeQuery: string
         </label>
         <label className="field">Webhook URL<input value={connector.webhook_url} onChange={(event) => setConnector({ ...connector, webhook_url: event.target.value })} placeholder="https://" /></label>
         <label className="field span">Token<input type="password" value={connector.secret} onChange={(event) => setConnector({ ...connector, secret: event.target.value })} /></label>
+        <label className="field"><span><input type="checkbox" checked={connector.is_enabled} onChange={(event) => setConnector({ ...connector, is_enabled: event.target.checked })} /> Enable draft slot</span></label>
       </div>
       <button className="btn" type="button" onClick={() => {
-        api(`/api/social/connectors?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ ...connector, draft_only_locked: true, is_enabled: true }) })
+        api(`/api/social/connectors?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ ...connector, draft_only_locked: true, is_enabled: connector.is_enabled }) })
           .then(() => onError("Draft-only connector saved. Auto-posting stays locked off."))
           .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save the connector."));
       }}>Save draft-only connector</button>

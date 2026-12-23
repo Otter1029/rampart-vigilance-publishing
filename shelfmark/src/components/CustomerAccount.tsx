@@ -3,6 +3,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChannelPills, type ChannelPill } from "./m5/ChannelPills";
+import { PoweredByPill } from "./m6/PoweredByPill";
+import { applyBrandVars } from "@/lib/apply-brand";
 
 const GENRES = ["Fiction", "Mystery", "History", "Kids", "Westerns", "Classics"];
 const FORMATS = ["Hardcover", "Paperback", "Mass market"];
@@ -39,6 +41,14 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
   const [formats, setFormats] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState("");
   const [channels, setChannels] = useState<ChannelPill[]>([]);
+  const [brand, setBrand] = useState({
+    displayName: "The Printed Page",
+    address: "610 Highway 39, Unit B, Ingram, TX 78025",
+    email: "info@theprintedpage-ingram.com",
+    logoUrl: null as string | null,
+    showPoweredBy: true,
+    poweredByUrl: `https://cypressbound.com?ref=${encodeURIComponent(storeSlug)}`,
+  });
 
   const authHeaders = useMemo(() => ({
     "content-type": "application/json",
@@ -69,6 +79,22 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
       .then((response) => response.json())
       .then((data: { channels?: ChannelPill[] }) => setChannels(data.channels ?? []))
       .catch(() => undefined);
+    fetch(`/api/public/${encodeURIComponent(storeSlug)}/branding`)
+      .then((response) => response.json())
+      .then((data: { displayName?: string; address?: string; email?: string | null; logoUrl?: string | null; showPoweredBy?: boolean; poweredByUrl?: string; primary?: string; accent?: string; surface?: string; ink?: string }) => {
+        setBrand({
+          displayName: data.displayName || "The Printed Page",
+          address: data.address || "610 Highway 39, Unit B, Ingram, TX 78025",
+          email: data.email || "info@theprintedpage-ingram.com",
+          logoUrl: data.logoUrl ?? null,
+          showPoweredBy: data.showPoweredBy !== false,
+          poweredByUrl: data.poweredByUrl || `https://cypressbound.com?ref=${encodeURIComponent(storeSlug)}`,
+        });
+        if (data.primary && data.accent && data.surface && data.ink) {
+          applyBrandVars({ primary: data.primary, accent: data.accent, surface: data.surface, ink: data.ink });
+        }
+      })
+      .catch(() => undefined);
   }, [storeSlug]);
 
   useEffect(() => {
@@ -95,9 +121,19 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
   if (!profile) {
     return (
       <main className="account-shell">
-        <header className="account-top"><strong>CypressBound</strong><span>The Printed Page</span></header>
+        <header className="account-top">
+          <span className="brand-lockup">
+            {brand.logoUrl ? (
+              // Store logo bytes are served with a locked-down content policy.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="store-logo" src={brand.logoUrl} alt="" referrerPolicy="no-referrer" />
+            ) : null}
+            <strong>{brand.displayName}</strong>
+          </span>
+          <span>{brand.displayName}</span>
+        </header>
         <h1>Customer account</h1>
-        <p className="muted">The Printed Page · 610 Highway 39, Unit B, Ingram, TX 78025</p>
+        <p className="muted">{brand.displayName} · {brand.address}</p>
         {notice ? <p className="banner">{notice}</p> : null}
         <label className="field">Email<input value={email} onChange={(event) => setEmail(event.target.value)} /></label>
         <button className="btn primary" type="button" onClick={() => {
@@ -128,7 +164,8 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
             await load(data.access_token);
           }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not sign in."));
         }}>Sign in with password</button>
-        <footer className="account-footer">610 Highway 39, Unit B, Ingram, TX 78025 · info@theprintedpage-ingram.com</footer>
+        <PoweredByPill href={brand.poweredByUrl} show={brand.showPoweredBy} />
+        <footer className="account-footer">{brand.address} · {brand.email}</footer>
       </main>
     );
   }
@@ -139,8 +176,18 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
 
   return (
     <main className="account-shell">
-      <header className="account-top"><strong>CypressBound</strong><span>{profile.storeName}</span></header>
-      <h1>{profile.storeName} account</h1>
+      <header className="account-top">
+        <span className="brand-lockup">
+          {brand.logoUrl ? (
+            // Store logo bytes are served with a locked-down content policy.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="store-logo" src={brand.logoUrl} alt="" referrerPolicy="no-referrer" />
+          ) : null}
+          <strong>{brand.displayName || profile.storeName}</strong>
+        </span>
+        <span>{brand.displayName || profile.storeName}</span>
+      </header>
+      <h1>{brand.displayName || profile.storeName} account</h1>
       <p>{profile.account.display_name || profile.account.email_normalized}</p>
       {avatarUrl ? (
         // Avatar bytes are served by the customer API with a locked-down content policy.
@@ -250,7 +297,8 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           .then(() => { setProfile(null); setToken(""); setNotice("Your account was deleted."); })
           .catch(() => setNotice("Could not delete the account."));
       }}>Delete my account</button>
-      <footer className="account-footer">610 Highway 39, Unit B, Ingram, TX 78025 · info@theprintedpage-ingram.com</footer>
+      <PoweredByPill href={brand.poweredByUrl} show={brand.showPoweredBy} />
+      <footer className="account-footer">{brand.address} · {brand.email}</footer>
     </main>
   );
 }

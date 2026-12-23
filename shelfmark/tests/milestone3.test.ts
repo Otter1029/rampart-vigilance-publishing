@@ -34,6 +34,7 @@ async function migratedDb() {
     "009_m4_app_role_grants.sql",
     "010_m5_website_social_embeds.sql",
     "011_m5_channel_rls_writes.sql",
+    "012_m6_white_label.sql",
   ]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }

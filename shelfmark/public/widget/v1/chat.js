@@ -17,7 +17,7 @@
     header { background: #173B2D; color: #fff; padding: 12px; display: flex; justify-content: space-between; border-bottom: 1px solid #C59B27; }\
     .bubble { background: #fff; border: 1px solid #e2d8c8; border-radius: 12px; padding: 8px 10px; margin: 6px 0; }\
     .handoff button[type=submit] { background: #173B2D; color: #fff; border-color: #173B2D; }\
-    .powered { color: #C59B27; font-size: 12px; text-align: center; padding: 6px; }\
+    .powered { display: block; color: #C59B27; font-size: 12px; text-align: center; padding: 6px; text-decoration: none; }\
     .pills { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 8px 6px; }\
     .pills a { color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 2px 8px; text-decoration: none; font-size: 12px; }\
     .log { flex: 1; overflow: auto; padding: 12px; }\
@@ -38,7 +38,7 @@
     <div class="chips"></div>\
     <form><input name="q" maxlength="500" placeholder="Ask about a book, hours, or a hold" /><button type="submit">Send</button></form>\
     <div class="pills"></div>\
-    <div class="powered">Powered by CypressBound</div>\
+    <a class="powered" href="https://cypressbound.com" target="_blank" rel="noopener noreferrer">Powered by CypressBound</a>\
   </section>';
 
   var panel = root.querySelector(".panel");
@@ -139,6 +139,23 @@
     log.appendChild(form);
     form.scrollIntoView({ block: "nearest" });
   }
+
+  fetch(origin + "/api/v1/public/" + encodeURIComponent(slug) + "/widgets/config", { headers: headers })
+    .then(function (res) { return res.json(); })
+    .then(function (brand) {
+      if (!brand || !brand.primary) return;
+      var style = root.querySelector("style");
+      style.textContent += ".launch,header,.handoff button[type=submit]{background:" + brand.primary + ";color:" + (brand.buttonText || "#fff") + "} .panel{background:" + brand.surface + ";color:" + brand.ink + "} header{border-bottom-color:" + brand.accent + "} .powered,.pills a{color:" + brand.accent + "}";
+      var powered = root.querySelector(".powered");
+      if (brand.showPoweredBy) {
+        powered.href = brand.poweredByUrl;
+        powered.hidden = false;
+      } else {
+        powered.hidden = true;
+      }
+      if (brand.displayName) root.querySelector(".name").textContent = brand.displayName;
+    })
+    .catch(function () { /* Keep default chat colors if branding is unavailable. */ });
 
   root.querySelector(".launch").onclick = function () {
     panel.classList.add("open");

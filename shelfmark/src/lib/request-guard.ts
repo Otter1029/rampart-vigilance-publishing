@@ -35,7 +35,7 @@ export function mutationGuard(request: Request): Response | null {
   const url = new URL(request.url);
   if (isPublicApi(url.pathname)) return null;
   const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
-  const avatar = url.pathname.includes("/avatar");
+  const avatar = url.pathname.includes("/avatar") || url.pathname.includes("/branding/logo");
   if (type === "text/plain") {
     return Response.json({ error: "Send application/json.", code: "UNSUPPORTED_MEDIA_TYPE" }, { status: 415 });
   }

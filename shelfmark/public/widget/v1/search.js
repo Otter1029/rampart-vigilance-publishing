@@ -24,12 +24,16 @@
     .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }\
     .pills a { color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 13px sans-serif; }\
     .hold { display: grid; gap: 6px; margin-top: 8px; }\
+    .logo { max-width: 160px; max-height: 48px; object-fit: contain; display: block; margin-bottom: 8px; }\
+    .powered { display: inline-block; margin-top: 10px; color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 12px sans-serif; }\
   </style>\
   <section class='card'>\
+    <img class='logo' alt='' hidden />\
     <h2>Find a book on the shelf</h2>\
     <form><input name='q' maxlength='120' placeholder='Title, author, or ISBN' /><button type='submit'>Search</button></form>\
     <div class='results'></div>\
     <div class='pills'></div>\
+    <a class='powered' hidden>Powered by CypressBound</a>\
   </section>";
 
   var headers = { "content-type": "application/json", "x-cypressbound-public-key": key, "x-cypressbound-embed-origin": location.origin };
@@ -101,5 +105,26 @@
     .then(function (res) { return res.json(); })
     .then(function (data) { paintPills(data.channels); })
     .catch(function () { /* Footer pills stay empty if the widget key is missing. */ });
+
+  fetch(origin + "/api/v1/public/" + encodeURIComponent(slug) + "/widgets/config", { headers: headers })
+    .then(function (res) { return res.json(); })
+    .then(function (brand) {
+      if (!brand || !brand.primary) return;
+      var style = root.querySelector("style");
+      style.textContent += ":host{color:" + brand.ink + "} .card{background:" + brand.surface + "} h2,.pills a,.powered{color:" + brand.primary + "} button{background:" + brand.primary + ";color:" + (brand.buttonText || "#fff") + "} .pills a,.powered{border-color:" + brand.accent + "}";
+      if (brand.logoUrl) {
+        var logo = root.querySelector(".logo");
+        logo.src = brand.logoUrl;
+        logo.hidden = false;
+      }
+      if (brand.showPoweredBy) {
+        var pill = root.querySelector(".powered");
+        pill.href = brand.poweredByUrl;
+        pill.target = "_blank";
+        pill.rel = "noopener noreferrer";
+        pill.hidden = false;
+      }
+    })
+    .catch(function () { /* Keep default Cypress colors if branding is unavailable. */ });
 })();
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */
