@@ -25,10 +25,12 @@ import { IntegrationsCutoverCard } from "./m7/IntegrationsCutoverCard";
 import { CatalogImportExportCard } from "./m7/CatalogImportExportCard";
 import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
 import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
+import { OnboardingWizard } from "./m9/OnboardingWizard";
+import { PlanBillingScreen } from "./m9/PlanBillingScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
-type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "settings";
+type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "billing" | "settings";
 
 type Store = {
   id: string;
@@ -306,7 +308,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   }, [boot, storeQuery, screen]);
 
   if (onboarding) {
-    return <OnboardingScreen flagshipOpen={onboarding.flagshipOpen} canClaimFlagship={onboarding.canClaimFlagship} onDone={() => reload()} />;
+    return <OnboardingWizard flagshipOpen={onboarding.flagshipOpen} canClaimFlagship={onboarding.canClaimFlagship} onDone={() => reload()} />;
   }
 
   return (
@@ -356,6 +358,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           ["sell", "Sell & sync"],
           ["orders", "Orders & requests"],
           ["insights", "Insights & Reorder"],
+          ["billing", "Plan & Billing"],
           ["inbox", inboxCount ? `Inbox (${inboxCount})` : "Inbox"],
           ["fundraiser", "Fundraiser"],
           ["chat", "Storefront chat"],
@@ -420,6 +423,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} /> : null}
         {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "insights" ? <InsightsReorderScreen storeQuery={storeQuery} role={boot.role} onError={setError} /> : null}
+        {boot && screen === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
       </main>
       <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} onOpened={() => markChecklist({ inbox_customer: true })} />
@@ -433,6 +437,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             <button className="btn" type="button" onClick={() => { openScreen("settings"); setMoreOpen(false); }}>Settings</button>
             <button className="btn" type="button" onClick={() => { openScreen("orders"); setMoreOpen(false); }}>Orders & requests</button>
             <button className="btn" type="button" onClick={() => { openScreen("insights"); setMoreOpen(false); }}>Insights & Reorder</button>
+            <button className="btn" type="button" onClick={() => { openScreen("billing"); setMoreOpen(false); }}>Plan & Billing</button>
             <button className="btn" type="button" onClick={() => { openScreen("chat"); setMoreOpen(false); }}>Storefront chat</button>
             <button className="btn" type="button" onClick={() => { openScreen("embeds"); setMoreOpen(false); }}>Embeds</button>
             <button className="btn" type="button" onClick={() => { openScreen("share"); setMoreOpen(false); }}>Share</button>
@@ -445,42 +450,6 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       <footer>
         © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. {BRAND.displayName} is proprietary bookstore software. Flagship deployment: The Printed Page, Ingram, TX.
       </footer>
-    </div>
-  );
-}
-
-function OnboardingScreen({ flagshipOpen, canClaimFlagship, onDone }: { flagshipOpen: boolean; canClaimFlagship: boolean; onDone: () => void }) {
-  const [form, setForm] = useState({ display_name: "", slug: "", address: "" });
-  const [error, setError] = useState("");
-  const claimOpen = flagshipOpen && canClaimFlagship;
-  return (
-    <div className="shell">
-      <header className="topbar"><div className="brand"><strong>{BRAND.displayName}</strong><span>Create a store to continue</span></div></header>
-      <main>
-        <section className="card">
-          <h2>Create store</h2>
-          <p className="muted">{claimOpen ? "This account is not a member of any store. Create a new store, or claim the flagship only if it has no owner yet." : "This account is not a member of any store. Create a new store to continue."}</p>
-          {error ? <div className="banner">{error}</div> : null}
-          {claimOpen ? (
-            <button className="btn primary" type="button" onClick={() => {
-              api("/api/onboarding", { method: "POST", body: JSON.stringify({ action: "claim-flagship" }) })
-                .then(onDone)
-                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not claim the flagship."));
-            }}>Claim The Printed Page</button>
-          ) : null}
-          <div className="fields" style={{ marginTop: 12 }}>
-            <label className="field">Store name<input value={form.display_name} onChange={(event) => setForm({ ...form, display_name: event.target.value })} /></label>
-            <label className="field">Slug<input value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} placeholder="second-store" /></label>
-            <label className="field span">Address<input value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
-          </div>
-          <button className="btn" type="button" onClick={() => {
-            api("/api/onboarding", { method: "POST", body: JSON.stringify({ action: "create", ...form }) })
-              .then(onDone)
-              .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not create the store."));
-          }}>Create store</button>
-        </section>
-      </main>
-      <footer>© 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.</footer>
     </div>
   );
 }

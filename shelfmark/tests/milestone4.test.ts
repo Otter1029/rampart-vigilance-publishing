@@ -77,14 +77,14 @@ describe("milestone 4 customer portal and red team", () => {
     expect(hashToken("abc")).toHaveLength(64);
   });
 
-  it("rejects cross-site text/plain mutations", () => {
-    const blocked = mutationGuard(new Request("http://127.0.0.1:43123/api/catalog", {
+  it("rejects cross-site text/plain mutations", async () => {
+    const blocked = await mutationGuard(new Request("http://127.0.0.1:43123/api/catalog", {
       method: "POST",
       headers: { "content-type": "text/plain", origin: "https://evil.example", host: "127.0.0.1:43123" },
       body: "{}",
     }));
     expect(blocked?.status).toBe(415);
-    const csrf = mutationGuard(new Request("http://127.0.0.1:43123/api/catalog", {
+    const csrf = await mutationGuard(new Request("http://127.0.0.1:43123/api/catalog", {
       method: "POST",
       headers: { "content-type": "application/json", host: "127.0.0.1:43123" },
       body: "{}",

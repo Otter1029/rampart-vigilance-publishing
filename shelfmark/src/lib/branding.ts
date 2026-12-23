@@ -38,14 +38,35 @@ export function poweredByHref(storeSlug: string): string {
   return `https://cypressbound.com?ref=${encodeURIComponent(storeSlug)}`;
 }
 
-export async function seedStoreBranding(storeId: string, displayName: string, receiptFooter: string): Promise<void> {
-  const existing = await sqlOne<{ store_id: string }>(`select store_id from store_branding where store_id = $1`, [storeId]);
+export async function seedStoreBranding(
+  storeId: string,
+  displayName: string,
+  receiptFooter: string,
+  run: {
+    one: <T>(text: string, params?: unknown[]) => Promise<T | null>;
+    exec: (text: string, params?: unknown[]) => Promise<unknown>;
+  } = {
+    one: (text, params = []) => sqlOne(text, params),
+    exec: (text, params = []) => sql(text, params),
+  },
+  theme?: { primary_hex?: string; accent_hex?: string; surface_hex?: string; ink_hex?: string; tagline?: string | null },
+): Promise<void> {
+  const existing = await run.one<{ store_id: string }>(`select store_id from store_branding where store_id = $1`, [storeId]);
   if (existing) return;
-  await sql(
-    `insert into store_branding (store_id, display_name, primary_hex, accent_hex, surface_hex, ink_hex, white_label_tier, hide_powered_by, receipt_footer)
-     values ($1,$2,'#173B2D','#C59B27','#F6F2E8','#18221D','STANDARD',false,$3)
+  await run.exec(
+    `insert into store_branding (store_id, display_name, tagline, primary_hex, accent_hex, surface_hex, ink_hex, white_label_tier, hide_powered_by, receipt_footer)
+     values ($1,$2,$3,$4,$5,$6,$7,'STANDARD',false,$8)
      on conflict (store_id) do nothing`,
-    [storeId, displayName, receiptFooter],
+    [
+      storeId,
+      displayName,
+      theme?.tagline ?? null,
+      theme?.primary_hex || "#173B2D",
+      theme?.accent_hex || "#C59B27",
+      theme?.surface_hex || "#F6F2E8",
+      theme?.ink_hex || "#18221D",
+      receiptFooter,
+    ],
   );
 }
 

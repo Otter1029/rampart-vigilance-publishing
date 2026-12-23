@@ -8,10 +8,10 @@ import {
   loadBranding,
   normalizeHex,
   seedStoreBranding,
-  showPoweredBy,
   DEFAULT_BRANDING,
 } from "@/lib/branding";
 import { evaluateThemeContrast } from "@/lib/theme-contrast";
+import { loadEntitlements } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +21,18 @@ export async function GET(request: Request) {
   await seedStoreBranding(session.storeId, session.displayName, session.address);
   const branding = await loadBranding(session.storeId);
   if (!branding) return json({ error: "Branding is not ready for this store." }, 404);
+  const entitlements = await loadEntitlements(session.storeId);
   const contrast = evaluateThemeContrast(branding);
+  const whiteLabelTier = entitlements.whiteLabelEnabled ? "PRO" : "STANDARD";
   return json({
     branding: {
       ...branding,
+      white_label_tier: whiteLabelTier,
       has_logo: Boolean(branding.logo_storage_key),
       logo_url: branding.logo_storage_key ? `/api/public/${session.storeSlug}/logo` : null,
-      show_powered_by: showPoweredBy(branding),
+      show_powered_by: entitlements.showPoweredByBadge || !branding.hide_powered_by,
     },
+    entitlements,
     contrast,
   });
 }
@@ -51,11 +55,11 @@ export async function PUT(request: Request) {
   const ink = normalizeHex(text(body.ink_hex) || current.ink_hex, DEFAULT_BRANDING.ink_hex);
   if (!primary || !accent || !surface || !ink) return json({ error: "Use 6-digit hex colors such as #173B2D." }, 400);
 
-  const tier = current.white_label_tier;
+  const entitlements = await loadEntitlements(session.storeId);
   const requestedTier = body.white_label_tier ?? body.plan_tier;
   if (requestedTier !== undefined) {
     const next = text(requestedTier).toUpperCase();
-    if (next && next !== tier) {
+    if (next && next !== current.white_label_tier) {
       return json({
         error: "White-label plan changes are handled by billing.",
         code: "PLAN_TIER_READ_ONLY",
@@ -64,9 +68,10 @@ export async function PUT(request: Request) {
   }
 
   const hide = body.hide_powered_by === undefined ? current.hide_powered_by : body.hide_powered_by === true;
-  if (hide && tier !== "PRO") {
+  if (hide && !entitlements.whiteLabelEnabled) {
     return json({ error: "Hiding the CypressBound referral pill needs the PRO white-label plan.", code: "PRO_TIER_REQUIRED" }, 403);
   }
+  const storedTier = hide && entitlements.whiteLabelEnabled ? "PRO" : current.white_label_tier;
 
   try {
     const contrast = assertThemeSafe({ primary_hex: primary, surface_hex: surface, ink_hex: ink });
@@ -84,7 +89,7 @@ export async function PUT(request: Request) {
               updated_by = $11,
               updated_at = now()
         where store_id = $1`,
-      [session.storeId, displayName, tagline, primary, accent, surface, ink, tier, hide && tier === "PRO", receiptFooter, session.userSub],
+      [session.storeId, displayName, tagline, primary, accent, surface, ink, storedTier, hide && entitlements.whiteLabelEnabled, receiptFooter, session.userSub],
     );
     const branding = await loadBranding(session.storeId);
     return json({ ok: true, branding, contrast });

@@ -3,10 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { corsHeaders } from "@/lib/api-cors";
 import { mutationGuard } from "@/lib/request-guard";
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   if (!pathname.startsWith("/api/")) return NextResponse.next();
-  const blocked = mutationGuard(request);
+  const blocked = await mutationGuard(request);
   if (blocked) return blocked;
   if (!pathname.startsWith("/api/v1/") || pathname.startsWith("/api/v1/public/")) return NextResponse.next();
   const origin = request.headers.get("origin");

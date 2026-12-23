@@ -1,7 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
 import { isUuid, json, readJson, text } from "@/lib/http";
-import { loadBranding, seedStoreBranding } from "@/lib/branding";
+import { seedStoreBranding } from "@/lib/branding";
+import { requireCustomDomain } from "@/lib/entitlements";
 import { lookupVerificationTxt, safeHostname, txtRecordsContain, verificationToken } from "@/lib/custom-domains";
 import { requireStaffStore } from "@/lib/staff-store";
 
@@ -12,10 +13,8 @@ async function requireOwnerPro(request: Request, mutation = false) {
   if (session instanceof Response) return session;
   if (session.role !== "OWNER") return json({ error: "Only an owner can manage custom domains." }, 403);
   await seedStoreBranding(session.storeId, session.displayName, session.address);
-  const branding = await loadBranding(session.storeId);
-  if (branding?.white_label_tier !== "PRO") {
-    return json({ error: "Custom domains need the PRO white-label plan.", code: "PRO_TIER_REQUIRED" }, 403);
-  }
+  const blocked = await requireCustomDomain(session.storeId);
+  if (blocked) return blocked;
   return session;
 }
 

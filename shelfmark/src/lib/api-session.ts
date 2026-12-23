@@ -51,7 +51,7 @@ export async function requireApiSession(
   if (simulated && (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID || process.env.VERCEL)) {
     return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a verified store account.");
   }
-  if (options.mutation && via === "cookie" && !csrfOk(request)) {
+  if (options.mutation && via === "cookie" && !(await csrfOk(request))) {
     return apiFail(request, 403, "CSRF_FAILED", "This request did not come from the CypressBound app.");
   }
   if (options.mutation && via === "cookie" && request.headers.get("content-type")?.toLowerCase().startsWith("text/plain")) {

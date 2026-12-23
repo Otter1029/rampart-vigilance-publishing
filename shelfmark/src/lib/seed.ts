@@ -3,6 +3,15 @@ import { sql, sqlOne } from "./db";
 import { seedMilestone2, seedMilestone2ForFlagship } from "./milestone2-seed";
 import { seedFlagshipChannels } from "./channels";
 import { seedFlagshipBranding, seedStoreBranding } from "./branding";
+import { defaultBuybackRules } from "./buyback-matrix";
+
+const FLAGSHIP_ONBOARDING_STEPS = [
+  "store_profile",
+  "brand_theme",
+  "buyback_rules",
+  "sample_catalog",
+  "launch_checklist",
+] as const;
 
 let ready: Promise<void> | null = null;
 
@@ -30,6 +39,40 @@ export async function seedIfEmpty(): Promise<void> {
   await seedMilestone2ForFlagship();
   await seedFlagshipChannels(store.id);
   await seedFlagshipBranding(store.id);
+  await sql(
+    `insert into store_subscriptions (
+       store_id, plan_tier, seat_limit, white_label_enabled, custom_domain_enabled, billing_status
+     ) values ($1,'PRO',25,true,true,'ACTIVE')
+     on conflict (store_id) do update
+       set plan_tier = 'PRO',
+           seat_limit = 25,
+           white_label_enabled = true,
+           custom_domain_enabled = true,
+           billing_status = 'ACTIVE',
+           updated_at = now()`,
+    [store.id],
+  );
+  for (const step of FLAGSHIP_ONBOARDING_STEPS) {
+    await sql(
+      `insert into store_onboarding_steps (store_id, step_key, completed, completed_by, completed_at)
+       values ($1,$2,true,'flagship-seed', now())
+       on conflict (store_id, step_key) do nothing`,
+      [store.id, step],
+    );
+  }
+  const existingRules = await sqlOne<{ n: string }>(`select count(*)::text as n from store_buyback_rules where store_id = $1`, [store.id]);
+  if (Number(existingRules?.n ?? 0) === 0) {
+    for (const rule of defaultBuybackRules()) {
+      await sql(
+        `insert into store_buyback_rules (
+           store_id, category, grade, list_band_cents, shelf_cents, sticker_label,
+           credit_rate_bps, credit_cents, cash_eligible, cash_rate_bps, cash_cents
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         on conflict (store_id, category, grade, list_band_cents) do nothing`,
+        [store.id, rule.category, rule.grade, rule.listBandCents, rule.shelfCents, rule.stickerLabel, rule.creditRateBps, rule.creditCents, rule.cashEligible, rule.cashRateBps, rule.cashCents],
+      );
+    }
+  }
   const others = await sql<{ id: string; display_name: string; address: string }>(`select id, display_name, address from stores where is_flagship = false`);
   for (const other of others) {
     await seedVendors(other.id);
@@ -233,7 +276,10 @@ export async function seedIfEmpty(): Promise<void> {
   );
 }
 
-export async function seedVendors(storeId: string): Promise<void> {
+export async function seedVendors(
+  storeId: string,
+  run: (text: string, params?: unknown[]) => Promise<unknown> = (text, params = []) => sql(text, params),
+): Promise<void> {
   const vendors = [
     ["INGRAM", "Ingram Content Group", "book_distributor", "INGRAM_IPAGE", "Prepaid Daily ACH"],
     ["BOOKAZINE", "Bookazine", "book_distributor", "BOOKAZINE", "Net terms after account activation"],
@@ -241,7 +287,7 @@ export async function seedVendors(storeId: string): Promise<void> {
     ["CASHCARRY", "Cash-and-carry convenience", "cash_and_carry", "CONVENIENCE_VENDOR", "Due on receipt"],
   ] as const;
   for (const [code, name, type, channel, terms] of vendors) {
-    await sql(
+    await run(
       `insert into vendors (store_id, vendor_code, vendor_name, vendor_type, distributor_channel, payment_terms, is_sample)
        values ($1,$2,$3,$4,$5,$6,false)
        on conflict (store_id, vendor_code) do nothing`,

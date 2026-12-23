@@ -170,4 +170,32 @@ export function matrixQuote(category: string, grade: string, bandCents: number):
 }
 
 export const MATRIX_ROW_COUNT = ROWS.length;
+
+export type DefaultBuybackRule = {
+  category: string;
+  grade: MatrixGrade;
+  listBandCents: number;
+  shelfCents: number;
+  stickerLabel: string;
+  creditRateBps: number;
+  creditCents: number;
+  cashEligible: boolean;
+  cashRateBps: number;
+  cashCents: number;
+};
+
+export function defaultBuybackRules(): DefaultBuybackRule[] {
+  return ROWS.map(([category, grade, listBandCents, shelfCents, stickerLabel, creditRateBps, creditCents, cashEligible, cashRateBps, cashCents]) => ({
+    category,
+    grade,
+    listBandCents,
+    shelfCents,
+    stickerLabel,
+    creditRateBps,
+    creditCents,
+    cashEligible,
+    cashRateBps,
+    cashCents,
+  }));
+}
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

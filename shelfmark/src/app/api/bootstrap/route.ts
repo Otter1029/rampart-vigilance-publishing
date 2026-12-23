@@ -3,7 +3,8 @@ import { requireSession } from "@/lib/auth";
 import { sqlOne } from "@/lib/db";
 import { json } from "@/lib/http";
 import { loadSquareConfig, maskSecret } from "@/lib/square";
-import { loadBranding, seedStoreBranding, showPoweredBy } from "@/lib/branding";
+import { loadBranding, seedStoreBranding } from "@/lib/branding";
+import { loadEntitlements } from "@/lib/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
   const square = await loadSquareConfig(session.store.id);
   await seedStoreBranding(session.store.id, session.store.display_name, session.store.address);
   const branding = await loadBranding(session.store.id);
+  const entitlements = await loadEntitlements(session.store.id);
   const delist = await sqlOne<{ n: string }>(
     `select count(*)::text as n from catalog_items where store_id = $1 and online_status = 'DELIST_REQUIRED'`,
     [session.store.id],
@@ -48,11 +50,11 @@ export async function GET(request: Request) {
       accent_hex: branding.accent_hex,
       surface_hex: branding.surface_hex,
       ink_hex: branding.ink_hex,
-      white_label_tier: branding.white_label_tier,
+      white_label_tier: entitlements.whiteLabelEnabled ? "PRO" : "STANDARD",
       hide_powered_by: branding.hide_powered_by,
       receipt_footer: branding.receipt_footer,
       logo_url: branding.logo_storage_key ? `/api/public/${session.store.slug}/logo` : null,
-      show_powered_by: showPoweredBy(branding),
+      show_powered_by: entitlements.showPoweredByBadge || !branding.hide_powered_by,
     } : null,
     square: {
       connected: Boolean(square.accessToken && square.locationId),

@@ -191,7 +191,7 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
     expect(csvEscape("  =1+1")).toBe("'  =1+1");
   });
 
-  it("rejects cross-origin Origin headers without Sec-Fetch-Site on state-changing routes", () => {
+  it("rejects cross-origin Origin headers without Sec-Fetch-Site on state-changing routes", async () => {
     const paths: Array<[string, string]> = [
       ["POST", "/api/v1/staff/intelligence/refresh"],
       ["POST", "/api/v1/staff/intelligence/markdowns"],
@@ -199,7 +199,7 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
       ["POST", "/api/catalog"],
     ];
     for (const [method, path] of paths) {
-      const blocked = mutationGuard(new Request(`http://127.0.0.1:43123${path}`, {
+      const blocked = await mutationGuard(new Request(`http://127.0.0.1:43123${path}`, {
         method,
         headers: {
           "content-type": "application/json",
@@ -210,7 +210,7 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
       }));
       expect(blocked?.status).toBe(403);
     }
-    const allowed = mutationGuard(new Request("http://127.0.0.1:43123/api/v1/staff/intelligence/refresh", {
+    const allowed = await mutationGuard(new Request("http://127.0.0.1:43123/api/v1/staff/intelligence/refresh", {
       method: "POST",
       headers: {
         "content-type": "application/json",

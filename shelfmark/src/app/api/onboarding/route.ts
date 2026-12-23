@@ -1,13 +1,12 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { randomUUID } from "node:crypto";
 import { requireIdentity } from "../../../../cursor/identity";
-import { sql, sqlOne, withTransaction } from "@/lib/db";
+import { sqlOne, withTransaction } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
-import { seedMilestone2 } from "@/lib/milestone2-seed";
-import { ensureStoreReady, seedVendors } from "@/lib/seed";
-import { seedStoreBranding } from "@/lib/branding";
+import { ensureStoreReady } from "@/lib/seed";
 import { canClaimFlagship } from "@/lib/flagship-owners";
-import { setTenantContext } from "@/lib/tenant-context";
+import { provisionNewStore } from "@/lib/tenant-provision";
+import { normalizeHex } from "@/lib/branding";
+import { clearTenantContext } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
 
@@ -69,25 +68,42 @@ export async function POST(request: Request) {
   if (!display || !/^[a-z0-9-]+$/.test(slug) || !address) {
     return json({ error: "Store name, slug, and address are required." }, 400);
   }
+  if (slug === "the-printed-page-ingram") {
+    return json({ error: "That store slug is reserved for the flagship shop." }, 403);
+  }
   const taken = await sqlOne(`select id from stores where slug = $1`, [slug]);
   if (taken) return json({ error: "That store slug is already in use." }, 409);
-  const storeId = randomUUID();
-  setTenantContext({ userSub: identity.sub, storeId });
-  const store = await sqlOne<{ id: string }>(
-    `insert into stores (id, slug, display_name, legal_entity_name, address, tax_rate_bps, timezone, is_flagship, square_location_name)
-     values ($1,$2,$3,$4,$5,825,'America/Chicago', false, $3) returning id`,
-    [storeId, slug, display, text(body.legal_entity_name) || display, address],
-  );
-  if (!store) return json({ error: "Could not create the store." }, 500);
-  await sql(`insert into store_settings (store_id) values ($1)`, [store.id]);
-  await seedVendors(store.id);
-  const publicKey = await seedMilestone2(store.id);
-  await sql(`insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`, [
-    identity.sub,
-    store.id,
-    identity.name || null,
-  ]);
-  await seedStoreBranding(store.id, display, address);
-  return json({ ok: true, store, publicKey });
+
+  const primary = normalizeHex(text(body.primary_hex) || "#173B2D", "#173B2D");
+  const accent = normalizeHex(text(body.accent_hex) || "#C59B27", "#C59B27");
+  const surface = normalizeHex(text(body.surface_hex) || "#F6F2E8", "#F6F2E8");
+  const ink = normalizeHex(text(body.ink_hex) || "#18221D", "#18221D");
+  if (!primary || !accent || !surface || !ink) {
+    return json({ error: "Use 6-digit hex colors such as #173B2D." }, 400);
+  }
+
+  try {
+    const provisioned = await provisionNewStore({
+      userSub: identity.sub,
+      displayName: display,
+      slug,
+      address,
+      legalEntityName: text(body.legal_entity_name) || display,
+      tagline: text(body.tagline) || null,
+      primaryHex: primary,
+      accentHex: accent,
+      surfaceHex: surface,
+      inkHex: ink,
+      sampleCatalog: body.sample_catalog !== false,
+      buybackPreset: text(body.buyback_preset) || "DEFAULT_144",
+    });
+    return json({ ok: true, ...provisioned });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not create the store.";
+    if (/unique|duplicate/i.test(message)) return json({ error: "That store slug is already in use." }, 409);
+    return json({ error: "Could not create the store." }, 500);
+  } finally {
+    clearTenantContext();
+  }
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

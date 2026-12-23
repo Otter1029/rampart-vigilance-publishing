@@ -87,7 +87,7 @@ function sortValue(value: unknown): unknown {
 
 export { requireSameOrigin };
 
-export function csrfOk(request: Request): boolean {
+export async function csrfOk(request: Request): Promise<boolean> {
   return requireSameOrigin(request);
 }
 

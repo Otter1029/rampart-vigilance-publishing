@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql, sqlOne } from "./db";
+import { csrfJwtSecret } from "./jwt-csrf";
 
 export type AccessClaims = {
   sub: string;
@@ -12,8 +13,6 @@ export type AccessClaims = {
   jti: string;
 };
 
-const runtimeSecrets = globalThis as unknown as { cypressJwt?: string };
-
 const ACCESS_TTL = 900;
 const REFRESH_TTL = 2_592_000;
 
@@ -22,13 +21,9 @@ function b64url(value: Buffer | string): string {
 }
 
 export async function jwtSecret(): Promise<string> {
-  const fromEnv = process.env.CYPRESSBOUND_JWT_SECRET?.trim();
-  if (fromEnv) return fromEnv;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("CYPRESSBOUND_JWT_SECRET is required in production.");
-  }
-  runtimeSecrets.cypressJwt ??= randomBytes(32).toString("hex");
-  return runtimeSecrets.cypressJwt;
+  const secret = csrfJwtSecret();
+  if (!secret) throw new Error("CYPRESSBOUND_JWT_SECRET is required in production.");
+  return secret;
 }
 
 export async function customerJwtSecret(): Promise<string> {
