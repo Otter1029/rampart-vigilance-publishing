@@ -1,4 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { sql, sqlOne } from "./db";
+
 type Bucket = { hits: number[] };
 
 const buckets = new Map<string, Bucket>();
@@ -9,6 +11,11 @@ export const PUBLIC_WINDOW_MS = 60_000;
 
 export function resetPublicRateLimits(): void {
   buckets.clear();
+}
+
+export async function resetPersistedRateLimits(): Promise<void> {
+  buckets.clear();
+  await sql(`delete from public_rate_limits`);
 }
 
 export function takeRateLimit(key: string, limit: number, now = Date.now(), windowMs = PUBLIC_WINDOW_MS): boolean {
@@ -23,14 +30,35 @@ export function takeRateLimit(key: string, limit: number, now = Date.now(), wind
   return true;
 }
 
+export async function takePersistedRateLimit(key: string, limit: number, now = Date.now(), windowMs = PUBLIC_WINDOW_MS): Promise<boolean> {
+  const started = new Date(now).toISOString();
+  const cutoff = new Date(now - windowMs).toISOString();
+  const row = await sqlOne<{ hit_count: number }>(
+    `insert into public_rate_limits (bucket_key, hit_count, window_started_at)
+     values ($1, 1, $2::timestamptz)
+     on conflict (bucket_key) do update set
+       hit_count = case
+         when public_rate_limits.window_started_at <= $3::timestamptz then 1
+         else public_rate_limits.hit_count + 1
+       end,
+       window_started_at = case
+         when public_rate_limits.window_started_at <= $3::timestamptz then $2::timestamptz
+         else public_rate_limits.window_started_at
+       end
+     returning hit_count`,
+    [key, started, cutoff],
+  );
+  return Number(row?.hit_count ?? limit + 1) <= limit;
+}
+
 export function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || request.headers.get("x-real-ip")?.trim() || "local";
 }
 
-export function allowPublicRequest(storeSlug: string, ip: string, now = Date.now()): boolean {
-  const ipOk = takeRateLimit(`ip:${storeSlug}:${ip}`, PUBLIC_IP_LIMIT, now);
-  const storeOk = takeRateLimit(`store:${storeSlug}`, PUBLIC_STORE_LIMIT, now);
+export async function allowPublicRequest(storeSlug: string, ip: string, now = Date.now()): Promise<boolean> {
+  const ipOk = await takePersistedRateLimit(`ip:${storeSlug}:${ip}`, PUBLIC_IP_LIMIT, now);
+  const storeOk = await takePersistedRateLimit(`store:${storeSlug}`, PUBLIC_STORE_LIMIT, now);
   return ipOk && storeOk;
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

@@ -10,7 +10,7 @@ import { chatSessionSecret, requestOrigin } from "../src/lib/chat-engine";
 import { snippetForOrigin, embedOrigin } from "../src/lib/embed-origin";
 import { hashPublicKey } from "../src/lib/contact";
 import { generateWidgetPublicKey, seedMilestone2 } from "../src/lib/milestone2-seed";
-import { allowPublicRequest, resetPublicRateLimits, PUBLIC_IP_LIMIT } from "../src/lib/rate-limit";
+import { allowPublicRequest, resetPersistedRateLimits, PUBLIC_IP_LIMIT } from "../src/lib/rate-limit";
 import { intentKey } from "../src/lib/staff";
 
 const execFileAsync = promisify(execFile);
@@ -37,7 +37,7 @@ const tiers: LoyaltyTierRule[] = [
 
 async function migratedDb() {
   const db = new PGlite();
-  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql", "006_widget_key_plain.sql", "007_m3_square_sync_and_api.sql", "008_m4_customer_portal.sql", "009_m4_app_role_grants.sql", "010_m5_website_social_embeds.sql", "011_m5_channel_rls_writes.sql", "012_m6_white_label.sql", "013_m7_store_cutover_and_exports.sql", "014_m7_scan_idempotency_and_quarantine_scope.sql"]) {
+  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql", "005_flagship_public_email.sql", "006_widget_key_plain.sql", "007_m3_square_sync_and_api.sql", "008_m4_customer_portal.sql", "009_m4_app_role_grants.sql", "010_m5_website_social_embeds.sql", "011_m5_channel_rls_writes.sql", "012_m6_white_label.sql", "013_m7_store_cutover_and_exports.sql", "014_m7_scan_idempotency_and_quarantine_scope.sql", "015_public_rate_limits.sql"]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
   return db;
@@ -388,15 +388,17 @@ describe("idempotency, rate limits, and store seeding", () => {
     await db.close();
   });
 
-  it("returns a rate-limit stop after the per-IP public budget", () => {
-    resetPublicRateLimits();
+  it("returns a rate-limit stop after the per-IP public budget", async () => {
+    const { ensureStoreReady } = await import("../src/lib/seed");
+    await ensureStoreReady();
+    await resetPersistedRateLimits();
     const now = 1_700_000_000_000;
     for (let index = 0; index < PUBLIC_IP_LIMIT; index += 1) {
-      expect(allowPublicRequest("the-printed-page-ingram", "203.0.113.8", now)).toBe(true);
+      expect(await allowPublicRequest("the-printed-page-ingram", "203.0.113.8", now)).toBe(true);
     }
-    expect(allowPublicRequest("the-printed-page-ingram", "203.0.113.8", now)).toBe(false);
-    expect(allowPublicRequest("the-printed-page-ingram", "203.0.113.9", now)).toBe(true);
-    resetPublicRateLimits();
+    expect(await allowPublicRequest("the-printed-page-ingram", "203.0.113.8", now)).toBe(false);
+    expect(await allowPublicRequest("the-printed-page-ingram", "203.0.113.9", now)).toBe(true);
+    await resetPersistedRateLimits();
   });
 
   it("seeds Store #2 with default tiers and a unique public key", async () => {

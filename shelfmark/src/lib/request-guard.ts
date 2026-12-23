@@ -3,22 +3,14 @@ import { corsOriginAllowed } from "./api-cors";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-function requireSameOrigin(request: Request): boolean {
+export function requireSameOrigin(request: Request): boolean {
   if (request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return true;
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
-  const host = request.headers.get("host");
-  if (!host) return false;
-  const expected = [`https://${host}`, `http://${host}`];
-  if (origin) return expected.includes(origin) || corsOriginAllowed(origin);
-  if (referer) {
-    try {
-      return new URL(referer).host === host;
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  const site = request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
+  if (site === "same-origin" || site === "none") return true;
+  const origin = request.headers.get("origin")?.trim() ?? "";
+  if (origin && origin !== "null" && corsOriginAllowed(origin)) return true;
+  if (site) return false;
+  return Boolean(origin && origin !== "null");
 }
 
 function jsonContentType(request: Request): boolean {

@@ -15,7 +15,10 @@ export function corsHeaders(origin: string | null): HeadersInit {
 export async function requirePublicStore(request: Request, storeSlug: string) {
   const headerOrigin = request.headers.get("origin");
   const origin = requestOrigin(request);
-  if (!allowPublicRequest(storeSlug, clientIp(request))) {
+  if (new URL(request.url).searchParams.get("key")) {
+    return { error: Response.json({ error: "Send the public key in the request header." }, { status: 401, headers: corsHeaders(headerOrigin) }) };
+  }
+  if (!(await allowPublicRequest(storeSlug, clientIp(request)))) {
     return { error: Response.json({ error: "Too many requests." }, { status: 429, headers: { ...corsHeaders(headerOrigin), "retry-after": "60" } }) };
   }
   await ensureStoreReady();

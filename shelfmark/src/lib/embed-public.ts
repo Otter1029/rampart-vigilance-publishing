@@ -72,7 +72,7 @@ export async function requirePublicEmbed(request: Request, storeSlug: string) {
   if (new URL(request.url).searchParams.get("key")) {
     return { error: Response.json({ error: "Send the public key in the request header." }, { status: 401, headers: embedCorsHeaders(corsOrigin, false) }) };
   }
-  if (!allowPublicRequest(storeSlug, clientIp(request))) {
+  if (!(await allowPublicRequest(storeSlug, clientIp(request)))) {
     return { error: Response.json({ error: "Too many requests." }, { status: 429, headers: { ...embedCorsHeaders(corsOrigin, false), "retry-after": "60" } }) };
   }
   await ensureStoreReady();

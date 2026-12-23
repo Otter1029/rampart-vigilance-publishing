@@ -2,14 +2,14 @@
 import { sqlOne } from "@/lib/db";
 import { readJson, text } from "@/lib/http";
 import { createMagicLink, devLinksEnabled, normalizeEmail } from "@/lib/customer-auth";
-import { clientIp, takeRateLimit } from "@/lib/rate-limit";
+import { clientIp, takePersistedRateLimit } from "@/lib/rate-limit";
 import { ensureStoreReady } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   await ensureStoreReady();
-  if (!takeRateLimit(`customer-magic:${clientIp(request)}`, 8)) {
+  if (!(await takePersistedRateLimit(`customer-magic:${clientIp(request)}`, 8))) {
     return Response.json({ error: "Too many sign-in attempts. Try again in a minute." }, { status: 429 });
   }
   const body = await readJson(request);

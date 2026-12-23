@@ -71,7 +71,7 @@ export async function authorizePublicKey(storeSlug: string, key: string, origin:
 }
 
 export function publicKeyFrom(request: Request): string {
-  return request.headers.get(BRAND.publicKeyHeader)?.trim() || new URL(request.url).searchParams.get("key")?.trim() || "";
+  return request.headers.get(BRAND.publicKeyHeader)?.trim() || "";
 }
 
 export async function openSession(storeId: string, keyId: string, origin: string) {

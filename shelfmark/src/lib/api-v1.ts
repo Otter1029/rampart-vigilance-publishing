@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { createHash, randomUUID } from "node:crypto";
-import { corsOriginAllowed } from "./api-cors";
+import { requireSameOrigin } from "./request-guard";
 
 export { corsAllowlist, corsHeaders, corsOriginAllowed } from "./api-cors";
 
@@ -85,23 +85,7 @@ function sortValue(value: unknown): unknown {
   return value;
 }
 
-export function requireSameOrigin(request: Request): boolean {
-  if (request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return true;
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
-  const host = request.headers.get("host");
-  if (!host) return false;
-  const expected = [`https://${host}`, `http://${host}`];
-  if (origin) return expected.includes(origin) || corsOriginAllowed(origin);
-  if (referer) {
-    try {
-      return new URL(referer).host === host;
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
+export { requireSameOrigin };
 
 export function csrfOk(request: Request): boolean {
   return requireSameOrigin(request);
