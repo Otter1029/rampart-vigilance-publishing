@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { isUuid, json, readJson, text, intOrNull } from "@/lib/http";
 import { creditBalances, grantCredit } from "@/lib/crm";
-import { idempotencyKey, requireManager, requireStaff, requireWriter } from "@/lib/staff";
+import { requireIntentKey, requireManager, requireStaff, requireWriter } from "@/lib/staff";
 import type { CreditBucket } from "@/lib/loyalty-math";
 
 export const dynamic = "force-dynamic";
@@ -24,13 +24,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const manager = requireManager(session);
     if (manager) return manager;
   }
+  const key = requireIntentKey(request);
+  if (key instanceof Response) return key;
   await grantCredit({
     storeId: session.store.id,
     customerId: id,
     bucket,
     entryType,
     amountCents: amount,
-    idempotencyKey: idempotencyKey(request, `grant:${id}:${bucket}:${amount}:${Date.now()}`),
+    idempotencyKey: key,
     actor: session.identity.sub,
     note: text(body.note) || null,
     buybackId: text(body.buyback_transaction_id) || null,

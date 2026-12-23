@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
+import { snippetForOrigin } from "@/lib/embed-origin";
 
 export function ChatPreviewScreen({ storeQuery, storeSlug, onError }: { storeQuery: string; storeSlug: string; onError: (value: string) => void }) {
   const [snippet, setSnippet] = useState("");
@@ -16,7 +17,7 @@ export function ChatPreviewScreen({ storeQuery, storeSlug, onError }: { storeQue
     fetch(`/api/widget-embed?${storeQuery}`)
       .then((res) => res.json())
       .then((data: { snippet?: string; publicKey?: string }) => {
-        setSnippet(data.snippet ?? "");
+        setSnippet(snippetForOrigin(data.snippet ?? "", window.location.origin));
         setPublicKey(data.publicKey ?? "");
       })
       .catch(() => onError("Could not load the embed snippet."));

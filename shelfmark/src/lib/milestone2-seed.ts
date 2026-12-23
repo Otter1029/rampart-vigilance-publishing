@@ -5,6 +5,22 @@ import { hashPublicKey } from "./contact";
 
 export const FLAGSHIP_WIDGET_PUBLIC_KEY = "wk_pub_printedpage_local_preview_key";
 
+export function widgetPublicKeyForStore(storeId: string, flagship: boolean): string {
+  return flagship ? FLAGSHIP_WIDGET_PUBLIC_KEY : `wk_pub_${storeId.replace(/-/g, "")}`;
+}
+
+type SeedDb = {
+  run: (text: string, params?: unknown[]) => Promise<void>;
+  one: <T>(text: string, params?: unknown[]) => Promise<T | null>;
+};
+
+const appDb: SeedDb = {
+  run: async (text, params = []) => {
+    await sql(text, params);
+  },
+  one: (text, params = []) => sqlOne(text, params),
+};
+
 const TIERS = [
   ["PAGE_TURNER", "Page Turner", 1, 0, null, 10000, 7, false, "Digital receipt lookup, wish-list alerts, 7-day holds"],
   ["CHAPTER_REGULAR", "Chapter Regular", 2, 15000, 5000, 12500, 7, true, "Early RSVP to author talks and book clubs"],
@@ -19,12 +35,17 @@ const MILESTONES = [
   ["LAUNCH", "Community launch day", 1700000, 4],
 ] as const;
 
-export async function seedMilestone2(storeId: string): Promise<void> {
-  await sql(`alter table inventory_ledger alter column source set default '${BRAND.uiSource}'`);
-  await sql(`update inventory_ledger set source = $1 where source = 'APP_UI'`, [BRAND.uiSource]);
+export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promise<string> {
+  const store = await db.one<{ id: string; is_flagship: boolean }>(
+    `select id, is_flagship from stores where id = $1`,
+    [storeId],
+  );
+  if (!store) return "";
+  await db.run(`alter table inventory_ledger alter column source set default '${BRAND.uiSource}'`);
+  await db.run(`update inventory_ledger set source = $1 where source = 'APP_UI'`, [BRAND.uiSource]);
 
   for (const [code, name, rank, spend, unlock, multiplier, holdDays, early, perk] of TIERS) {
-    await sql(
+    await db.run(
       `insert into loyalty_tiers (
          store_id, tier_code, tier_name, rank, min_annual_spend_cents, fundraiser_unlock_cents,
          earn_multiplier_bps, free_hold_days, early_access, perks_json, badge_code
@@ -34,24 +55,26 @@ export async function seedMilestone2(storeId: string): Promise<void> {
     );
   }
 
-  const campaign = await sqlOne<{ id: string }>(
-    `insert into fundraiser_campaigns (
-       store_id, campaign_code, title, platform, goal_cents, round_up_enabled, round_up_increment_cents, status
-     ) values ($1, 'COFFEE_BUILD_OUT', 'Coffee & Convenience Build-Out', 'INDIEGOGO', 1700000, true, 100, 'ACTIVE')
-     on conflict (store_id, campaign_code) do update set title = excluded.title
-     returning id`,
-    [storeId],
-  );
+  const campaign = store.is_flagship
+    ? await db.one<{ id: string }>(
+      `insert into fundraiser_campaigns (
+         store_id, campaign_code, title, platform, goal_cents, round_up_enabled, round_up_increment_cents, status
+       ) values ($1, 'COFFEE_BUILD_OUT', 'Coffee & Convenience Build-Out', 'INDIEGOGO', 1700000, true, 100, 'ACTIVE')
+       on conflict (store_id, campaign_code) do update set title = excluded.title
+       returning id`,
+      [storeId],
+    )
+    : null;
   if (campaign) {
     for (const [code, title, threshold, order] of MILESTONES) {
-      await sql(
+      await db.run(
         `insert into fundraiser_milestones (store_id, fundraiser_campaign_id, milestone_code, title, threshold_cents, sort_order)
          values ($1,$2,$3,$4,$5,$6)
          on conflict (store_id, fundraiser_campaign_id, milestone_code) do nothing`,
         [storeId, campaign.id, code, title, threshold, order],
       );
     }
-    await sql(
+    await db.run(
       `update fundraiser_campaigns c
           set online_pledges_cents = greatest(
             c.online_pledges_cents,
@@ -68,21 +91,20 @@ export async function seedMilestone2(storeId: string): Promise<void> {
         where c.store_id = $1 and c.id = $2`,
       [storeId, campaign.id],
     );
-    await sql(`select refresh_fundraiser_milestones($1, $2)`, [storeId, campaign.id]);
+    await db.run(`select refresh_fundraiser_milestones($1, $2)`, [storeId, campaign.id]);
   }
 
-  const keyHash = hashPublicKey(FLAGSHIP_WIDGET_PUBLIC_KEY);
-  await sql(
+  const publicKey = widgetPublicKeyForStore(store.id, store.is_flagship);
+  const origins = store.is_flagship
+    ? ["http://localhost:43123", "http://127.0.0.1:43123", "https://www.theprintedpage-ingram.com"]
+    : ["http://localhost:43123", "http://127.0.0.1:43123"];
+  await db.run(
     `insert into store_public_keys (store_id, key_prefix, key_hash, allowed_origins)
      values ($1, $2, $3, $4)
      on conflict (key_hash) do nothing`,
-    [
-      storeId,
-      FLAGSHIP_WIDGET_PUBLIC_KEY.slice(0, 8),
-      keyHash,
-      ["http://localhost:43123", "http://127.0.0.1:43123", "https://www.theprintedpage-ingram.com"],
-    ],
+    [storeId, publicKey.slice(0, 12), hashPublicKey(publicKey), origins],
   );
+  return publicKey;
 }
 
 export async function seedMilestone2ForFlagship(): Promise<void> {

@@ -98,12 +98,41 @@ export function InboxScreen({ storeQuery, onError }: { storeQuery: string; onErr
             <p>{detail.inquiry.contact_name || "Guest visitor"} · {INQUIRY_CATEGORY[detail.inquiry.category] ?? "General"} · {INQUIRY_STATUS[detail.inquiry.status]}</p>
             <div className="receipt-box">
               <strong>Chat summary</strong>
-              <p>{detail.messages[0]?.body.slice(0, 280) || "No transcript yet."}</p>
+              {(() => {
+                const body = detail.messages[0]?.body || "";
+                const marker = "\n\nTranscript summary:\n";
+                const split = body.indexOf(marker);
+                const customerMessage = (split >= 0 ? body.slice(0, split) : body).slice(0, 280) || "No transcript yet.";
+                const transcript = split >= 0 ? body.slice(split + marker.length).trim() : "";
+                return (
+                  <>
+                    <p>{customerMessage}</p>
+                    {transcript ? (
+                      <>
+                        <strong>Transcript summary:</strong>
+                        <p style={{ whiteSpace: "pre-wrap" }}>{transcript}</p>
+                      </>
+                    ) : null}
+                  </>
+                );
+              })()}
               {detail.wishlist ? <p>Linked request {detail.wishlist.request_id}: {detail.wishlist.title}</p> : null}
             </div>
-            {detail.messages.map((message) => (
-              <p key={message.id}><strong>{message.sender_type === "STAFF" ? "Staff" : message.sender_type === "BOT" ? "Assistant" : "Customer"}:</strong> {message.body}</p>
-            ))}
+            {detail.messages.map((message) => {
+              const marker = "\n\nTranscript summary:\n";
+              const split = message.body.indexOf(marker);
+              return (
+                <div key={message.id}>
+                  <p><strong>{message.sender_type === "STAFF" ? "Staff" : message.sender_type === "BOT" ? "Assistant" : "Customer"}:</strong> {split >= 0 ? message.body.slice(0, split) : message.body}</p>
+                  {split >= 0 ? (
+                    <>
+                      <strong>Transcript summary:</strong>
+                      <p style={{ whiteSpace: "pre-wrap" }}>{message.body.slice(split + marker.length)}</p>
+                    </>
+                  ) : null}
+                </div>
+              );
+            })}
             <label className="field">Reply<textarea value={reply} onChange={(event) => setReply(event.target.value)} /></label>
             {notice ? <div className="banner match">{notice}</div> : null}
             <div className="toolbar">

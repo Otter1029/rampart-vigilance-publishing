@@ -473,9 +473,10 @@ SELECT c.store_id,
        c.campaign_code,
        c.goal_cents,
        c.online_pledges_cents,
-       COALESCE(SUM(fc.amount_cents) FILTER (WHERE fc.source <> 'PLATFORM_PLEDGE'), 0)::bigint AS in_store_raised_cents,
+       COALESCE(SUM(fc.amount_cents) FILTER (WHERE fc.source IN ('ROUND_UP', 'IN_STORE_PRESALE')), 0)::bigint AS in_store_raised_cents,
        c.online_pledges_cents
-         + COALESCE(SUM(fc.amount_cents) FILTER (WHERE fc.source <> 'PLATFORM_PLEDGE'), 0)::bigint AS combined_raised_cents
+         + COALESCE(SUM(fc.amount_cents) FILTER (WHERE fc.source IN ('ROUND_UP', 'IN_STORE_PRESALE')), 0)::bigint AS combined_raised_cents,
+       COALESCE(SUM(fc.amount_cents) FILTER (WHERE fc.source = 'MANUAL'), 0)::bigint AS manual_raised_cents
 FROM public.fundraiser_campaigns c
 LEFT JOIN public.fundraiser_contributions fc
   ON fc.store_id = c.store_id AND fc.fundraiser_campaign_id = c.id

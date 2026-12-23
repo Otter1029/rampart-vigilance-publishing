@@ -38,6 +38,18 @@ export function rewardTierForAmount(amountCents: number, tiers: RewardTier[] = F
   return eligible[0] ?? null;
 }
 
+export function rewardTierSoldOut(tier: RewardTier | null, claimed: number): { soldOut: boolean; remaining: number | null; status: 409 | null; error: string | null } {
+  if (!tier || tier.limit == null) return { soldOut: false, remaining: null, status: null, error: null };
+  const remaining = Math.max(0, tier.limit - claimed);
+  if (remaining > 0) return { soldOut: false, remaining, status: null, error: null };
+  return {
+    soldOut: true,
+    remaining: 0,
+    status: 409,
+    error: `${tier.label} is sold out. 0 of ${tier.limit} remain.`,
+  };
+}
+
 export function tierFromSpend(tiers: LoyaltyTierRule[], qualifyingSpendCents: number): LoyaltyTierRule {
   const ordered = [...tiers].sort((a, b) => a.rank - b.rank);
   let chosen = ordered[0];

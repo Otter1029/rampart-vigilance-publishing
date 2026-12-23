@@ -6,6 +6,12 @@ import { BRAND } from "../src/lib/brand";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { coffeeBarReply, inventorySearchQuery, looksLikeInjection, routeIntent } from "../src/lib/chat-guard";
+import { chatSessionSecret } from "../src/lib/chat-engine";
+import { snippetForOrigin, embedOrigin } from "../src/lib/embed-origin";
+import { hashPublicKey } from "../src/lib/contact";
+import { seedMilestone2, widgetPublicKeyForStore } from "../src/lib/milestone2-seed";
+import { allowPublicRequest, resetPublicRateLimits, PUBLIC_IP_LIMIT } from "../src/lib/rate-limit";
+import { intentKey } from "../src/lib/staff";
 
 const execFileAsync = promisify(execFile);
 import {
@@ -15,6 +21,7 @@ import {
   higherTier,
   pointsForSpend,
   rewardTierForAmount,
+  rewardTierSoldOut,
   tierFromFundraiser,
   tierFromSpend,
   type LoyaltyTierRule,
@@ -29,7 +36,7 @@ const tiers: LoyaltyTierRule[] = [
 
 async function migratedDb() {
   const db = new PGlite();
-  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql"]) {
+  for (const file of ["001_init.sql", "002_online_price_and_images.sql", "003_crm_chat_loyalty_fundraiser.sql", "004_release_gate_m2.sql"]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
   return db;
@@ -158,7 +165,153 @@ describe("loyalty, credit buckets, and fundraiser math", () => {
     );
     expect(Number(progress.rows[0].in_store_raised_cents)).toBe(100);
     expect(Number(progress.rows[0].combined_raised_cents)).toBe(5100);
+    await db.query(
+      `insert into fundraiser_contributions (store_id, fundraiser_campaign_id, source, amount_cents, idempotency_key)
+       values ($1, $2, 'MANUAL', 2500, 'manual-25')`,
+      [store.rows[0].id, campaign.rows[0].id],
+    );
+    const afterManual = await db.query<{ in_store_raised_cents: string; manual_raised_cents: string; combined_raised_cents: string }>(
+      `select in_store_raised_cents::text, manual_raised_cents::text, combined_raised_cents::text
+       from fundraiser_campaign_progress where fundraiser_campaign_id = $1`,
+      [campaign.rows[0].id],
+    );
+    expect(Number(afterManual.rows[0].in_store_raised_cents)).toBe(100);
+    expect(Number(afterManual.rows[0].manual_raised_cents)).toBe(2500);
+    expect(Number(afterManual.rows[0].combined_raised_cents)).toBe(5100);
     await db.close();
+  });
+
+  it("returns 409 when a limited perk tier is sold out", async () => {
+    const sponsor = rewardTierForAmount(50000);
+    expect(sponsor?.limit).toBe(5);
+    expect(rewardTierSoldOut(sponsor, 4).soldOut).toBe(false);
+    const soldOut = rewardTierSoldOut(sponsor, 5);
+    expect(soldOut.status).toBe(409);
+    expect(soldOut.error).toMatch(/sold out/);
+    expect(rewardTierSoldOut(rewardTierForAmount(7500), 40).status).toBe(409);
+    expect(rewardTierSoldOut(rewardTierForAmount(10000), 30).status).toBe(409);
+    expect(rewardTierSoldOut(rewardTierForAmount(25000), 10).status).toBe(409);
+
+    const db = await migratedDb();
+    const store = await db.query<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    const campaign = await db.query<{ id: string }>(
+      `insert into fundraiser_campaigns (store_id, campaign_code, title, goal_cents, status)
+       values ($1, 'CAP_CHECK', 'Cap check', 1700000, 'ACTIVE') returning id`,
+      [store.rows[0].id],
+    );
+    for (let index = 0; index < 5; index += 1) {
+      await db.query(
+        `insert into fundraiser_contributions (store_id, fundraiser_campaign_id, source, amount_cents, reward_tier_code, idempotency_key)
+         values ($1, $2, 'PLATFORM_PLEDGE', 50000, 'COFFEE_BAR_SPONSOR', $3)`,
+        [store.rows[0].id, campaign.rows[0].id, `sponsor-${index}`],
+      );
+    }
+    const claimed = await db.query<{ n: string }>(
+      `select count(*)::text as n from fundraiser_contributions
+       where store_id = $1 and fundraiser_campaign_id = $2 and reward_tier_code = 'COFFEE_BAR_SPONSOR' and amount_cents > 0`,
+      [store.rows[0].id, campaign.rows[0].id],
+    );
+    expect(rewardTierSoldOut(sponsor, Number(claimed.rows[0].n)).status).toBe(409);
+    await db.close();
+  });
+});
+
+describe("idempotency, rate limits, and store seeding", () => {
+  it("accepts a per-intent UUID and rejects amount hashes", () => {
+    expect(intentKey("2f1c0a6e-7b44-4d2a-9c11-0b7e6a1d2c3f")).toBe("2f1c0a6e-7b44-4d2a-9c11-0b7e6a1d2c3f");
+    expect(intentKey("redeem:customer:TRADE_IN:500")).toBeNull();
+    expect(intentKey(`hub-guest-50-${Date.now()}`)).toBeNull();
+  });
+
+  it("lets a later same-amount redemption use a new key", async () => {
+    const db = await migratedDb();
+    const store = await db.query<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    const tier = await db.query<{ id: string }>(
+      `insert into loyalty_tiers (store_id, tier_code, tier_name, rank) values ($1, 'PAGE_TURNER', 'Page Turner', 1) returning id`,
+      [store.rows[0].id],
+    );
+    const customer = await db.query<{ id: string }>(
+      `insert into customers (store_id, display_name, current_tier_id, loyalty_enrolled) values ($1, 'Repeat Guest', $2, true) returning id`,
+      [store.rows[0].id, tier.rows[0].id],
+    );
+    await db.query(
+      `insert into store_credit_ledger (store_id, customer_id, credit_bucket, entry_type, amount_cents, idempotency_key)
+       values ($1, $2, 'LOYALTY_REWARD', 'LOYALTY_REWARD', 1000, 'grant-repeat')`,
+      [store.rows[0].id, customer.rows[0].id],
+    );
+    const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    await db.query(
+      `insert into store_credit_ledger (store_id, customer_id, credit_bucket, entry_type, amount_cents, idempotency_key)
+       values ($1, $2, 'LOYALTY_REWARD', 'REDEMPTION', -500, $3)`,
+      [store.rows[0].id, customer.rows[0].id, first],
+    );
+    await db.query(
+      `insert into store_credit_ledger (store_id, customer_id, credit_bucket, entry_type, amount_cents, idempotency_key)
+       values ($1, $2, 'LOYALTY_REWARD', 'REDEMPTION', -500, $3)
+       on conflict (store_id, idempotency_key) do nothing`,
+      [store.rows[0].id, customer.rows[0].id, first],
+    );
+    await db.query(
+      `insert into store_credit_ledger (store_id, customer_id, credit_bucket, entry_type, amount_cents, idempotency_key)
+       values ($1, $2, 'LOYALTY_REWARD', 'REDEMPTION', -500, $3)`,
+      [store.rows[0].id, customer.rows[0].id, second],
+    );
+    const balance = await db.query<{ balance_cents: string }>(
+      `select balance_cents::text from store_credit_balances where customer_id = $1 and credit_bucket = 'LOYALTY_REWARD'`,
+      [customer.rows[0].id],
+    );
+    expect(Number(balance.rows[0].balance_cents)).toBe(0);
+    await db.close();
+  });
+
+  it("returns a rate-limit stop after the per-IP public budget", () => {
+    resetPublicRateLimits();
+    const now = 1_700_000_000_000;
+    for (let index = 0; index < PUBLIC_IP_LIMIT; index += 1) {
+      expect(allowPublicRequest("the-printed-page-ingram", "203.0.113.8", now)).toBe(true);
+    }
+    expect(allowPublicRequest("the-printed-page-ingram", "203.0.113.8", now)).toBe(false);
+    expect(allowPublicRequest("the-printed-page-ingram", "203.0.113.9", now)).toBe(true);
+    resetPublicRateLimits();
+  });
+
+  it("seeds Store #2 with default tiers and a unique public key", async () => {
+    const db = await migratedDb();
+    const created = await db.query<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address, square_location_name, is_flagship)
+       values ('second-shelf', 'Second Shelf', 'Second Shelf LLC', '100 Main Street', 'Second Shelf', false)
+       returning id`,
+    );
+    const publicKey = await seedMilestone2(created.rows[0].id, {
+      run: async (text, params = []) => {
+        await db.query(text, params);
+      },
+      one: async <T,>(text: string, params: unknown[] = []) => ((await db.query<T>(text, params)).rows[0] ?? null) as T | null,
+    });
+    const tiers = await db.query<{ n: string }>(
+      `select count(*)::text as n from loyalty_tiers where store_id = $1`,
+      [created.rows[0].id],
+    );
+    const keys = await db.query<{ key_hash: string }>(
+      `select key_hash from store_public_keys where store_id = $1`,
+      [created.rows[0].id],
+    );
+    expect(Number(tiers.rows[0].n)).toBe(4);
+    expect(publicKey).toBe(widgetPublicKeyForStore(created.rows[0].id, false));
+    expect(publicKey).not.toBe(widgetPublicKeyForStore(created.rows[0].id, true));
+    expect(keys.rows[0]?.key_hash).toBe(hashPublicKey(publicKey));
+    await db.close();
+  });
+
+  it("requires a chat secret outside local preview and keeps the embed origin live", () => {
+    expect(chatSessionSecret({ NODE_ENV: "development" })).toBe("cypressbound-local-chat");
+    expect(() => chatSessionSecret({ NODE_ENV: "production" })).toThrow(/CHAT_SESSION_SECRET/);
+    expect(chatSessionSecret({ NODE_ENV: "production", CHAT_SESSION_SECRET: "live-secret" })).toBe("live-secret");
+    const request = new Request("https://books.example/chat", { headers: { host: "books.example", "x-forwarded-proto": "https" } });
+    expect(embedOrigin(request)).toBe("https://books.example");
+    expect(snippetForOrigin('<script async src="http://127.0.0.1:43123/widget/v1/chat.js"></script>', "https://books.example"))
+      .toContain('src="https://books.example/widget/v1/chat.js"');
   });
 });
 

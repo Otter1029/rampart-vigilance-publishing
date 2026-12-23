@@ -7,7 +7,9 @@ import {
   canRedeem,
   higherTier,
   pointsForSpend,
+  FLAGSHIP_REWARD_TIERS,
   rewardTierForAmount,
+  rewardTierSoldOut,
   tierFromFundraiser,
   tierFromSpend,
   type CreditBucket,
@@ -224,6 +226,17 @@ export async function redeemCredit(input: {
   usedBookSubtotalCents?: number;
   squareOrderId?: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const prior = await sqlOne<{ customer_id: string; credit_bucket: string; amount_cents: number }>(
+    `select customer_id, credit_bucket, amount_cents from store_credit_ledger
+     where store_id = $1 and idempotency_key = $2`,
+    [input.storeId, input.idempotencyKey],
+  );
+  if (prior) {
+    if (prior.customer_id !== input.customerId || prior.credit_bucket !== input.bucket || Number(prior.amount_cents) !== -input.amountCents) {
+      return { ok: false, error: "That Idempotency-Key was already used for a different redemption." };
+    }
+    return { ok: true };
+  }
   const balances = await creditBalances(input.storeId, input.customerId);
   const store = await sqlOne<{ coffee_bar_live: boolean }>(`select coffee_bar_live from stores where id = $1`, [input.storeId]);
   const allowed = canRedeem({
@@ -258,7 +271,16 @@ export async function postFundraiserContribution(input: {
   rewardTierCode?: string | null;
   squareOrderId?: string | null;
   squarePaymentId?: string | null;
-}): Promise<{ contributionId: string; customerId: string | null }> {
+}): Promise<
+  | { ok: true; contributionId: string; customerId: string | null }
+  | { ok: false; status: number; error: string }
+> {
+  const replay = await sqlOne<{ id: string; customer_id: string | null }>(
+    `select id, customer_id from fundraiser_contributions where store_id = $1 and idempotency_key = $2`,
+    [input.storeId, input.idempotencyKey],
+  );
+  if (replay) return { ok: true, contributionId: replay.id, customerId: replay.customer_id };
+
   let customerId = input.customerId ?? null;
   if (!customerId && (input.email || input.phone)) {
     const customer = await upsertCustomer(input.storeId, {
@@ -270,32 +292,53 @@ export async function postFundraiserContribution(input: {
     customerId = customer.id;
   }
   const reward = rewardTierForAmount(input.amountCents);
-  const inserted = await sqlOne<{ id: string }>(
-    `insert into fundraiser_contributions (
-       store_id, fundraiser_campaign_id, customer_id, source, amount_cents, reward_tier_code,
-       perk_coffee_credit_cents, square_order_id, square_payment_id, idempotency_key
-     ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-     on conflict (store_id, idempotency_key) do nothing
-     returning id`,
-    [
-      input.storeId,
-      input.campaignId,
-      customerId,
-      input.source,
-      input.amountCents,
-      input.rewardTierCode || reward?.code || null,
-      reward?.coffeeCreditCents ?? 0,
-      input.squareOrderId ?? null,
-      input.squarePaymentId ?? null,
-      input.idempotencyKey,
-    ],
-  );
-  const contributionId = inserted?.id ?? (await sqlOne<{ id: string }>(
-    `select id from fundraiser_contributions where store_id = $1 and idempotency_key = $2`,
-    [input.storeId, input.idempotencyKey],
-  ))?.id;
-  if (!contributionId) throw new Error("Could not record the contribution.");
-  if (!inserted) return { contributionId, customerId };
+  const tierCode = input.rewardTierCode || reward?.code || null;
+  const claimedTier = FLAGSHIP_REWARD_TIERS.find((tier) => tier.code === tierCode) ?? reward;
+  const recorded = await withTransaction(async (query) => {
+    await query(
+      `select id from fundraiser_campaigns where store_id = $1 and id = $2 for update`,
+      [input.storeId, input.campaignId],
+    );
+    const existing = await queryOneSafe(query, input.storeId, input.idempotencyKey);
+    if (existing) return { kind: "replay" as const, id: existing.id, customerId: existing.customer_id };
+    if (claimedTier?.limit != null && input.amountCents > 0) {
+      const counted = await query<{ n: string }>(
+        `select count(*)::text as n from fundraiser_contributions
+         where store_id = $1 and fundraiser_campaign_id = $2 and reward_tier_code = $3 and amount_cents > 0`,
+        [input.storeId, input.campaignId, claimedTier.code],
+      );
+      const availability = rewardTierSoldOut(claimedTier, Number(counted[0]?.n ?? 0));
+      if (availability.soldOut) return { kind: "sold" as const, error: availability.error || "That reward tier is sold out." };
+    }
+    const rows = await query<{ id: string }>(
+      `insert into fundraiser_contributions (
+         store_id, fundraiser_campaign_id, customer_id, source, amount_cents, reward_tier_code,
+         perk_coffee_credit_cents, square_order_id, square_payment_id, idempotency_key
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       on conflict (store_id, idempotency_key) do nothing
+       returning id`,
+      [
+        input.storeId,
+        input.campaignId,
+        customerId,
+        input.source,
+        input.amountCents,
+        tierCode,
+        reward?.coffeeCreditCents ?? 0,
+        input.squareOrderId ?? null,
+        input.squarePaymentId ?? null,
+        input.idempotencyKey,
+      ],
+    );
+    if (rows[0]) return { kind: "inserted" as const, id: rows[0].id, customerId };
+    const again = await queryOneSafe(query, input.storeId, input.idempotencyKey);
+    if (!again) throw new Error("Could not record the contribution.");
+    return { kind: "replay" as const, id: again.id, customerId: again.customer_id };
+  });
+  if (recorded.kind === "sold") return { ok: false, status: 409, error: recorded.error };
+  const contributionId = recorded.id;
+  customerId = recorded.customerId ?? customerId;
+  if (recorded.kind === "replay") return { ok: true, contributionId, customerId };
   if (input.source === "PLATFORM_PLEDGE" && input.amountCents > 0) {
     await sql(
       `update fundraiser_campaigns set online_pledges_cents = online_pledges_cents + $3, updated_at = now()
@@ -348,7 +391,19 @@ export async function postFundraiserContribution(input: {
   }
 
   await sql(`select refresh_fundraiser_milestones($1, $2)`, [input.storeId, input.campaignId]);
-  return { contributionId, customerId };
+  return { ok: true, contributionId, customerId };
+}
+
+async function queryOneSafe(
+  query: SqlQuery,
+  storeId: string,
+  idempotencyKey: string,
+): Promise<{ id: string; customer_id: string | null } | null> {
+  const rows = await query<{ id: string; customer_id: string | null }>(
+    `select id, customer_id from fundraiser_contributions where store_id = $1 and idempotency_key = $2`,
+    [storeId, idempotencyKey],
+  );
+  return rows[0] ?? null;
 }
 
 export async function postSalePoints(input: {

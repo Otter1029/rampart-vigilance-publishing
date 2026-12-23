@@ -2,7 +2,7 @@
 import { sqlOne } from "@/lib/db";
 import { isUuid, json, readJson, text, intOrNull } from "@/lib/http";
 import { postFundraiserContribution } from "@/lib/crm";
-import { idempotencyKey, requireStaff, requireWriter } from "@/lib/staff";
+import { requireIntentKey, requireStaff, requireWriter } from "@/lib/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -21,21 +21,24 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const body = await readJson(request);
   const amount = intOrNull(body.round_up_cents) ?? intOrNull(body.amount_cents) ?? 0;
   if (amount <= 0) return json({ error: "Enter a round-up amount." }, 400);
-  const orderId = text(body.square_order_id) || `counter-${Date.now()}`;
+  const key = requireIntentKey(request);
+  if (key instanceof Response) return key;
+  const orderId = text(body.square_order_id) || `counter-${key}`;
   const posted = await postFundraiserContribution({
     storeId: session.store.id,
     campaignId: id,
     source: "ROUND_UP",
     amountCents: amount,
-    idempotencyKey: idempotencyKey(request, `roundup:${orderId}`),
+    idempotencyKey: key,
     actor: session.identity.sub,
     customerId: text(body.customer_id) || null,
     squareOrderId: orderId,
   });
+  if (!posted.ok) return json({ error: posted.error }, posted.status);
   const progress = await sqlOne(
     `select * from fundraiser_campaign_progress where store_id = $1 and fundraiser_campaign_id = $2`,
     [session.store.id, id],
   );
-  return json({ ...posted, progress });
+  return json({ contributionId: posted.contributionId, customerId: posted.customerId, progress });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { money } from "@/lib/ui-labels";
 
 type Campaign = {
@@ -34,6 +34,8 @@ export function FundraiserScreen({ storeQuery, onError }: { storeQuery: string; 
   const [email, setEmail] = useState("");
   const [preview, setPreview] = useState<Reward | null>(null);
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pledgeKey = useRef("");
 
   const load = () => {
     api<{ campaigns: Campaign[]; milestones: Milestone[]; rewardTiers: Reward[]; supporterCount: number; weekCents: number }>(`/api/fundraisers?${storeQuery}`)
@@ -85,14 +87,18 @@ export function FundraiserScreen({ storeQuery, onError }: { storeQuery: string; 
           <label className="field">Email<input value={email} onChange={(event) => setEmail(event.target.value)} /></label>
           <label className="field">Amount ($)<input value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
         </div>
-        <button className="btn primary" type="button" onClick={() => {
+        <button className="btn primary" type="button" disabled={busy} onClick={() => {
+          if (busy) return;
+          if (!pledgeKey.current) pledgeKey.current = crypto.randomUUID();
+          setBusy(true);
           api(`/api/fundraisers/${campaign.id}/contributions?${storeQuery}`, {
             method: "POST",
-            headers: { "idempotency-key": `hub-${email}-${amount}-${Date.now()}` },
+            headers: { "idempotency-key": pledgeKey.current },
             body: JSON.stringify({ source: "PLATFORM_PLEDGE", amount_cents: Math.round(Number(amount) * 100), display_name: name, email }),
-          }).then(() => { setNotice("Contribution recorded. Loyalty tier and coffee perk credit update with the pledge."); load(); })
-            .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not record the pledge."));
-        }}>Record supporter pledge</button>
+          }).then(() => { pledgeKey.current = ""; setNotice("Contribution recorded. Loyalty tier and coffee perk credit update with the pledge."); load(); })
+            .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not record the pledge."))
+            .finally(() => setBusy(false));
+        }}>{busy ? "Recording…" : "Record supporter pledge"}</button>
         {notice ? <div className="banner match">{notice}</div> : null}
       </section>
     </>
@@ -103,6 +109,8 @@ export function FundraiserCounterStrip({ storeQuery, onOpenCustomer }: { storeQu
   const [label, setLabel] = useState("Fundraiser");
   const [campaignId, setCampaignId] = useState("");
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const roundKey = useRef("");
   const load = () => {
     fetch(`/api/fundraisers?${storeQuery}`).then((res) => res.json()).then((data: { campaigns?: Campaign[] }) => {
       const active = data.campaigns?.find((row) => row.status === "ACTIVE");
@@ -119,10 +127,14 @@ export function FundraiserCounterStrip({ storeQuery, onOpenCustomer }: { storeQu
       <button className="btn" type="button" onClick={() => setOpen((value) => !value)}>{label}</button>
       {open ? (
         <span className="toolbar">
-          <button className="btn primary" type="button" onClick={() => {
-            fetch(`/api/fundraisers/${campaignId}/round-up?${storeQuery}`, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": `round-${Date.now()}` }, body: JSON.stringify({ round_up_cents: 100 }) })
-              .then(() => load());
-          }}>Round up $1</button>
+          <button className="btn primary" type="button" disabled={busy} onClick={() => {
+            if (busy) return;
+            if (!roundKey.current) roundKey.current = crypto.randomUUID();
+            setBusy(true);
+            fetch(`/api/fundraisers/${campaignId}/round-up?${storeQuery}`, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": roundKey.current }, body: JSON.stringify({ round_up_cents: 100 }) })
+              .then((response) => { if (response.ok) roundKey.current = ""; load(); })
+              .finally(() => setBusy(false));
+          }}>{busy ? "Saving…" : "Round up $1"}</button>
           <button className="btn" type="button" onClick={onOpenCustomer}>Redeem donor perk</button>
         </span>
       ) : null}

@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { authorizePublicKey, publicKeyFrom, readSession } from "./chat-engine";
+import { allowPublicRequest, clientIp } from "./rate-limit";
 import { ensureStoreReady } from "./seed";
 
 export function corsHeaders(origin: string | null): HeadersInit {
@@ -12,8 +13,11 @@ export function corsHeaders(origin: string | null): HeadersInit {
 }
 
 export async function requirePublicStore(request: Request, storeSlug: string) {
-  await ensureStoreReady();
   const origin = request.headers.get("origin");
+  if (!allowPublicRequest(storeSlug, clientIp(request))) {
+    return { error: Response.json({ error: "Too many requests." }, { status: 429, headers: { ...corsHeaders(origin), "retry-after": "60" } }) };
+  }
+  await ensureStoreReady();
   const key = publicKeyFrom(request);
   const row = await authorizePublicKey(storeSlug, key, origin);
   if (!row) return { error: Response.json({ error: "widget_unavailable" }, { status: 404, headers: corsHeaders(origin) }) };

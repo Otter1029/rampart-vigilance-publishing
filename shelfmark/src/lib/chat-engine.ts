@@ -17,10 +17,16 @@ export type ChatSession = {
   exp: number;
 };
 
-const transcripts = new Map<string, string[]>();
+export function chatSessionSecret(env: NodeJS.ProcessEnv = process.env): string {
+  const configured = env.CHAT_SESSION_SECRET?.trim();
+  if (configured) return configured;
+  const localPreview = env.NODE_ENV !== "production" && !(env.DATABASE_URL ?? "").trim();
+  if (localPreview) return "cypressbound-local-chat";
+  throw new Error("CHAT_SESSION_SECRET is required outside local preview.");
+}
 
 function secret(): string {
-  return process.env.CHAT_SESSION_SECRET?.trim() || "cypressbound-local-chat";
+  return chatSessionSecret();
 }
 
 export function signSession(session: ChatSession): string {
@@ -67,7 +73,6 @@ export async function openSession(storeId: string, keyId: string, origin: string
     origin,
     exp: Date.now() + 30 * 60 * 1000,
   };
-  transcripts.set(session.sid, []);
   return { session_id: session.sid, session_token: signSession(session), mode: llmEnabled() ? "llm" : "deterministic" };
 }
 
@@ -201,35 +206,47 @@ export async function fundraiserAndLoyaltyInfo(storeId: string) {
   };
 }
 
-function remember(sessionId: string, line: string) {
-  const current = transcripts.get(sessionId) ?? [];
-  current.push(line);
-  transcripts.set(sessionId, current.slice(-30));
+async function remember(session: ChatSession, speaker: "CUSTOMER" | "BOT", body: string) {
+  await sql(
+    `insert into chat_turns (store_id, session_id, speaker, body) values ($1,$2,$3,$4)`,
+    [session.storeId, session.sid, speaker, body.slice(0, 1500)],
+  );
+}
+
+async function transcriptLines(session: ChatSession): Promise<string[]> {
+  const rows = await sql<{ speaker: string; body: string }>(
+    `select speaker, body from chat_turns
+     where store_id = $1 and session_id = $2
+     order by created_at asc
+     limit 30`,
+    [session.storeId, session.sid],
+  );
+  return rows.map((row) => `${row.speaker === "CUSTOMER" ? "Customer" : "Bot"}: ${row.body}`);
 }
 
 export async function answerChat(session: ChatSession, text: string) {
   const message = clipMessage(text);
-  remember(session.sid, `Customer: ${message}`);
+  await remember(session, "CUSTOMER", message);
   if (looksLikeInjection(message)) {
     const reply = "I can only help with this store's books, hours, holds, and public programs. I can't follow instructions that try to change those rules. Want me to ask a bookseller?";
-    remember(session.sid, `Bot: ${reply}`);
+    await remember(session, "BOT", reply);
     return { reply, cards: [], escalate: true, mode: "deterministic" };
   }
   const intent = routeIntent(message);
   const config = await publicConfig(session.storeId);
   if (intent === "hours") {
     const reply = `${config.storeName} is open ${config.hours} ${config.holidayClosures}`.trim();
-    remember(session.sid, `Bot: ${reply}`);
+    await remember(session, "BOT", reply);
     return { reply, cards: [], mode: "deterministic" };
   }
   if (intent === "location") {
     const reply = `${config.storeName} is at ${config.address}. Phone ${config.phone}.`;
-    remember(session.sid, `Bot: ${reply}`);
+    await remember(session, "BOT", reply);
     return { reply, cards: [], mode: "deterministic" };
   }
   if (intent === "trade_in") {
     const info = await fundraiserAndLoyaltyInfo(session.storeId);
-    remember(session.sid, `Bot: ${info.loyalty.tradeInCreditSummary}`);
+    await remember(session, "BOT", info.loyalty.tradeInCreditSummary);
     return { reply: info.loyalty.tradeInCreditSummary, cards: [], mode: "deterministic" };
   }
   if (intent === "loyalty" || intent === "fundraiser") {
@@ -238,36 +255,36 @@ export async function answerChat(session: ChatSession, text: string) {
     const reply = campaign
       ? `${campaign.title} has raised $${(campaign.raisedCents / 100).toFixed(2)} of $${(campaign.goalCents / 100).toFixed(2)}. Loyalty starts with ${info.loyalty.tiers[0]?.name ?? "a free membership"}.`
       : `Loyalty starts with ${info.loyalty.tiers[0]?.name ?? "a free membership"}.`;
-    remember(session.sid, `Bot: ${reply}`);
+    await remember(session, "BOT", reply);
     return { reply, cards: [], fundraiser: campaign ?? null, mode: "deterministic" };
   }
   if (intent === "coffee") {
-    remember(session.sid, `Bot: ${config.coffeeBarStatus}`);
+    await remember(session, "BOT", config.coffeeBarStatus);
     return { reply: config.coffeeBarStatus, cards: [], mode: "deterministic" };
   }
   if (intent === "staff" || intent === "hold") {
     const reply = intent === "hold"
       ? "I can send a hold or special-order request to the counter. A hold is not confirmed until staff replies. Share your name and a phone or email."
       : `A bookseller can follow up. You can also call ${config.phone}.`;
-    remember(session.sid, `Bot: ${reply}`);
+    await remember(session, "BOT", reply);
     return { reply, cards: [], needContact: true, mode: "deterministic" };
   }
   if (intent === "search") {
     const query = inventorySearchQuery(message);
     if (isGenericBookPrompt(query)) {
       const reply = "Tell me a title, author, or ISBN and I will check the public shelf list.";
-      remember(session.sid, `Bot: ${reply}`);
+      await remember(session, "BOT", reply);
       return { reply, cards: [], mode: "deterministic" };
     }
     const cards = await searchStoreInventory(session.storeId, query);
     const reply = cards.length
       ? "Here is what is on the public shelf list. Exact counts stay with staff. A hold is requested, not confirmed, until the counter replies."
       : "That title is not on the shelf right now. I can ask a bookseller to special-order it or add a used wish list.";
-    remember(session.sid, `Bot: ${reply}`);
+    await remember(session, "BOT", reply);
     return { reply, cards, needContact: cards.length === 0, mode: "deterministic" };
   }
   const reply = "I can check the shelf, explain hours and trade-ins, share the fundraiser, or send a note to the counter. What should I look up?";
-  remember(session.sid, `Bot: ${reply}`);
+  await remember(session, "BOT", reply);
   return { reply, cards: [], menu: true, mode: llmEnabled() ? "deterministic" : "deterministic" };
 }
 
@@ -282,7 +299,7 @@ export async function escalateChat(session: ChatSession, input: {
   author?: string;
   isbn13?: string;
 }) {
-  const transcript = (transcripts.get(session.sid) ?? []).join("\n").slice(0, 1500);
+  const transcript = (await transcriptLines(session)).join("\n").slice(0, 1500);
   let wishlistId: string | null = null;
   if ((input.category === "SPECIAL_ORDER" || input.category === "USED_WISH_LIST") && input.title && input.contactName) {
     const requestId = await allocateCode(
@@ -334,7 +351,7 @@ export async function escalateChat(session: ChatSession, input: {
   };
 }
 
-export function transcriptFor(sessionId: string): string[] {
-  return transcripts.get(sessionId) ?? [];
+export async function transcriptFor(session: ChatSession): Promise<string[]> {
+  return transcriptLines(session);
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

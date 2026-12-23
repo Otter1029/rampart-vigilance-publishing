@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CREDIT_BUCKET, CREDIT_ENTRY, money } from "@/lib/ui-labels";
 
 type Hit = { id: string; display_name: string | null; email_normalized: string | null; phone_e164: string | null; tier_name: string | null };
@@ -29,6 +29,8 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError }: { open: b
   const [usedSubtotal, setUsedSubtotal] = useState("20");
   const [notice, setNotice] = useState("");
   const [quick, setQuick] = useState({ name: "", contact: "" });
+  const [busy, setBusy] = useState(false);
+  const intent = useRef("");
 
   useEffect(() => {
     if (!open) return;
@@ -52,6 +54,9 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError }: { open: b
 
   if (!open) return null;
   const total = profile ? profile.balances.TRADE_IN + profile.balances.LOYALTY_REWARD + profile.balances.COFFEE_PERK : 0;
+  const cents = Math.round(Number(amount || 0) * 100);
+  const bucketBalance = profile ? profile.balances[bucket] : 0;
+  const overBucket = mode === "redeem" && cents > bucketBalance;
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -107,16 +112,21 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError }: { open: b
             {bucket === "TRADE_IN" && mode === "redeem" ? (
               <label className="field">Used-book subtotal ($)<input value={usedSubtotal} onChange={(event) => setUsedSubtotal(event.target.value)} /></label>
             ) : null}
-            <button className="btn copper" type="button" onClick={() => {
-              const cents = Math.round(Number(amount) * 100);
+            {mode === "redeem" ? <p className="muted">Redeem up to {money(bucketBalance)} from {CREDIT_BUCKET[bucket]}.</p> : null}
+            {overBucket ? <p className="banner">That amount is more than the {CREDIT_BUCKET[bucket]} balance of {money(bucketBalance)}.</p> : null}
+            <button className="btn copper" type="button" disabled={busy || cents <= 0 || overBucket} onClick={() => {
+              if (busy || cents <= 0 || overBucket) return;
               const path = mode === "redeem" ? "redeem" : "grant";
               const body = mode === "redeem"
                 ? { credit_bucket: bucket, amount_cents: cents, eligible_used_book_subtotal_cents: Math.round(Number(usedSubtotal) * 100) }
                 : { credit_bucket: bucket, amount_cents: cents, entry_type: bucket === "TRADE_IN" ? "TRADE_IN_CREDIT" : bucket === "COFFEE_PERK" ? "FUNDRAISER_PERK" : "LOYALTY_REWARD" };
-              api(`/api/customers/${profile.customer.id}/credit/${path}?${storeQuery}`, { method: "POST", headers: { "idempotency-key": `${path}-${profile.customer.id}-${bucket}-${cents}-${Date.now()}` }, body: JSON.stringify(body) })
-                .then(() => { setNotice(`${mode === "redeem" ? "Redeemed" : "Issued"} ${money(cents)} in ${CREDIT_BUCKET[bucket]}.`); openProfile(profile.customer.id); })
-                .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not update credit."));
-            }}>{mode === "redeem" ? "Redeem" : "Issue"} {money(Math.round(Number(amount || 0) * 100))}</button>
+              if (!intent.current) intent.current = crypto.randomUUID();
+              setBusy(true);
+              api(`/api/customers/${profile.customer.id}/credit/${path}?${storeQuery}`, { method: "POST", headers: { "idempotency-key": intent.current }, body: JSON.stringify(body) })
+                .then(() => { intent.current = ""; setNotice(`${mode === "redeem" ? "Redeemed" : "Issued"} ${money(cents)} in ${CREDIT_BUCKET[bucket]}.`); openProfile(profile.customer.id); })
+                .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not update credit."))
+                .finally(() => setBusy(false));
+            }}>{busy ? "Saving…" : `${mode === "redeem" ? "Redeem" : "Issue"} ${money(cents)}`}</button>
             {notice ? <div className="banner match">{notice}</div> : null}
             <h3>Recent credit</h3>
             {profile.ledger.map((row) => (

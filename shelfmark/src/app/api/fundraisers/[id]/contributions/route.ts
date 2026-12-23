@@ -2,7 +2,7 @@
 import { sql, sqlOne } from "@/lib/db";
 import { isUuid, json, readJson, text, intOrNull } from "@/lib/http";
 import { postFundraiserContribution } from "@/lib/crm";
-import { idempotencyKey, requireStaff, requireWriter } from "@/lib/staff";
+import { requireIntentKey, requireStaff, requireWriter } from "@/lib/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -37,12 +37,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const source = text(body.source) || "MANUAL";
   const amount = intOrNull(body.amount_cents) ?? 0;
   if (!SOURCES.has(source) || amount <= 0) return json({ error: "Enter a contribution amount and source." }, 400);
+  const key = requireIntentKey(request);
+  if (key instanceof Response) return key;
   const posted = await postFundraiserContribution({
     storeId: session.store.id,
     campaignId: id,
     source,
     amountCents: amount,
-    idempotencyKey: idempotencyKey(request, `contrib:${id}:${source}:${amount}:${Date.now()}`),
+    idempotencyKey: key,
     actor: session.identity.sub,
     customerId: text(body.customer_id) || null,
     email: text(body.email) || null,
@@ -50,6 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     displayName: text(body.display_name) || null,
     rewardTierCode: text(body.reward_tier_code) || null,
   });
-  return json(posted, 201);
+  if (!posted.ok) return json({ error: posted.error }, posted.status);
+  return json({ contributionId: posted.contributionId, customerId: posted.customerId }, 201);
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

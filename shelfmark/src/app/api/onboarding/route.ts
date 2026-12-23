@@ -2,6 +2,7 @@
 import { requireIdentity } from "../../../../cursor/identity";
 import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
+import { seedMilestone2 } from "@/lib/milestone2-seed";
 import { ensureStoreReady, seedVendors } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
@@ -63,11 +64,12 @@ export async function POST(request: Request) {
   if (!store) return json({ error: "Could not create the store." }, 500);
   await sql(`insert into store_settings (store_id) values ($1)`, [store.id]);
   await seedVendors(store.id);
+  const publicKey = await seedMilestone2(store.id);
   await sql(`insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`, [
     identity.sub,
     store.id,
     identity.name || null,
   ]);
-  return json({ ok: true, store });
+  return json({ ok: true, store, publicKey });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

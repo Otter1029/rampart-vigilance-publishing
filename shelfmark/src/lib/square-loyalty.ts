@@ -74,7 +74,7 @@ export async function ingestSquareLoyaltyEvent(storeId: string, eventType: strin
       );
       if (campaign) {
         const customer = customerSquareId ? await matchCustomer(storeId, { squareCustomerId: customerSquareId }) : null;
-        await postFundraiserContribution({
+        const posted = await postFundraiserContribution({
           storeId,
           campaignId: campaign.id,
           source: "ROUND_UP",
@@ -85,6 +85,7 @@ export async function ingestSquareLoyaltyEvent(storeId: string, eventType: strin
           squareOrderId: orderId,
           squarePaymentId: paymentId,
         });
+        if (!posted.ok) return;
       }
     }
     return;

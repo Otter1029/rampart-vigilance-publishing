@@ -12,7 +12,7 @@
   root.innerHTML = '<style>\
     :host { all: initial; }\
     .launch { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 56px; height: 56px; border: 0; border-radius: 999px; background: #1e4636; color: #fff; font: 600 14px/1 sans-serif; cursor: pointer; }\
-    .panel { position: fixed; right: 16px; bottom: 84px; z-index: 2147483000; width: min(380px, calc(100vw - 24px)); height: min(580px, calc(100dvh - 110px)); background: #fffdf8; color: #1c1915; border: 1px solid #e2d8c8; border-radius: 16px; display: none; flex-direction: column; font: 14px/1.4 sans-serif; overflow: hidden; }\
+    .panel { position: fixed; right: 16px; top: 12px; bottom: 84px; z-index: 2147483000; width: min(380px, calc(100vw - 24px)); height: auto; background: #fffdf8; color: #1c1915; border: 1px solid #e2d8c8; border-radius: 16px; display: none; flex-direction: column; font: 14px/1.4 sans-serif; overflow: hidden; }\
     .panel.open { display: flex; }\
     header { background: #1e4636; color: #fff; padding: 12px; display: flex; justify-content: space-between; }\
     .log { flex: 1; overflow: auto; padding: 12px; }\
@@ -20,7 +20,11 @@
     button, input { font: inherit; }\
     .chips button, form button { min-height: 44px; border-radius: 999px; border: 1px solid #e2d8c8; background: #fff; padding: 8px 10px; cursor: pointer; }\
     .card { border: 1px solid #e2d8c8; border-radius: 10px; padding: 8px; margin: 6px 0; }\
-    input { flex: 1; min-height: 44px; border: 1px solid #e2d8c8; border-radius: 10px; padding: 8px; }\
+    .handoff { display: grid; gap: 6px; margin: 8px 0; }\
+    .handoff label { display: grid; gap: 4px; font-size: 13px; }\
+    .handoff input, .handoff select { min-height: 36px; }\
+    .chips[hidden] { display: none; }\
+    input, select { flex: 1; min-height: 44px; border: 1px solid #e2d8c8; border-radius: 10px; padding: 8px; }\
   </style>\
   <button class="launch" type="button" aria-label="Ask the bookstore">Ask</button>\
   <section class="panel" role="dialog" aria-label="Bookstore chat">\
@@ -73,25 +77,48 @@
         box.textContent = card.title + (card.author ? " · " + card.author : "") + " · " + (card.availability === "ON_SHELF" ? "In stock" : "Ask staff");
         log.appendChild(box);
       });
-      if (answer.needContact || answer.escalate) {
-        var note = document.createElement("button");
-        note.type = "button";
-        note.textContent = "Send to the counter";
-        note.onclick = function () {
-          var name = prompt("Your name") || "";
-          var contact = prompt("Phone or email") || "";
-          api("/api/public/" + encodeURIComponent(slug) + "/chat/sessions/" + session.session_id + "/escalate", {
-            category: "GENERAL",
-            contact_name: name,
-            email: contact.indexOf("@") >= 0 ? contact : "",
-            phone: contact.indexOf("@") >= 0 ? "" : contact,
-            preferred_contact: contact.indexOf("@") >= 0 ? "EMAIL" : "CALL",
-            message: text
-          }).then(function (result) { say(result.message || "Sent to the counter."); });
-        };
-        log.appendChild(note);
-      }
+      if (answer.needContact || answer.escalate) showHandoff(text);
     });
+  }
+
+  function showHandoff(message) {
+    if (root.querySelector(".handoff")) return;
+    chips.hidden = true;
+    var form = document.createElement("form");
+    form.className = "handoff";
+    form.innerHTML = '<label>Your name<input name="contact_name" required maxlength="80" /></label>\
+      <label>Phone or email<input name="contact" required maxlength="120" /></label>\
+      <label>Request<select name="category"><option value="SPECIAL_ORDER">Special order</option><option value="USED_WISH_LIST">Used wish list</option></select></label>\
+      <label>Title or ISBN<input name="title" required maxlength="160" /></label>\
+      <button type="submit">Send to the counter</button>';
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var name = form.contact_name.value.trim();
+      var contact = form.contact.value.trim();
+      var title = form.title.value.trim();
+      var category = form.category.value === "USED_WISH_LIST" ? "USED_WISH_LIST" : "SPECIAL_ORDER";
+      if (!name || !contact || !title) return;
+      var button = form.querySelector("button");
+      button.disabled = true;
+      api("/api/public/" + encodeURIComponent(slug) + "/chat/sessions/" + session.session_id + "/escalate", {
+        category: category,
+        contact_name: name,
+        email: contact.indexOf("@") >= 0 ? contact : "",
+        phone: contact.indexOf("@") >= 0 ? "" : contact,
+        preferred_contact: contact.indexOf("@") >= 0 ? "EMAIL" : "CALL",
+        title: title,
+        message: message
+      }).then(function (result) {
+        say(result.message || result.error || "Sent to the counter.");
+        form.remove();
+        chips.hidden = false;
+      }).catch(function () {
+        button.disabled = false;
+        say("The counter could not take that request yet.");
+      });
+    };
+    log.appendChild(form);
+    form.scrollIntoView({ block: "nearest" });
   }
 
   root.querySelector(".launch").onclick = function () {
@@ -99,7 +126,7 @@
     if (!session) boot().catch(function () { say("Chat is unavailable right now."); });
   };
   root.querySelector(".close").onclick = function () { panel.classList.remove("open"); };
-  root.querySelector("form").onsubmit = function (event) {
+  root.querySelector("section.panel > form").onsubmit = function (event) {
     event.preventDefault();
     var input = root.querySelector("input[name=q]");
     var text = input.value.trim();
