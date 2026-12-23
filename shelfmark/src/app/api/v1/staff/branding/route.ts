@@ -51,12 +51,16 @@ export async function PUT(request: Request) {
   const ink = normalizeHex(text(body.ink_hex) || current.ink_hex, DEFAULT_BRANDING.ink_hex);
   if (!primary || !accent || !surface || !ink) return json({ error: "Use 6-digit hex colors such as #173B2D." }, 400);
 
-  let tier = current.white_label_tier;
-  if (body.white_label_tier !== undefined) {
-    if (session.role !== "OWNER") return json({ error: "Only an owner can change the white-label plan." }, 403);
-    const next = text(body.white_label_tier).toUpperCase();
-    if (next !== "STANDARD" && next !== "PRO") return json({ error: "Choose STANDARD or PRO." }, 400);
-    tier = next;
+  const tier = current.white_label_tier;
+  const requestedTier = body.white_label_tier ?? body.plan_tier;
+  if (requestedTier !== undefined) {
+    const next = text(requestedTier).toUpperCase();
+    if (next && next !== tier) {
+      return json({
+        error: "White-label plan changes are handled by billing.",
+        code: "PLAN_TIER_READ_ONLY",
+      }, 403);
+    }
   }
 
   const hide = body.hide_powered_by === undefined ? current.hide_powered_by : body.hide_powered_by === true;

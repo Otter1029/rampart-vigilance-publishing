@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import { sniffImage } from "../src/lib/avatar";
 import { brandCssText, poweredByHref, showPoweredBy } from "../src/lib/branding";
 import { safeHostname, txtRecordsContain, verificationToken } from "../src/lib/custom-domains";
-import { storeLogo } from "../src/lib/logo-store";
+import { logoImageHeaders, storeLogo } from "../src/lib/logo-store";
 import { ensureStoreReady } from "../src/lib/seed";
-import { sqlOne } from "../src/lib/db";
+import { sql, sqlOne } from "../src/lib/db";
+import { isUuid } from "../src/lib/http";
+import nextConfig from "../next.config";
 import { contrastRatio, evaluateThemeContrast } from "../src/lib/theme-contrast";
 import { embedOrigin } from "../src/lib/embed-origin";
 
@@ -151,10 +153,97 @@ describe("milestone 6 white-label branding", () => {
     expect(safeHostname("Shop.Example.COM")).toBe("shop.example.com");
     expect(safeHostname("localhost")).toBeNull();
     expect(safeHostname("not a host")).toBeNull();
+    expect(safeHostname("127.0.0.1")).toBeNull();
+    expect(safeHostname("192.168.1.1")).toBeNull();
+    expect(safeHostname("::1")).toBeNull();
+    expect(safeHostname("[::1]")).toBeNull();
+    expect(safeHostname("books.internal")).toBeNull();
+    expect(safeHostname("shop.localhost")).toBeNull();
     const token = verificationToken();
     expect(token.startsWith("cypressbound-verify=")).toBe(true);
     expect(txtRecordsContain([["cypressbound-verify=", token.slice("cypressbound-verify=".length)]], token)).toBe(true);
     expect(txtRecordsContain([["other"]], token)).toBe(false);
+    expect(isUuid("not-a-uuid")).toBe(false);
+    expect(isUuid("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+  });
+
+  it("serves logos with a locked-down CSP and nosniff, including the Next header rule", async () => {
+    expect(logoImageHeaders["content-security-policy"]).toContain("default-src 'none'");
+    expect(logoImageHeaders["x-content-type-options"]).toBe("nosniff");
+    const rules = await nextConfig.headers?.();
+    const logoRule = rules?.find((rule) => rule.source === "/api/public/:storeSlug/logo");
+    const catchAll = rules?.find((rule) => rule.source.includes("(?!widget/)"));
+    expect(logoRule?.headers).toEqual(expect.arrayContaining([
+      { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+    ]));
+    expect(catchAll?.source).toContain("api/public/");
+    expect(catchAll?.source).toContain("/logo");
+
+    await ensureStoreReady();
+    const { GET } = await import("../src/app/api/public/[storeSlug]/logo/route");
+    const response = await GET(new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/logo"), {
+      params: Promise.resolve({ storeSlug: "the-printed-page-ingram" }),
+    });
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("rejects an owner self-upgrade to PRO and malformed custom domain ids", async () => {
+    await ensureStoreReady();
+    const member = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, ["user:dev"]);
+    if (!member) {
+      const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
+      await sql(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        ["user:dev", flagship!.id, "Dev Viewer"],
+      );
+    }
+
+    const { PUT } = await import("../src/app/api/v1/staff/branding/route");
+    const upgrade = await PUT(new Request("http://127.0.0.1:43123/api/v1/staff/branding?store=the-printed-page-ingram", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ white_label_tier: "PRO" }),
+    }));
+    expect(upgrade.status).toBe(403);
+    expect(await upgrade.json()).toMatchObject({ code: "PLAN_TIER_READ_ONLY" });
+    const planUpgrade = await PUT(new Request("http://127.0.0.1:43123/api/v1/staff/branding?store=the-printed-page-ingram", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plan_tier: "PRO" }),
+    }));
+    expect(planUpgrade.status).toBe(403);
+    const tier = await sqlOne<{ white_label_tier: string }>(
+      `select b.white_label_tier from store_branding b join stores s on s.id = b.store_id where s.slug = 'the-printed-page-ingram'`,
+    );
+    expect(tier?.white_label_tier).toBe("STANDARD");
+
+    const flagship = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+    await sql(`update store_branding set white_label_tier = 'PRO' where store_id = $1`, [flagship!.id]);
+    try {
+      const { DELETE, POST } = await import("../src/app/api/v1/staff/domains/route");
+      const malformed = await DELETE(new Request("http://127.0.0.1:43123/api/v1/staff/domains?store=the-printed-page-ingram", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "not-a-uuid" }),
+      }));
+      expect(malformed.status).toBe(400);
+      const ipHost = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/domains?store=the-printed-page-ingram", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hostname: "127.0.0.1" }),
+      }));
+      expect(ipHost.status).toBe(400);
+      const loopback = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/domains?store=the-printed-page-ingram", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hostname: "::1" }),
+      }));
+      expect(loopback.status).toBe(400);
+    } finally {
+      await sql(`update store_branding set white_label_tier = 'STANDARD', hide_powered_by = false where store_id = $1`, [flagship!.id]);
+    }
   });
 
   it("uses https for deployed embed origins instead of a loopback host", () => {

@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
-import { json, readJson, text } from "@/lib/http";
+import { isUuid, json, readJson, text } from "@/lib/http";
 import { loadBranding, seedStoreBranding } from "@/lib/branding";
 import { lookupVerificationTxt, safeHostname, txtRecordsContain, verificationToken } from "@/lib/custom-domains";
 import { requireStaffStore } from "@/lib/staff-store";
@@ -82,6 +82,7 @@ export async function DELETE(request: Request) {
   const body = await readJson(request).catch(() => ({} as Record<string, unknown>));
   const id = text(body.id) || new URL(request.url).searchParams.get("id") || "";
   if (!id) return json({ error: "Choose a domain to remove." }, 400);
+  if (!isUuid(id)) return json({ error: "Choose a valid domain to remove." }, 400);
   await sql(`delete from store_custom_domains where store_id = $1 and id = $2`, [session.storeId, id]);
   return json({ ok: true });
 }

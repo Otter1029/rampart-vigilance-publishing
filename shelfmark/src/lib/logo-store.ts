@@ -40,7 +40,7 @@ export async function removeLogo(key: string | null | undefined): Promise<void> 
 
 export const logoImageHeaders = {
   "cache-control": "private, no-store",
-  "content-security-policy": "default-src 'none'",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
 };

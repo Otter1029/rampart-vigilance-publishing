@@ -9,6 +9,13 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
 ];
 
+const logoHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" },
+];
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "pg", "sharp"],
   async headers() {
@@ -18,7 +25,8 @@ const nextConfig: NextConfig = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Content-Security-Policy", value: "frame-ancestors *" },
       ] },
-      { source: "/((?!widget/).*)", headers: securityHeaders },
+      { source: "/api/public/:storeSlug/logo", headers: logoHeaders },
+      { source: "/((?!widget/)(?!api/public/[^/]+/logo/?$).*)", headers: securityHeaders },
     ];
   },
 };

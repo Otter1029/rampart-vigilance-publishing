@@ -130,7 +130,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
             ) : null}
             <strong>{brand.displayName}</strong>
           </span>
-          <span>{brand.displayName}</span>
+          <span>Customer Portal</span>
         </header>
         <h1>Customer account</h1>
         <p className="muted">{brand.displayName} · {brand.address}</p>
@@ -185,7 +185,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           ) : null}
           <strong>{brand.displayName || profile.storeName}</strong>
         </span>
-        <span>{brand.displayName || profile.storeName}</span>
+        <span>Customer Portal</span>
       </header>
       <h1>{brand.displayName || profile.storeName} account</h1>
       <p>{profile.account.display_name || profile.account.email_normalized}</p>

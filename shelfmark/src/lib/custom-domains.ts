@@ -4,11 +4,29 @@ import { resolveTxt } from "node:dns/promises";
 import { sqlOne } from "./db";
 
 const HOSTNAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+const INTERNAL_SUFFIXES = [".localhost", ".local", ".internal", ".intranet", ".lan", ".localdomain", ".home.arpa"];
+
+function unbracket(value: string): string {
+  return value.startsWith("[") && value.endsWith("]") ? value.slice(1, -1) : value;
+}
+
+function isIpLiteral(host: string): boolean {
+  if (host.includes(":")) return true;
+  if (IPV4.test(host)) return true;
+  return host.split(".").every((label) => /^\d+$/.test(label));
+}
+
+function isInternalHostname(host: string): boolean {
+  if (host === "localhost" || host === "localhost.localdomain") return true;
+  return INTERNAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
 
 export function safeHostname(value: string): string | null {
-  const host = value.trim().toLowerCase().replace(/\.$/, "");
-  if (!HOSTNAME.test(host) || host.length > 253) return null;
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return null;
+  const host = unbracket(value.trim().toLowerCase().replace(/\.$/, ""));
+  if (!host || host.length > 253) return null;
+  if (isIpLiteral(host) || isInternalHostname(host)) return null;
+  if (!HOSTNAME.test(host)) return null;
   return host;
 }
 
