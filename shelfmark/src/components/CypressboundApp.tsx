@@ -3,8 +3,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CameraScan } from "./CameraScan";
+import { BRAND } from "@/lib/brand";
+import { InboxScreen } from "./m2/InboxScreen";
+import { CustomerDrawer } from "./m2/CustomerDrawer";
+import { ChatPreviewScreen } from "./m2/ChatPreviewScreen";
+import { FundraiserCounterStrip, FundraiserScreen } from "./m2/FundraiserScreen";
 
-type Screen = "floor" | "trade" | "sell" | "orders" | "settings";
+type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "settings";
 
 type Store = {
   id: string;
@@ -27,6 +32,7 @@ type Item = {
   item_type: string;
   condition_grade: string | null;
   qty_on_hand: number;
+  reorder_point: number | null;
   retail_price_cents: number | null;
   cost_cents: number | null;
   shelf_section: string | null;
@@ -102,6 +108,24 @@ type Receipt = {
 const money = (cents: number | null | undefined) =>
   cents === null || cents === undefined ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 
+const SCREEN_PATH: Partial<Record<Screen, string>> = {
+  inbox: "/inbox",
+  fundraiser: "/fundraiser",
+  chat: "/chat",
+};
+
+function pathForScreen(id: Screen): string {
+  return SCREEN_PATH[id] ?? "/";
+}
+
+function screenFromPath(pathname: string): Screen | null {
+  if (pathname === "/inbox") return "inbox";
+  if (pathname === "/fundraiser") return "fundraiser";
+  if (pathname === "/chat") return "chat";
+  if (pathname === "/") return "floor";
+  return null;
+}
+
 const REQUEST_LABEL: Record<string, string> = {
   NEW_REQUEST: "New request",
   QUEUED_FOR_WEEKLY_ORDER: "Queued for order",
@@ -125,8 +149,10 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-export function ShelfmarkApp() {
-  const [screen, setScreen] = useState<Screen>("floor");
+export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: Screen }) {
+  const [screen, setScreen] = useState<Screen>(initialScreen);
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [inboxCount, setInboxCount] = useState(0);
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [error, setError] = useState("");
   const [storeSlug, setStoreSlug] = useState("");
@@ -158,10 +184,44 @@ export function ShelfmarkApp() {
   }, [reload]);
 
   useEffect(() => {
-    setChecklistOpen(window.localStorage.getItem("shelfmark-checklist-dismissed") !== "1");
+    setChecklistOpen(window.localStorage.getItem("cypressbound-checklist-dismissed") !== "1");
   }, []);
 
   const storeQuery = boot ? `store=${encodeURIComponent(boot.store.slug)}` : "";
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCustomerOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const next = screenFromPath(window.location.pathname);
+      if (next) setScreen(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const openScreen = (id: Screen) => {
+    setScreen(id);
+    const next = pathForScreen(id);
+    if (window.location.pathname !== next) window.history.pushState({ screen: id }, "", next);
+  };
+
+  useEffect(() => {
+    if (!boot) return;
+    fetch(`/api/inquiries?${storeQuery}`)
+      .then((res) => res.json())
+      .then((data: { openCount?: number }) => setInboxCount(data.openCount ?? 0))
+      .catch(() => undefined);
+  }, [boot, storeQuery, screen]);
 
   if (onboarding) {
     return <OnboardingScreen flagshipOpen={onboarding.flagshipOpen} onDone={() => reload()} />;
@@ -171,7 +231,7 @@ export function ShelfmarkApp() {
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <strong>Shelfmark</strong>
+          <strong>{BRAND.displayName}</strong>
           <span>{boot ? `${boot.store.display_name} · ${boot.store.address}` : "Loading flagship store…"}</span>
         </div>
         <div>
@@ -185,10 +245,14 @@ export function ShelfmarkApp() {
           ["trade", "Trade-in desk"],
           ["sell", "Sell & sync"],
           ["orders", "Orders & requests"],
+          ["inbox", inboxCount ? `Inbox (${inboxCount})` : "Inbox"],
+          ["fundraiser", "Fundraiser"],
+          ["chat", "Storefront chat"],
           ["settings", "Store settings"],
         ] as Array<[Screen, string]>).map(([id, label]) => (
-          <button key={id} className={screen === id ? "active" : ""} type="button" onClick={() => setScreen(id)}>{label}</button>
+          <button key={id} className={screen === id ? "active" : ""} type="button" onClick={() => openScreen(id)}>{label}</button>
         ))}
+        <button className="btn" type="button" onClick={() => setCustomerOpen(true)}>Customer (⌘K)</button>
         {boot && boot.stores.length > 1 ? (
           <select value={boot.store.slug} onChange={(event) => { setStoreSlug(event.target.value); void reload(event.target.value); }}>
             {boot.stores.map((store) => <option key={store.slug} value={store.slug}>{store.display_name}</option>)}
@@ -202,7 +266,7 @@ export function ShelfmarkApp() {
           <div className="banner checklist">
             <strong>First shift:</strong> 1. Scan the floor → 2. Buy used books → 3. Export to Square
             <button className="btn" style={{ marginLeft: 10 }} type="button" onClick={() => {
-              window.localStorage.setItem("shelfmark-checklist-dismissed", "1");
+              window.localStorage.setItem("cypressbound-checklist-dismissed", "1");
               setChecklistOpen(false);
             }}>Dismiss</button>
           </div>
@@ -215,14 +279,19 @@ export function ShelfmarkApp() {
             }}>Clear sample data / start clean floor scan</button>
           </div>
         ) : null}
+        {boot && (screen === "floor" || screen === "trade") ? <FundraiserCounterStrip storeQuery={storeQuery} onOpenCustomer={() => setCustomerOpen(true)} /> : null}
         {boot && screen === "floor" ? <FloorScreen storeQuery={storeQuery} stats={boot.stats} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
+        {boot && screen === "inbox" ? <InboxScreen storeQuery={storeQuery} onError={setError} /> : null}
+        {boot && screen === "fundraiser" ? <FundraiserScreen storeQuery={storeQuery} onError={setError} /> : null}
+        {boot && screen === "chat" ? <ChatPreviewScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
         {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} /> : null}
         {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
       </main>
+      <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} />
       <footer>
-        © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. Shelfmark is proprietary bookstore software. Flagship deployment: The Printed Page, Ingram, TX.
+        © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. {BRAND.displayName} is proprietary bookstore software. Flagship deployment: The Printed Page, Ingram, TX.
       </footer>
     </div>
   );
@@ -233,7 +302,7 @@ function OnboardingScreen({ flagshipOpen, onDone }: { flagshipOpen: boolean; onD
   const [error, setError] = useState("");
   return (
     <div className="shell">
-      <header className="topbar"><div className="brand"><strong>Shelfmark</strong><span>Create a store to continue</span></div></header>
+      <header className="topbar"><div className="brand"><strong>{BRAND.displayName}</strong><span>Create a store to continue</span></div></header>
       <main>
         <section className="card">
           <h2>Create store</h2>
@@ -479,7 +548,7 @@ function FloorScreen({ storeQuery, stats, onChanged, onError }: { storeQuery: st
                 <td>{item.sku}</td>
                 <td>{item.condition_grade || "—"}</td>
                 <td>{[item.shelf_section, item.shelf_bin].filter(Boolean).join(" / ") || "—"}</td>
-                <td>{item.qty_on_hand}</td>
+                <td>{item.qty_on_hand}{item.qty_on_hand <= (item.reorder_point ?? 2) ? <div className="pill pill-canceled">{item.qty_on_hand === 0 ? "Out of stock" : "Low stock"}</div> : null}</td>
                 <td>{money(item.retail_price_cents)}</td>
                 <td className="row-actions">
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", 1)}>+1</button>

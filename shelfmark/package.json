@@ -7,7 +7,7 @@
     "dev": "next dev --port 43123",
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start --port 43123",
-    "lint": "eslint",
+    "lint": "eslint && node scripts/check-competitor-names.mjs",
     "test": "vitest run"
   },
   "dependencies": {

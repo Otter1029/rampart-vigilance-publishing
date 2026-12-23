@@ -1,5 +1,5 @@
 -- © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
--- Shelfmark multi-tenant bookstore schema. Flagship tenant: The Printed Page, Ingram, TX.
+-- CypressBound multi-tenant schema. Flagship tenant: The Printed Page, Ingram, TX.
 
 CREATE TABLE IF NOT EXISTS stores (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -292,7 +292,7 @@ CREATE TABLE IF NOT EXISTS inventory_ledger (
   qty_delta integer NOT NULL CHECK (qty_delta <> 0),
   qty_after integer NOT NULL,
   reason text NOT NULL,
-  source text NOT NULL DEFAULT 'SHELFMARK_UI',
+  source text NOT NULL DEFAULT 'CYPRESSBOUND_UI',
   ref_table text,
   ref_id uuid,
   actor_sub text,

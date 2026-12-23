@@ -34,7 +34,7 @@ async function getJson(url: string): Promise<unknown | null> {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: { accept: "application/json", "user-agent": "Shelfmark/1.0 (Rampart Vigilance Publishing LLC)" },
+      headers: { accept: "application/json", "user-agent": "CypressBound/1.0 (Rampart Vigilance Publishing LLC)" },
       cache: "no-store",
     });
     if (!response.ok) return null;

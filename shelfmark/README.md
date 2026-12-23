@@ -1,8 +1,8 @@
-# Shelfmark
+# CypressBound
 
 © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 
-Shelfmark is the multi-tenant inventory, used-book intake, purchasing, and omnichannel export platform for independent bookstores. The flagship tenant is The Printed Page, 610 Highway 39, Unit B, Ingram, TX 78025.
+CypressBound is the multi-tenant inventory, used-book intake, purchasing, and omnichannel export platform for independent bookstores. The flagship tenant is The Printed Page, 610 Highway 39, Unit B, Ingram, TX 78025.
 
 ## Run locally
 

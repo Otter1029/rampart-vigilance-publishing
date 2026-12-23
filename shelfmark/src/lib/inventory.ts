@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { BRAND } from "./brand";
 import { sql, sqlOne, type SqlQuery } from "./db";
 
 const run: SqlQuery = (text, params = []) => sql(text, params);
@@ -55,9 +56,9 @@ export async function writeLedger(
 ): Promise<void> {
   if (input.delta === 0) return;
   await query(
-    `insert into inventory_ledger (store_id, catalog_item_id, qty_delta, qty_after, reason, actor_sub, ref_table, ref_id, notes)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [input.storeId, input.itemId, input.delta, input.after, input.reason, input.actor, input.refTable ?? null, input.refId ?? null, input.notes ?? null],
+    `insert into inventory_ledger (store_id, catalog_item_id, qty_delta, qty_after, reason, source, actor_sub, ref_table, ref_id, notes)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [input.storeId, input.itemId, input.delta, input.after, input.reason, BRAND.uiSource, input.actor, input.refTable ?? null, input.refId ?? null, input.notes ?? null],
   );
 }
 

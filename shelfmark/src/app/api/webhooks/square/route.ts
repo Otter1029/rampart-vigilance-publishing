@@ -2,6 +2,7 @@
 import { sql, sqlOne } from "@/lib/db";
 import { writeLedger } from "@/lib/inventory";
 import { loadSquareConfig, verifySquareSignature } from "@/lib/square";
+import { ingestSquareLoyaltyEvent } from "@/lib/square-loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,11 @@ export async function POST(request: Request) {
   const object = data.object && typeof data.object === "object" ? (data.object as Record<string, unknown>) : {};
   const counts = Array.isArray(object.inventory_counts) ? object.inventory_counts : [];
   const first = counts[0] && typeof counts[0] === "object" ? (counts[0] as Record<string, unknown>) : {};
-  const locationId = typeof first.location_id === "string" ? first.location_id : null;
+  const payment = object.payment && typeof object.payment === "object" ? (object.payment as Record<string, unknown>) : {};
+  const order = object.order && typeof object.order === "object" ? (object.order as Record<string, unknown>) : {};
+  const customer = object.customer && typeof object.customer === "object" ? (object.customer as Record<string, unknown>) : {};
+  const locationId = [first.location_id, payment.location_id, order.location_id, object.location_id, customer.location_id]
+    .find((value) => typeof value === "string") as string | undefined ?? null;
   const store = locationId
     ? await sqlOne<{ id: string }>(`select id from stores where square_location_id = $1`, [locationId])
     : null;
@@ -83,6 +88,16 @@ export async function POST(request: Request) {
       if (qty === 0 && item.online_status === "LISTED_LIVE") {
         await sql(`update catalog_items set online_status = 'DELIST_REQUIRED', updated_at = now() where store_id = $1 and id = $2`, [store.id, item.id]);
       }
+    }
+  }
+
+  if (store && eventType !== "inventory.count.updated") {
+    try {
+      await ingestSquareLoyaltyEvent(store.id, eventType, payload);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Loyalty sync failed";
+      await sql(`update square_webhook_events set process_error = $2 where square_event_id = $1`, [eventId, message]);
+      return Response.json({ ok: true, processError: true });
     }
   }
 

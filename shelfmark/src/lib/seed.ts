@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "./db";
+import { seedMilestone2ForFlagship } from "./milestone2-seed";
 
 let ready: Promise<void> | null = null;
 
@@ -17,6 +18,7 @@ async function seedIfEmpty(): Promise<void> {
   await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
 
   await seedVendors(store.id);
+  await seedMilestone2ForFlagship();
 
   const settings = await sqlOne<{ sample_cleared: boolean }>(
     `select sample_cleared from store_settings where store_id = $1`,
