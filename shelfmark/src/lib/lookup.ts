@@ -97,7 +97,7 @@ async function lookupOpenLibrary(isbn13: string): Promise<BookMetadata | null> {
 }
 
 async function lookupGoogleBooks(isbn13: string, googleKey?: string | null): Promise<BookMetadata | null> {
-  const key = googleKey?.trim() || process.env.GOOGLE_BOOKS_API_KEY?.trim() || "";
+  const key = googleKey?.trim() || "";
   const params = new URLSearchParams({ q: `isbn:${isbn13}` });
   if (key) params.set("key", key);
   const payload = asRecord(await getJson(`https://www.googleapis.com/books/v1/volumes?${params.toString()}`));
