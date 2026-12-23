@@ -2,7 +2,6 @@
 import { authorizePublicKey, requestOrigin } from "./chat-engine";
 import { BRAND } from "./brand";
 import { sqlOne } from "./db";
-import { embedOrigin } from "./embed-origin";
 import { allowPublicRequest, clientIp } from "./rate-limit";
 import { ensureStoreReady } from "./seed";
 
@@ -22,13 +21,15 @@ function parseOrigin(value: string): string | null {
   }
 }
 
-/** Prefer the browser Origin. Same-origin GETs often omit it, and Referrer-Policy is no-referrer. */
+/** Trust only the browser Origin or Referer. The embed header is advisory and must match. */
 export function embedRequestOrigin(request: Request): string | null {
   const fromRequest = requestOrigin(request);
-  if (fromRequest) return fromRequest;
+  if (!fromRequest) return null;
   const page = request.headers.get(EMBED_ORIGIN_HEADER)?.trim() ?? "";
-  if (page) return parseOrigin(page);
-  return embedOrigin(request);
+  if (!page) return fromRequest;
+  const claimed = parseOrigin(page);
+  if (!claimed || claimed !== fromRequest) return null;
+  return fromRequest;
 }
 
 export function embedCorsHeaders(origin: string | null, allowed: boolean): HeadersInit {

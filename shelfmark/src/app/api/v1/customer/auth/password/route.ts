@@ -3,12 +3,16 @@ import { sqlOne } from "@/lib/db";
 import { readJson, text } from "@/lib/http";
 import { customerCookie, hashPassword, issueCustomerSession, normalizeEmail, requireCustomer, verifyPassword } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
+import { clientIp, takeRateLimit } from "@/lib/rate-limit";
 import { ensureStoreReady } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   await ensureStoreReady();
+  if (!takeRateLimit(`customer-password:${clientIp(request)}`, 8)) {
+    return Response.json({ error: "Too many sign-in attempts. Try again in a minute." }, { status: 429 });
+  }
   const body = await readJson(request);
   const email = normalizeEmail(text(body.email));
   const password = text(body.password);

@@ -112,18 +112,33 @@ describe("milestone 5 embeds, channels, and draft-only share", () => {
     expect(snippet).not.toContain("?key=");
   });
 
-  it("resolves same-origin embed requests when Origin and Referer are absent", () => {
+  it("trusts only browser Origin or Referer for embed requests", () => {
     const bare = new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/embed/search", {
       headers: { host: "127.0.0.1:43123", "x-cypressbound-public-key": "wk_pub_header" },
     });
-    expect(embedRequestOrigin(bare)).toBe("http://127.0.0.1:43123");
+    expect(embedRequestOrigin(bare)).toBeNull();
+    const headerOnly = new Request("https://app.example/api/public/the-printed-page-ingram/embed/search", {
+      headers: { "x-cypressbound-embed-origin": "https://www.theprintedpage-ingram.com" },
+    });
+    expect(embedRequestOrigin(headerOnly)).toBeNull();
+    const referer = new Request("https://app.example/api/public/the-printed-page-ingram/embed/search", {
+      headers: { referer: "https://www.theprintedpage-ingram.com/books" },
+    });
+    expect(embedRequestOrigin(referer)).toBe("https://www.theprintedpage-ingram.com");
     const spoofed = new Request("https://app.example/api/public/the-printed-page-ingram/embed/search", {
       headers: {
         origin: "https://evil.example",
         "x-cypressbound-embed-origin": "https://www.theprintedpage-ingram.com",
       },
     });
-    expect(embedRequestOrigin(spoofed)).toBe("https://evil.example");
+    expect(embedRequestOrigin(spoofed)).toBeNull();
+    const matched = new Request("https://app.example/api/public/the-printed-page-ingram/embed/search", {
+      headers: {
+        origin: "https://www.theprintedpage-ingram.com",
+        "x-cypressbound-embed-origin": "https://www.theprintedpage-ingram.com",
+      },
+    });
+    expect(embedRequestOrigin(matched)).toBe("https://www.theprintedpage-ingram.com");
   });
 
   it("reads embed keys from the header only and builds draft handoff links", () => {
