@@ -33,7 +33,8 @@ async function migratedDb() {
     "012_m6_white_label.sql",
     "013_m7_store_cutover_and_exports.sql",
     "014_m7_scan_idempotency_and_quarantine_scope.sql",
-    "015_m8_ai_pricing_reorder.sql",
+    "015_public_rate_limits.sql",
+    "016_m8_ai_pricing_reorder.sql",
   ]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }

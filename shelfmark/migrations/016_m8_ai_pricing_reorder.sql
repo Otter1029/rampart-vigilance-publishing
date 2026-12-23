@@ -1,5 +1,6 @@
 -- © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 -- Milestone 8: pricing recommendations, reorder rules, and reversible markdown batches.
+-- Numbered 016 because 015_public_rate_limits.sql already landed on this branch.
 
 ALTER TABLE public.store_settings
   ADD COLUMN IF NOT EXISTS margin_floor_cents integer NOT NULL DEFAULT 800;
