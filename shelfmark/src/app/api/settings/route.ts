@@ -28,7 +28,7 @@ export async function GET(request: Request) {
       webhookHint: maskSecret(square.webhookKey),
       googleHint: maskSecret(square.googleBooksKey),
       environment: square.environment,
-      tokenFromEnv: Boolean(process.env.SQUARE_ACCESS_TOKEN?.trim()),
+      tokenFromEnv: Boolean(session.store.is_flagship && process.env.SQUARE_ACCESS_TOKEN?.trim()),
     },
     webhookPath: "/api/webhooks/square",
     log,
