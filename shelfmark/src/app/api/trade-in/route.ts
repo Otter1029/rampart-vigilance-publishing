@@ -1,11 +1,12 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertWritable, canApprove, requireSession } from "@/lib/auth";
-import { BUYBACK_CATEGORIES, payoutTotals, quoteBuyback, type BuybackCategory, type UsedGrade } from "@/lib/buyback";
+import { BUYBACK_CATEGORIES, payoutTotals, type BuybackCategory, type UsedGrade } from "@/lib/buyback";
 import { queryOne, sql, withTransaction } from "@/lib/db";
 import { intOrNull, json, readJson, text } from "@/lib/http";
 import { allocateCode, duplicateCap, flagWishlistMatches, matchWishlists, onHandCopies, writeLedger, yyyymm } from "@/lib/inventory";
 import { isValidIsbn13 } from "@/lib/isbn";
 import { safeCoverUrl } from "@/lib/lookup";
+import { quoteTradeInBatch, type TradeInBatchLine } from "@/lib/trade-in-batch";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +39,30 @@ function parseCategory(value: unknown): BuybackCategory {
   return BUYBACK_CATEGORIES.includes(value as BuybackCategory) ? (value as BuybackCategory) : "OTHER";
 }
 
-function sameCopy(a: { isbn: string; title: string }, b: { isbn: string; title: string }): boolean {
-  if (a.isbn && b.isbn) return a.isbn === b.isbn;
-  return a.title.toLowerCase() === b.title.toLowerCase();
+async function snapshotBatchLines(
+  storeId: string,
+  lines: LineInput[],
+  query?: Parameters<typeof onHandCopies>[3],
+): Promise<TradeInBatchLine[]> {
+  const prepared: TradeInBatchLine[] = [];
+  for (const line of lines) {
+    const grade = parseGrade(line.condition_grade) ?? "VG";
+    const isbn = text(line.isbn_13);
+    const title = text(line.title);
+    const isbn13 = isbn && isValidIsbn13(isbn) ? isbn : null;
+    const listCents = intOrNull(line.list_cents);
+    prepared.push({
+      grade,
+      category: parseCategory(line.buyback_category),
+      listCents: listCents ?? 1500,
+      startingOnHand: await onHandCopies(storeId, isbn13, title, query),
+      accepted: line.accepted !== false,
+      isbn: isbn13 ?? "",
+      title,
+      listPriceAssumed: line.list_price_assumed === true || listCents === null,
+    });
+  }
+  return prepared;
 }
 
 export async function GET(request: Request) {
@@ -61,28 +83,15 @@ export async function POST(request: Request) {
   const cap = await duplicateCap(session.store.id);
 
   if (body.action === "quote") {
+    const prepared = await snapshotBatchLines(session.store.id, lines);
+    const priced = quoteTradeInBatch(prepared, cap);
     const quotes = [];
-    const seen: Array<{ isbn: string; title: string }> = [];
-    for (const line of lines) {
-      const grade = parseGrade(line.condition_grade) ?? "VG";
-      const category = parseCategory(line.buyback_category);
+    for (let index = 0; index < priced.length; index += 1) {
+      const line = lines[index];
       const isbn = text(line.isbn_13);
-      const title = text(line.title);
       const isbn13 = isbn && isValidIsbn13(isbn) ? isbn : null;
-      const batchCount = seen.filter((row) => sameCopy(row, { isbn: isbn13 ?? "", title })).length;
-      const onHand = (await onHandCopies(session.store.id, isbn13, title)) + batchCount;
-      const listCents = intOrNull(line.list_cents);
-      const quote = quoteBuyback({
-        grade,
-        category,
-        listCents: listCents ?? 1500,
-        onHand,
-        duplicateCap: cap,
-        listPriceAssumed: line.list_price_assumed === true || listCents === null,
-      });
-      const wishlists = await matchWishlists(session.store.id, isbn13, title || null);
-      quotes.push({ ...quote, onHand, wishlists, title });
-      if (line.accepted !== false && grade !== "REJECT_DONATE") seen.push({ isbn: isbn13 ?? "", title });
+      const wishlists = await matchWishlists(session.store.id, isbn13, text(line.title) || null);
+      quotes.push({ ...priced[index], wishlists, title: text(line.title) });
     }
     return json({ quotes });
   }
@@ -133,27 +142,21 @@ export async function POST(request: Request) {
 
       const receipts: Array<{ title: string; accepted: boolean; creditCents: number; cashCents: number; wishlists: unknown[] }> = [];
       const payoutLines: Array<{ accepted: boolean; creditCents: number; cashCents: number }> = [];
-      const seen: Array<{ isbn: string; title: string }> = [];
+      // Snapshot shelf counts before any intake write. Adding the in-batch seen
+      // count on top of a live qty_on_hand would count the same copy twice.
+      const priced = quoteTradeInBatch(await snapshotBatchLines(session.store.id, lines, query), cap);
       let acceptedCount = 0;
       let rejectedCount = 0;
 
-      for (const line of lines) {
+      for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index];
         const title = text(line.title);
         const grade = parseGrade(line.condition_grade) as UsedGrade;
         const category = parseCategory(line.buyback_category);
         const isbn = text(line.isbn_13);
         const isbn13 = isbn && isValidIsbn13(isbn) ? isbn : null;
-        const batchCount = seen.filter((row) => sameCopy(row, { isbn: isbn13 ?? "", title })).length;
-        const onHand = (await onHandCopies(session.store.id, isbn13, title, query)) + batchCount;
-        const listCents = intOrNull(line.list_cents);
-        const quote = quoteBuyback({
-          grade,
-          category,
-          listCents: listCents ?? 1500,
-          onHand,
-          duplicateCap: cap,
-          listPriceAssumed: line.list_price_assumed === true || listCents === null,
-        });
+        const quote = priced[index];
+        const onHand = quote.onHand;
         const accepted = line.accepted !== false && quote.accepted && grade !== "REJECT_DONATE";
         if (accepted && payout === "CASH_EXCEPTION" && !quote.cashEligible) {
           throw Object.assign(new Error("Cash is only available for owner-approved comps of $25 or more."), { status: 400 });
@@ -218,7 +221,6 @@ export async function POST(request: Request) {
           }, query);
           if (wishlists.length) await flagWishlistMatches(session.store.id, catalogId, wishlists as Array<{ id: string }>, query);
           acceptedCount += 1;
-          seen.push({ isbn: isbn13 ?? "", title });
         } else {
           rejectedCount += 1;
         }

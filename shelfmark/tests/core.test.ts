@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { payoutTotals, quoteBuyback, type BuybackCategory, type UsedGrade } from "../src/lib/buyback";
+import { quoteTradeInBatch, type TradeInBatchLine } from "../src/lib/trade-in-batch";
 import { ABEBOOKS_HEADERS, AMAZON_HEADERS, EBAY_HEADERS, abebooksCsv, amazonCsv, ebayCsv, squareCsv, squareHeaders, type CatalogExportRow } from "../src/lib/exports";
 import { isbn10ToIsbn13, isValidIsbn13, normalizeScan } from "../src/lib/isbn";
 import { safeCoverUrl } from "../src/lib/lookup";
@@ -158,6 +159,44 @@ describe("buyback", () => {
     expect(quote.duplicateCapHit).toBe(true);
     expect(quote.shelfPriceCents).toBe(100);
     expect(quote.creditCents).toBe(30);
+  });
+
+  it("pays 2-copy and 3-copy trade-in batches the same on quote preview and commit", () => {
+    const copy = (startingOnHand: number): TradeInBatchLine => ({
+      grade: "LN",
+      category: "HILL_COUNTRY_TEXAS_HISTORY",
+      listCents: 1000,
+      startingOnHand,
+      accepted: true,
+      isbn: "9780306809422",
+      title: "Lone Star",
+    });
+
+    for (const count of [2, 3]) {
+      const lines = Array.from({ length: count }, () => copy(0));
+      const preview = quoteTradeInBatch(lines, 2);
+      const committed = quoteTradeInBatch(lines, 2);
+      const previewCredits = preview.map((quote) => quote.creditCents);
+      const committedCredits = committed.map((quote) => quote.creditCents);
+      expect(committedCredits).toEqual(previewCredits);
+      expect(preview.map((quote) => quote.onHand)).toEqual(count === 2 ? [0, 1] : [0, 1, 2]);
+      expect(previewCredits).toEqual(count === 2 ? [240, 240] : [240, 240, 30]);
+      expect(payoutTotals("STORE_CREDIT", preview.map((quote) => ({ accepted: true, creditCents: quote.creditCents, cashCents: quote.cashCents }))).creditCents)
+        .toBe(count === 2 ? 480 : 510);
+      expect(payoutTotals("STORE_CREDIT", committed.map((quote) => ({ accepted: true, creditCents: quote.creditCents, cashCents: quote.cashCents }))).creditCents)
+        .toBe(payoutTotals("STORE_CREDIT", preview.map((quote) => ({ accepted: true, creditCents: quote.creditCents, cashCents: quote.cashCents }))).creditCents);
+    }
+
+    // Live shelf count after the first intake write, plus the in-batch seen count, would underpay copy 2.
+    const doubleCounted = quoteBuyback({
+      grade: "LN",
+      category: "HILL_COUNTRY_TEXAS_HISTORY",
+      listCents: 1000,
+      onHand: 1 + 1,
+      duplicateCap: 2,
+    });
+    expect(doubleCounted.creditCents).toBe(30);
+    expect(quoteTradeInBatch([copy(0), copy(0)], 2)[1].creditCents).toBe(240);
   });
 });
 
