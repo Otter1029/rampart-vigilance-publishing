@@ -1,8 +1,26 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import type { NextConfig } from "next";
 
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+];
+
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  serverExternalPackages: ["@electric-sql/pglite", "pg", "sharp"],
+  async headers() {
+    return [
+      { source: "/widget/:path*", headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Content-Security-Policy", value: "frame-ancestors *" },
+      ] },
+      { source: "/((?!widget/).*)", headers: securityHeaders },
+    ];
+  },
 };
 
 export default nextConfig;

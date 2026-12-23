@@ -1,0 +1,43 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { sqlOne } from "@/lib/db";
+import { readJson, text } from "@/lib/http";
+import { customerCookie, hashPassword, issueCustomerSession, normalizeEmail, requireCustomer, verifyPassword } from "@/lib/customer-auth";
+import { sql } from "@/lib/db";
+import { ensureStoreReady } from "@/lib/seed";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  await ensureStoreReady();
+  const body = await readJson(request);
+  const email = normalizeEmail(text(body.email));
+  const password = text(body.password);
+  const slug = text(body.store_slug) || "the-printed-page-ingram";
+  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1`, [slug]);
+  if (!store || password.length < 8) return Response.json({ error: "Email and a password of at least 8 characters are required." }, { status: 400 });
+  if (body.mode === "set") {
+    const claims = await requireCustomer(request);
+    if (claims instanceof Response) return claims;
+    await sql(
+      `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null`,
+      [claims.store_id, claims.sub, await hashPassword(password)],
+    );
+    return Response.json({ ok: true });
+  }
+  const account = await sqlOne<{ id: string; password_hash: string | null }>(
+    `select id, password_hash from customer_accounts where store_id = $1 and email_normalized = $2 and deleted_at is null`,
+    [store.id, email],
+  );
+  if (!account || !(await verifyPassword(password, account.password_hash))) {
+    return Response.json({ error: "Email or password did not match." }, { status: 401 });
+  }
+  return sessionResponse(await issueCustomerSession(account.id, store.id));
+}
+
+function sessionResponse(session: { access_token: string; refresh_token: string; expires_in: number; refresh_expires_in: number }) {
+  const headers = new Headers({ "content-type": "application/json", "cache-control": "private, no-store" });
+  headers.append("set-cookie", customerCookie("__Host-cb_customer", session.access_token, session.expires_in));
+  headers.append("set-cookie", customerCookie("__Host-cb_refresh", session.refresh_token, session.refresh_expires_in));
+  return new Response(JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token, expires_in: session.expires_in, token_type: "Bearer" }), { status: 200, headers });
+}
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

@@ -101,6 +101,8 @@ type TradeLine = {
   stickerLabel: string;
   note: string;
   wishlists: Array<{ request_id: string; customer_name: string; preferred_contact: string }>;
+  comp_source?: string;
+  comp_price_cents?: number;
 };
 
 type Receipt = {
@@ -165,7 +167,8 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   const [error, setError] = useState("");
   const [storeSlug, setStoreSlug] = useState("");
   const [onboarding, setOnboarding] = useState<{ flagshipOpen: boolean } | null>(null);
-  const [checklistOpen, setChecklistOpen] = useState(true);
+  const [checklistOpen, setChecklistOpen] = useState(false);
+  const [quickStartOpen, setQuickStartOpen] = useState(false);
   const [checklist, setChecklist] = useState<ChecklistState>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -215,7 +218,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
     api<{ checklist: ChecklistState; dismissed: boolean; onboarding_completed_at: string | null; role: string }>(`/api/quick-start?${storeQuery}`)
       .then((data) => {
         setChecklist(data.checklist ?? {});
-        setChecklistOpen(!data.dismissed);
+        setChecklistOpen(false);
         setSetupOpen(data.role === "OWNER" && !data.onboarding_completed_at);
       })
       .catch(() => setChecklistOpen(window.localStorage.getItem("cypressbound-checklist-dismissed") !== "1"));
@@ -276,10 +279,12 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           <strong>{BRAND.displayName}</strong>
           <span>{boot ? `${boot.store.display_name} · ${boot.store.address}` : "Loading flagship store…"}</span>
         </div>
-        <div>
-          <div>{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}</div>
-          <div className="muted" style={{ color: "#d5e4db" }}>{boot ? `${boot.role.replaceAll("_", " ")} · Square ${boot.square.connected ? "connected" : "CSV ready"}` : ""}</div>
-          <button className="btn" type="button" onClick={() => { setChecklistOpen(true); setSheetOpen(false); }}>? Quick Start</button>
+        <div className="topbar-actions">
+          <div className="viewer-meta">{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}</div>
+          <div className="muted viewer-meta" style={{ color: "#d5e4db" }}>{boot ? `${boot.role.replaceAll("_", " ")} · Square ${boot.square.connected ? "connected" : "CSV ready"}` : ""}</div>
+          <button className="btn customers-pin" type="button" onClick={() => setCustomerOpen(true)}>Customers</button>
+          {boot?.viewer.simulated ? <span className="sandbox-pill">SANDBOX</span> : null}
+          {screen === "floor" ? <button className="btn" type="button" onClick={() => { setQuickStartOpen((value) => !value); setChecklistOpen(true); setSheetOpen(false); }}>? Quick Start</button> : null}
           {boot && boot.stores.length > 1 ? (
             <select className="store-select" value={boot.store.slug} onChange={(event) => { setStoreSlug(event.target.value); void reload(event.target.value); }}>
               {boot.stores.map((store) => {
@@ -303,13 +308,12 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         ] as Array<[Screen, string]>).map(([id, label]) => (
           <button key={id} className={screen === id ? "active" : ""} type="button" onClick={() => openScreen(id)}>{label}</button>
         ))}
-        <button className="btn" type="button" onClick={() => setCustomerOpen(true)}>Customer (⌘K)</button>
       </nav>
       <main>
         {error ? <div className="banner">{error}</div> : null}
         {boot?.viewer.stage === "preview" ? <div className="banner">Preview is read-only. Open the published app to save scans, trade-ins, and orders.</div> : null}
         {offlineBanner ? <div className="banner">Offline — showing last saved data. Scans stay in the queue until Sync Now.</div> : null}
-        {boot && setupOpen ? (
+        {boot && screen === "floor" && quickStartOpen && setupOpen ? (
           <GuidedStoreSetup
             storeName={boot.store.display_name}
             address={boot.store.address}
@@ -327,7 +331,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             }}
           />
         ) : null}
-        {boot && checklistOpen ? (
+        {boot && screen === "floor" && quickStartOpen && checklistOpen ? (
           <FirstShiftChecklistCard
             checklist={checklist}
             onOpenSheet={() => setSheetOpen(true)}
@@ -338,8 +342,8 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             }}
           />
         ) : null}
-        {boot && boot.stats.samples > 0 ? (
-          <div className="banner">
+        {boot && screen === "floor" && quickStartOpen && boot.stats.samples > 0 ? (
+          <div className="banner sample-banner">
             Sample floor is loaded and labeled Sample. Clear it before scanning real Ingram inventory. Sample rows stay out of Square and marketplace files.
             <button className="btn copper" style={{ marginLeft: 10 }} type="button" onClick={() => {
               api(`/api/sample?${storeQuery}`, { method: "POST" }).then(() => reload()).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not clear sample data."));
@@ -415,8 +419,6 @@ function OnboardingScreen({ flagshipOpen, onDone }: { flagshipOpen: boolean; onD
 }
 
 function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError, onScanned }: { storeId: string; storeQuery: string; operator: string; stats: Bootstrap["stats"]; onChanged: () => void; onError: (value: string) => void; onScanned: () => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [code, setCode] = useState("");
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [q, setQ] = useState("");
@@ -451,7 +453,6 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
     setItems(data.items);
   }, [q, storeQuery, type]);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
   useEffect(() => { loadItems().catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load inventory.")); }, [loadItems, onError]);
 
   const runLookup = useCallback(async (value: string) => {
@@ -477,8 +478,6 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
         isbn_13: data.normalized.isbn13 || "",
         condition_grade: current.item_type === "book_used" ? "VG" : "NEW",
       }));
-      setCode("");
-      inputRef.current?.focus();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Lookup failed.");
     }
@@ -490,7 +489,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
         method: "POST",
         body: JSON.stringify({
           ...form,
-          code,
+          code: form.isbn_13,
           publication_year: form.publication_year ? Number(form.publication_year) : null,
           qty_on_hand: Number(form.qty_on_hand || 1),
           cost_cents: form.cost ? Math.round(Number(form.cost) * 100) : null,
@@ -501,7 +500,6 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
       setLookup(null);
       await loadItems();
       onChanged();
-      inputRef.current?.focus();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Could not save item.");
     }
@@ -519,21 +517,16 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
 
   return (
     <>
-      <FloorScanPanel storeId={storeId} storeQuery={storeQuery} operator={operator} onSynced={() => { void loadItems(); onChanged(); }} onError={onError} onScanned={onScanned} />
+      <FloorScanPanel storeId={storeId} storeQuery={storeQuery} operator={operator} onSynced={() => { void loadItems(); onChanged(); }} onError={onError} onScanned={onScanned} onLookup={(value) => { void runLookup(value); }} />
       <div className="stats">
         <div className="stat"><span className="muted">Titles</span><b>{stats.titles}</b></div>
         <div className="stat"><span className="muted">Units on hand</span><b>{stats.units}</b></div>
         <div className="stat"><span className="muted">Inventory retail</span><b>{money(stats.retailCents)}</b></div>
         <div className="stat"><span className="muted">Online eligible</span><b>{stats.online}</b></div>
       </div>
-      <section className="card">
+      <section className="card lookup-help">
         <h2>Look up a title</h2>
-        <p className="muted">USB or Bluetooth scanners type into this field and press Enter. ISBN-10 is converted to ISBN-13 automatically.</p>
-        <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void runLookup(code); }}>
-          <input ref={inputRef} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type ISBN, UPC, PLU, or SKU" autoFocus />
-          <button className="btn primary" type="submit">Look up</button>
-          <CameraScan onCode={(value) => { setCode(value); void runLookup(value); }} />
-        </form>
+        <p className="muted">Use the scan box above. Switch it to Look Up, then scan. ISBN-10 is converted to ISBN-13 automatically.</p>
         {lookup?.wishlists?.length ? (
           <div className="banner match">
             Customer request match: {lookup.wishlists.map((row) => `${row.request_id} — ${row.customer_name} — ${row.preferred_contact}`).join("; ")}
@@ -546,7 +539,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
                 {form.cover_url.startsWith("https://") ? (
                   // External Open Library / Google Books cover URLs are not known at build time.
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img className="cover" src={form.cover_url} alt="" />
+                  <img className="cover" src={form.cover_url} alt="" referrerPolicy="no-referrer" />
                 ) : null}
                 <div>
                   <strong>{form.title || "No catalog match yet"}</strong>
@@ -622,7 +615,22 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
           </select>
         </div>
         {items.length === 0 ? <p className="muted">No titles on the floor yet. Scan the first book above.</p> : null}
-        <div className="table-wrap">
+        <div className="inventory-cards">
+          {items.map((item) => (
+            <article key={item.id} className="inventory-card">
+              <strong>{item.title}{item.is_sample ? " · sample" : ""}</strong>
+              <div className="muted">{item.author || "—"} · {item.sku}</div>
+              <div>{item.condition_grade || "—"} · {[item.shelf_section, item.shelf_bin].filter(Boolean).join(" / ") || "No shelf"} · Qty {item.qty_on_hand}</div>
+              <div>{money(item.retail_price_cents)}</div>
+              <div className="row-actions">
+                <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", 1)}>+1</button>
+                <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", -1)}>-1</button>
+                <button className="btn" type="button" onClick={() => void adjust(item.id, "sold")}>Mark sold</button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="table-wrap inventory-table">
         <table>
           <thead><tr><th>Item</th><th>SKU</th><th>Condition</th><th>Shelf</th><th>Qty</th><th>Retail</th><th></th></tr></thead>
           <tbody>
@@ -762,7 +770,57 @@ function TradeScreen({ storeQuery, onChanged, onError }: { storeQuery: string; o
           <div key={`${line.code}-${index}`} className="card" style={{ marginBottom: 8 }}>
             <strong>{line.title}</strong>
             <div className="muted">{line.author} · on hand {line.onHand} · shelf {money(line.shelfPriceCents)} · {line.stickerLabel || "Sticker pending"}</div>
-            {line.list_price_assumed ? <div className="banner">List price not found — assumed $15.00. Confirm or edit.</div> : null}
+            {line.list_price_assumed ? <div className="banner">List price not found — assumed $15.00. Confirm or edit. <a href="#competitor-pricing">Check competitor prices</a></div> : null}
+            <div id="competitor-pricing" className="comp-lookup">
+              <strong>Competitor Pricing Lookup</strong>
+              <div className="toolbar">
+                {line.isbn_13 ? [
+                  ["Amazon", `https://www.amazon.com/s?k=${line.isbn_13}`],
+                  ["AbeBooks", `https://www.abebooks.com/servlet/SearchResults?isbn=${line.isbn_13}`],
+                  ["eBay Sold", `https://www.ebay.com/sch/i.html?_nkw=${line.isbn_13}&LH_Sold=1&LH_Complete=1`],
+                  ["ThriftBooks", `https://www.thriftbooks.com/browse/?b.search=${line.isbn_13}`],
+                  ["BookFinder", `https://www.bookfinder.com/search/?isbn=${line.isbn_13}&mode=isbn&st=sr&ac=qr`],
+                ].map(([label, href]) => (
+                  <a key={label} className="btn" href={href} target="_blank" rel="noreferrer">{label}</a>
+                )) : <span className="muted">Scan an ISBN to open marketplace comps.</span>}
+                <button className="btn" type="button" onClick={() => {
+                  if (!line.isbn_13) return;
+                  void api<{ data?: { suggested_list_cents?: number | null } }>(`/api/v1/staff/pricing/comps?isbn=${encodeURIComponent(line.isbn_13)}&${storeQuery}`)
+                    .then((payload) => {
+                      const cents = payload.data?.suggested_list_cents;
+                      if (!cents) return;
+                      const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: cents, list_price_assumed: false, comp_source: "google_books", comp_price_cents: cents } : row);
+                      void requote(next);
+                    })
+                    .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load competitor prices."));
+                }}>Fetch free comps</button>
+              </div>
+              <label className="field">Manual comp ($)
+                <input
+                  placeholder="Enter a seen price"
+                  onBlur={(event) => {
+                    const cents = Math.round(Number(event.currentTarget.value) * 100);
+                    if (!line.isbn_13 || !Number.isFinite(cents) || cents <= 0) return;
+                    void api<{ data?: { suggested_resale_cents?: number; trade_in_credit_cents?: number; online_eligible?: boolean } }>(`/api/v1/staff/pricing/comps?${storeQuery}`, {
+                      method: "POST",
+                      body: JSON.stringify({ isbn: line.isbn_13, price_cents: cents, source: "manual", condition_grade: line.condition_grade, buyback_category: line.buyback_category, on_hand: line.onHand }),
+                    }).then((payload) => {
+                      const next = lines.map((row, rowIndex) => rowIndex === index ? {
+                        ...row,
+                        list_cents: cents,
+                        list_price_assumed: false,
+                        comp_source: "manual",
+                        comp_price_cents: cents,
+                        shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents,
+                        creditCents: payload.data?.trade_in_credit_cents ?? row.creditCents,
+                      } : row);
+                      void requote(next);
+                    }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that comp."));
+                  }}
+                />
+              </label>
+              {line.shelfPriceCents > 0 ? <div className={estimateOnlineNet(line.shelfPriceCents) >= 800 ? "pill pill-received" : "pill"}>{estimateOnlineNet(line.shelfPriceCents) >= 800 ? "Online eligible (≥ $8.00 net)" : "Below the $8.00 online net"}</div> : null}
+            </div>
             {line.stickerLabel ? <div className="muted">Sticker: {line.stickerLabel}</div> : null}
             {line.wishlists.length ? <div className="banner match">Wishlist: {line.wishlists.map((row) => `${row.request_id} ${row.customer_name}`).join(", ")}</div> : null}
             <div className="fields">

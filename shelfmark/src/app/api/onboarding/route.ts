@@ -1,9 +1,11 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { randomUUID } from "node:crypto";
 import { requireIdentity } from "../../../../cursor/identity";
-import { sql, sqlOne } from "@/lib/db";
+import { sql, sqlOne, withTransaction } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { seedMilestone2 } from "@/lib/milestone2-seed";
 import { ensureStoreReady, seedVendors } from "@/lib/seed";
+import { setTenantContext } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +39,23 @@ export async function POST(request: Request) {
   const action = text(body.action) || "create";
 
   if (action === "claim-flagship") {
-    const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true limit 1`);
-    if (!flagship) return json({ error: "Flagship store is not configured." }, 500);
-    const members = await sqlOne<{ n: string }>(`select count(*)::text as n from store_memberships where store_id = $1`, [flagship.id]);
-    if (Number(members?.n ?? 0) > 0) return json({ error: "The flagship store already has an owner. Ask that owner to add you." }, 403);
-    await sql(
-      `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
-      [identity.sub, flagship.id, identity.name || null],
-    );
+    const allow = (process.env.CYPRESSBOUND_FLAGSHIP_OWNER_SUBS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+    if (allow.length > 0 && !allow.includes(identity.sub)) {
+      return json({ error: "This account cannot claim the flagship store." }, 403);
+    }
+    const claimed = await withTransaction(async (query) => {
+      await query(`select pg_advisory_xact_lock(805847716)`);
+      const flagship = (await query<{ id: string }>(`select id from stores where is_flagship = true limit 1 for update`))[0];
+      if (!flagship) return { error: "Flagship store is not configured.", status: 500 };
+      const members = (await query<{ n: string }>(`select count(*)::text as n from store_memberships where store_id = $1`, [flagship.id]))[0];
+      if (Number(members?.n ?? 0) > 0) return { error: "The flagship store already has an owner. Ask that owner to add you.", status: 403 };
+      await query(
+        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
+        [identity.sub, flagship.id, identity.name || null],
+      );
+      return { ok: true as const };
+    });
+    if ("error" in claimed) return json({ error: claimed.error }, claimed.status);
     return json({ ok: true, claimed: "flagship" });
   }
 
@@ -56,10 +67,12 @@ export async function POST(request: Request) {
   }
   const taken = await sqlOne(`select id from stores where slug = $1`, [slug]);
   if (taken) return json({ error: "That store slug is already in use." }, 409);
+  const storeId = randomUUID();
+  setTenantContext({ userSub: identity.sub, storeId });
   const store = await sqlOne<{ id: string }>(
-    `insert into stores (slug, display_name, legal_entity_name, address, tax_rate_bps, timezone, is_flagship, square_location_name)
-     values ($1,$2,$3,$4,825,'America/Chicago', false, $2) returning id`,
-    [slug, display, text(body.legal_entity_name) || display, address],
+    `insert into stores (id, slug, display_name, legal_entity_name, address, tax_rate_bps, timezone, is_flagship, square_location_name)
+     values ($1,$2,$3,$4,$5,825,'America/Chicago', false, $3) returning id`,
+    [storeId, slug, display, text(body.legal_entity_name) || display, address],
   );
   if (!store) return json({ error: "Could not create the store." }, 500);
   await sql(`insert into store_settings (store_id) values ($1)`, [store.id]);

@@ -4,6 +4,7 @@ import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { loadSquareConfig, maskSecret } from "@/lib/square";
 import { requireManager } from "@/lib/staff";
+import { encryptSecret } from "@/lib/secrets";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function PATCH(request: Request) {
     if (manager) return manager;
   }
   if (text(body.display_name) || text(body.address) || text(body.square_location_name) || text(body.square_location_id) || body.tax_rate_bps !== undefined || text(body.square_tax_name)) {
+    const manager = requireManager(session);
+    if (manager) return manager;
     await sql(
       `update stores set
          display_name = coalesce(nullif($2,''), display_name),
@@ -79,7 +82,7 @@ export async function PATCH(request: Request) {
          square_environment = coalesce(nullif($5,''), square_environment),
          updated_at = now()
        where store_id = $1`,
-      [session.store.id, token, webhook, google, text(body.square_environment)],
+      [session.store.id, token ? encryptSecret(token) : "", webhook ? encryptSecret(webhook) : "", google ? encryptSecret(google) : "", text(body.square_environment)],
     );
   }
   const square = await loadSquareConfig(session.store.id);

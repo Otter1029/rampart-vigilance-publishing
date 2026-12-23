@@ -2,10 +2,11 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f4efe6;
+  --paper: #F6F2E8;
   --ink: #1c1915;
-  --forest: #1e4636;
-  --forest-2: #2f6a50;
+  --forest: #173B2D;
+  --forest-2: #245744;
+  --gold: #C59B27;
   --copper: #9a5428;
   --card: #fffdf8;
   --line: #e2d8c8;
@@ -41,10 +42,23 @@ button, input, select, textarea { font: inherit; }
   padding: 16px 22px;
   background: var(--forest);
   color: #f7f3ea;
+  border-bottom: 1px solid var(--gold);
 }
 
 .brand { display: flex; flex-direction: column; gap: 2px; }
-.brand strong { font-size: 1.15rem; letter-spacing: 0.01em; }
+.brand strong { font-size: 1.15rem; letter-spacing: 0.01em; font-family: Georgia, Lora, serif; }
+.stat b, .credit-total { font-family: Georgia, Lora, serif; }
+.sandbox-pill { border: 1px solid var(--gold); color: #f7f3ea; border-radius: 999px; padding: 4px 10px; font-size: 0.75rem; letter-spacing: 0.04em; }
+.customers-pin { background: transparent; color: #f7f3ea; border-color: var(--gold); }
+.sample-banner { background: #f8efd2; border-color: var(--gold); }
+.cheat-sheet { border-top: 3px solid #C59B27; }
+.inventory-cards { display: none; }
+.account-shell { width: min(720px, 100%); margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 12px; }
+.account-top { display: flex; justify-content: space-between; align-items: baseline; background: var(--forest); color: #f7f3ea; border-bottom: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; }
+.account-top strong { font-family: Georgia, Lora, serif; }
+.account-footer { color: var(--muted); font-size: 0.85rem; }
+.avatar { width: 72px; height: 72px; border-radius: 999px; object-fit: cover; }
+.comp-lookup { margin: 8px 0; }
 .brand span { color: #d5e4db; font-size: 0.85rem; }
 
 .nav {
@@ -162,6 +176,17 @@ th { color: var(--muted); font-weight: 600; }
 }
 
 @media (max-width: 767px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { padding: 8px 10px; }
+  .stat b { font-size: 1.1rem; }
+  .topbar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; }
+  .brand span { max-width: 92vw; white-space: normal; }
+  .viewer-meta { display: none; }
+  .topbar-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .lookup-help { display: none; }
+  .inventory-table { display: none; }
+  .inventory-cards { display: grid; gap: 10px; }
+  .inventory-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--card); }
   .nav { display: none; }
   .mobile-nav {
     display: grid;
@@ -214,9 +239,16 @@ footer {
 .fund-strip .btn, .banner .btn { max-width: 100%; white-space: normal; }
 .nav .btn { min-height: 44px; }
 
+@media (max-width: 639px) {
+  .camera-toggle { width: 100%; }
+}
+
 @media (max-width: 860px) {
   .inbox-grid { grid-template-columns: 1fr; }
-  .stats, .grid-2, .fields { grid-template-columns: 1fr; }
-  .topbar { flex-direction: column; align-items: flex-start; }
+  .grid-2, .fields { grid-template-columns: 1fr; }
+  .topbar { align-items: flex-start; }
+}
+@media (max-width: 767px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

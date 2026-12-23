@@ -26,6 +26,7 @@ export function FloorScanPanel({
   onSynced,
   onError,
   onScanned,
+  onLookup,
 }: {
   storeId: string;
   storeQuery: string;
@@ -33,6 +34,7 @@ export function FloorScanPanel({
   onSynced: () => void;
   onError: (value: string) => void;
   onScanned: () => void;
+  onLookup?: (value: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraHost = useRef<HTMLDivElement>(null);
@@ -55,6 +57,7 @@ export function FloorScanPanel({
   const [vintageTab, setVintageTab] = useState<"manual" | "isbn">("manual");
   const [vintage, setVintage] = useState({ title: "", author: "", price: "500", year: "", binding: "", hold: false, isbn: "" });
   const [cameraError, setCameraError] = useState("");
+  const [mode, setMode] = useState<"bay" | "lookup">("bay");
 
   const refreshQueue = useCallback(async () => {
     const next = await listPendingScans(storeId);
@@ -123,6 +126,12 @@ export function FloorScanPanel({
   }, [onSynced, refreshQueue, storeId, storeQuery]);
 
   const queueScan = useCallback(async (raw: string, source: PendingScan["source"]) => {
+    if (mode === "lookup") {
+      onLookup?.(raw);
+      setCode("");
+      inputRef.current?.focus();
+      return;
+    }
     const dispatched = dispatcher.current.accept({ raw_barcode: raw, source, captured_at: new Date().toISOString() });
     if (!dispatched) return;
     if (dispatched.rejected) {
@@ -161,7 +170,7 @@ export function FloorScanPanel({
     await refreshQueue();
     if (navigator.onLine) void syncNow();
     window.setTimeout(() => setToast((current) => (current?.key === scan.idempotency_key ? null : current)), 5000);
-  }, [muted, onError, onScanned, operator, refreshQueue, shelf, storeId, syncNow]);
+  }, [mode, muted, onError, onLookup, onScanned, operator, refreshQueue, shelf, storeId, syncNow]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -306,6 +315,10 @@ export function FloorScanPanel({
           </div>
         </div>
       ) : null}
+      <div className="toolbar">
+        <button className={mode === "bay" ? "btn primary" : "btn"} type="button" onClick={() => { setMode("bay"); inputRef.current?.focus(); }}>Add to Bay</button>
+        <button className={mode === "lookup" ? "btn primary" : "btn"} type="button" onClick={() => { setMode("lookup"); inputRef.current?.focus(); }}>Look Up</button>
+      </div>
       <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void queueScan(code, "manual"); setCode(""); inputRef.current?.focus(); }}>
         <input ref={inputRef} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type ISBN, UPC, or SKU" inputMode="numeric" autoFocus />
         <button className="btn primary camera-toggle" type="button" onClick={() => { setCameraError(""); setCameraOpen((value) => !value); }}>{cameraOpen ? "Close camera" : "Camera Scan"}</button>

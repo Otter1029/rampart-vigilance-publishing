@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql, sqlOne } from "./db";
+import { decryptSecret } from "./secrets";
 
 export type SquareConfig = {
   accessToken: string | null;
@@ -28,12 +29,12 @@ export async function loadSquareConfig(storeId: string): Promise<SquareConfig> {
     [storeId],
   );
   return {
-    accessToken: process.env.SQUARE_ACCESS_TOKEN?.trim() || row?.square_access_token || null,
+    accessToken: process.env.SQUARE_ACCESS_TOKEN?.trim() || decryptSecret(row?.square_access_token) || null,
     locationId: process.env.SQUARE_LOCATION_ID?.trim() || row?.square_location_id || null,
     locationName: row?.square_location_name || "The Printed Page",
-    webhookKey: process.env.SQUARE_WEBHOOK_SIGNATURE_KEY?.trim() || row?.square_webhook_signature_key || null,
+    webhookKey: process.env.SQUARE_WEBHOOK_SIGNATURE_KEY?.trim() || decryptSecret(row?.square_webhook_signature_key) || null,
     environment: row?.square_environment || "production",
-    googleBooksKey: process.env.GOOGLE_BOOKS_API_KEY?.trim() || row?.google_books_api_key || null,
+    googleBooksKey: process.env.GOOGLE_BOOKS_API_KEY?.trim() || decryptSecret(row?.google_books_api_key) || null,
   };
 }
 

@@ -85,7 +85,7 @@ function sortValue(value: unknown): unknown {
   return value;
 }
 
-export function csrfOk(request: Request): boolean {
+export function requireSameOrigin(request: Request): boolean {
   if (request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return true;
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
@@ -100,6 +100,15 @@ export function csrfOk(request: Request): boolean {
       return false;
     }
   }
-  return process.env.NODE_ENV !== "production";
+  return false;
+}
+
+export function csrfOk(request: Request): boolean {
+  return requireSameOrigin(request);
+}
+
+export function jsonContentType(request: Request): boolean {
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+  return type === "application/json";
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

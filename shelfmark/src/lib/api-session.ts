@@ -2,7 +2,8 @@
 import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { ensureStoreReady } from "./seed";
-import { apiFail, csrfOk } from "./api-v1";
+import { apiFail, csrfOk, jsonContentType } from "./api-v1";
+import { setTenantContext } from "./tenant-context";
 import { verifyAccessToken } from "./api-auth";
 import { isUuid } from "./http";
 import type { StoreRow } from "./auth";
@@ -35,6 +36,7 @@ export async function requireApiSession(
     if (!claims) return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a CypressBound store account.");
     sub = claims.sub;
     name = claims.sub;
+    stage = claims.stage || "production";
     via = "bearer";
   } else {
     const identity = await requireIdentity(request);
@@ -46,12 +48,25 @@ export async function requireApiSession(
     simulated = verified.simulated;
   }
 
+  if (simulated && (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID || process.env.VERCEL)) {
+    return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a verified store account.");
+  }
   if (options.mutation && via === "cookie" && !csrfOk(request)) {
     return apiFail(request, 403, "CSRF_FAILED", "This request did not come from the CypressBound app.");
   }
-  if (options.mutation && stage === "preview") {
-    return apiFail(request, 403, "FORBIDDEN_ROLE", "Preview is read-only.");
+  if (options.mutation && via === "cookie" && request.headers.get("content-type")?.toLowerCase().startsWith("text/plain")) {
+    return apiFail(request, 415, "UNSUPPORTED_MEDIA_TYPE", "Send application/json.");
   }
+  if (options.mutation && via === "cookie" && !jsonContentType(request) && request.method !== "DELETE") {
+    const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (type && type !== "multipart/form-data") {
+      return apiFail(request, 415, "UNSUPPORTED_MEDIA_TYPE", "Send application/json.");
+    }
+  }
+  if (options.mutation && stage === "preview") {
+    return apiFail(request, 403, "PREVIEW_READ_ONLY", "Preview is read-only.");
+  }
+  setTenantContext({ userSub: sub, storeId: null });
 
   if (options.storeRequired === false) {
     return {
@@ -83,6 +98,7 @@ export async function requireApiSession(
     return apiFail(request, 409, "STORE_ID_MISMATCH", "The store in the request does not match X-Store-Id.", store.id);
   }
 
+  setTenantContext({ userSub: sub, storeId: store.id });
   return { identity: { sub, name, stage, simulated }, store, role: membership.role, via };
 }
 

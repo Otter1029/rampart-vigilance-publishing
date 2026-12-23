@@ -6,10 +6,13 @@ export type AccessClaims = {
   sub: string;
   sid: string;
   aud: "cypressbound-api";
+  stage: string;
   iat: number;
   exp: number;
   jti: string;
 };
+
+const runtimeSecrets = globalThis as unknown as { cypressJwt?: string };
 
 const ACCESS_TTL = 900;
 const REFRESH_TTL = 2_592_000;
@@ -21,28 +24,29 @@ function b64url(value: Buffer | string): string {
 export async function jwtSecret(): Promise<string> {
   const fromEnv = process.env.CYPRESSBOUND_JWT_SECRET?.trim();
   if (fromEnv) return fromEnv;
-  const existing = await sqlOne<{ secret_value: string }>(
-    `select secret_value from app_runtime_secrets where name = 'jwt_hs256'`,
-  );
-  if (existing?.secret_value) return existing.secret_value;
-  const generated = randomBytes(32).toString("hex");
-  await sql(
-    `insert into app_runtime_secrets (name, secret_value) values ('jwt_hs256', $1)
-     on conflict (name) do nothing`,
-    [generated],
-  );
-  const stored = await sqlOne<{ secret_value: string }>(
-    `select secret_value from app_runtime_secrets where name = 'jwt_hs256'`,
-  );
-  return stored?.secret_value || generated;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("CYPRESSBOUND_JWT_SECRET is required in production.");
+  }
+  runtimeSecrets.cypressJwt ??= randomBytes(32).toString("hex");
+  return runtimeSecrets.cypressJwt;
 }
 
-export async function signAccessToken(sub: string, sid: string, now = Math.floor(Date.now() / 1000)): Promise<string> {
+export async function customerJwtSecret(): Promise<string> {
+  const fromEnv = process.env.CYPRESSBOUND_CUSTOMER_JWT_SECRET?.trim();
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("CYPRESSBOUND_CUSTOMER_JWT_SECRET is required in production.");
+  }
+  return `${await jwtSecret()}:customer`;
+}
+
+export async function signAccessToken(sub: string, sid: string, now = Math.floor(Date.now() / 1000), stage = "production"): Promise<string> {
   const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const claims: AccessClaims = {
     sub,
     sid,
     aud: "cypressbound-api",
+    stage,
     iat: now,
     exp: now + ACCESS_TTL,
     jti: randomUUID(),
@@ -65,6 +69,7 @@ export async function verifyAccessToken(token: string, now = Math.floor(Date.now
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as AccessClaims;
     if (claims.aud !== "cypressbound-api" || !claims.sub || !claims.sid) return null;
+    if (!claims.stage) claims.stage = "production";
     if (claims.exp <= now) return "expired";
     return claims;
   } catch {
@@ -85,6 +90,7 @@ export async function issueTokenPair(input: {
   deviceId?: string | null;
   platform?: string | null;
   appVersion?: string | null;
+  stage?: string;
 }): Promise<{ access_token: string; token_type: "Bearer"; expires_in: number; refresh_token: string; refresh_expires_in: number; family_id: string }> {
   const familyId = randomUUID();
   const refresh = newRefreshToken();
@@ -94,7 +100,7 @@ export async function issueTokenPair(input: {
     [input.userSub, familyId, hashRefreshToken(refresh), input.deviceId ?? null, input.platform ?? null, input.appVersion ?? null, String(REFRESH_TTL)],
   );
   return {
-    access_token: await signAccessToken(input.userSub, familyId),
+    access_token: await signAccessToken(input.userSub, familyId, Math.floor(Date.now() / 1000), input.stage || "production"),
     token_type: "Bearer",
     expires_in: ACCESS_TTL,
     refresh_token: refresh,

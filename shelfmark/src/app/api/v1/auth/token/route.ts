@@ -16,6 +16,12 @@ export async function POST(request: Request) {
   }
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with your CypressBound store account.");
+  if (identity.stage === "preview") {
+    return apiFail(request, 403, "PREVIEW_READ_ONLY", "Preview is read-only.");
+  }
+  if (identity.simulated && (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID || process.env.VERCEL)) {
+    return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a verified store account.");
+  }
   const device = body.device && typeof body.device === "object" ? (body.device as Record<string, unknown>) : {};
   const platform = text(device.platform);
   const pair = await issueTokenPair({
@@ -23,6 +29,7 @@ export async function POST(request: Request) {
     deviceId: text(device.device_id) || null,
     platform: platform === "ios" || platform === "android" || platform === "web" ? platform : "web",
     appVersion: text(device.app_version) || null,
+    stage: identity.stage,
   });
   return apiOk(request, {
     access_token: pair.access_token,

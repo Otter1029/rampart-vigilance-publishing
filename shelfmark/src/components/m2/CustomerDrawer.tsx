@@ -95,8 +95,7 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError, onOpened }:
         ) : null}
         {profile ? (
           <>
-            <h3>{profile.customer.display_name}</h3>
-            <p><span className="pill pill-received">{profile.customer.tier_name || "Page Turner"}</span> · {profile.customer.points_balance} points</p>
+            <p><span className="pill pill-received">{profile.customer.display_name || "Customer"}</span> · {profile.customer.tier_name || "Page Turner"} · {profile.customer.points_balance} points</p>
             {profile.customer.badges?.includes("FOUNDING_SUPPORTER") ? <p className="pill">Founding Supporter</p> : null}
             {profile.nextTier ? <p className="muted">{money(profile.customer.qualifying_spend_cents)} qualifying spend · next {profile.nextTier.tier_name} at {money(profile.nextTier.min_annual_spend_cents)}</p> : null}
             <p className="credit-total">{money(total)}</p>
@@ -111,6 +110,7 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError, onOpened }:
             </div>
             <div className="toolbar">
               {["5", "10", "25"].map((value) => <button key={value} className="btn" type="button" onClick={() => setAmount(value)}>${value}</button>)}
+              <button className="btn" type="button" onClick={() => setAmount((bucketBalance / 100).toFixed(2))}>Use max</button>
               <input value={amount} onChange={(event) => setAmount(event.target.value)} />
             </div>
             {bucket === "TRADE_IN" && mode === "redeem" ? (

@@ -31,6 +31,11 @@ try {
       throw error;
     }
   }
+  try {
+    await client.query("grant cypressbound_app to current_user");
+  } catch {
+    // The app role is created by migration 008.
+  }
 } finally {
   await client.end();
 }

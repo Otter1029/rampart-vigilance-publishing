@@ -2,6 +2,15 @@
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
+import { currentTenant } from "./tenant-context";
+
+async function applyTenantContext(query: (text: string, params?: unknown[]) => Promise<unknown>): Promise<void> {
+  const tenant = currentTenant();
+  if (!tenant) return;
+  await query(`select set_config('app.current_user_sub', $1, true)`, [tenant.userSub]);
+  await query(`select set_config('app.current_store_id', $1, true)`, [tenant.storeId ?? ""]);
+  await query("set local role cypressbound_app");
+}
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
@@ -11,6 +20,9 @@ export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  if (currentTenant()) {
+    return withTransaction(async (query) => query<T>(text, params));
+  }
   if (databaseUrl !== "") {
     cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     return (await cache.dbPool.query(text, params)).rows as T[];
@@ -53,6 +65,7 @@ export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): P
     const query: SqlQuery = async (text, params = []) => (await client.query(text, params)).rows;
     try {
       await client.query("begin");
+      await applyTenantContext((text, params = []) => client.query(text, params));
       const result = await fn(query);
       await client.query("commit");
       return result;
@@ -75,6 +88,7 @@ export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): P
   const db = await cache.dbLocal;
   return db.transaction(async (tx) => {
     const query: SqlQuery = async (text, params = []) => (await tx.query(text, params)).rows as never;
+    await applyTenantContext((text, params = []) => tx.query(text, params));
     return fn(query);
   });
 }
@@ -98,6 +112,7 @@ async function startLocal(): Promise<PGlite> {
         await tx.query("insert into schema_migrations (name) values ($1)", [file]);
       });
     }
+    await db.exec(`do $$ begin execute format('grant cypressbound_app to %I', current_user); exception when others then null; end $$`);
     return db;
   } catch (error) {
     await db.close().catch(() => undefined);

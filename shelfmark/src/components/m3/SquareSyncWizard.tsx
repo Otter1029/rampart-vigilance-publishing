@@ -78,7 +78,7 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
       ) : null}
       {step === 2 ? (
         <div className="fields">
-          <label className="field span">Square location ID<input value={locationId} onChange={(event) => setLocationId(event.target.value)} placeholder="Paste the sandbox location ID" /></label>
+          <label className="field span" id="square-location-map">Square location ID<input value={locationId} onChange={(event) => setLocationId(event.target.value)} placeholder="Paste the sandbox location ID" /></label>
           <label className="field">Book tax ID<input value={bookTax} onChange={(event) => setBookTax(event.target.value)} placeholder="From Square, no default rate" /></label>
           <label className="field">Book tax rate (bps)<input value={bookRate} onChange={(event) => setBookRate(event.target.value)} placeholder="Enter the mapped rate" /></label>
           <label className="field">Food and beverage tax ID<input value={drinkTax} onChange={(event) => setDrinkTax(event.target.value)} placeholder="From Square, no default rate" /></label>
@@ -111,6 +111,7 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
                 <div className="stat"><span className="muted">Samples excluded</span><b>{preview.excluded_sample_count}</b></div>
               </div>
               <p className="muted">Warnings: {preview.warning_count}. Location mapped: {preview.location_mapped ? "yes" : "not yet"}. Showing {Math.min(12, preview.rows.length)} of {preview.rows.length} rows.</p>
+              {!preview.location_mapped ? <p><a href="#square-location-map">Map location & tax</a></p> : null}
               <div className="table-wrap">
               <table>
                 <thead><tr><th>Title</th><th>Action</th><th>Track inventory</th><th>Warnings</th></tr></thead>

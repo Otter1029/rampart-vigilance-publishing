@@ -17,8 +17,16 @@ export function formatMoney(cents: number | null | undefined): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
-export function csvEscape(value: string | number | null | undefined): string {
+function neutralizeFormula(value: string | number | null | undefined): string {
+  if (typeof value === "number") return String(value);
   const text = value === null || value === undefined ? "" : String(value);
+  if (/^-?\d+(\.\d+)?$/.test(text)) return text;
+  if (/^[=+\-@\t\r]/.test(text)) return `'${text}`;
+  return text;
+}
+
+export function csvEscape(value: string | number | null | undefined): string {
+  const text = neutralizeFormula(value);
   if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }
@@ -27,8 +35,8 @@ export function toCsv(headers: string[], rows: Array<Array<string | number | nul
   return [headers.map(csvEscape).join(","), ...rows.map((row) => row.map(csvEscape).join(","))].join("\n") + "\n";
 }
 
-function tsvEscape(value: string | number | null | undefined): string {
-  const text = value === null || value === undefined ? "" : String(value);
+export function tsvEscape(value: string | number | null | undefined): string {
+  const text = neutralizeFormula(value);
   return text.replace(/\t/g, " ").replace(/\r?\n/g, " ");
 }
 

@@ -11,10 +11,13 @@
   var root = host.attachShadow({ mode: "open" });
   root.innerHTML = '<style>\
     :host { all: initial; }\
-    .launch { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 56px; height: 56px; border: 0; border-radius: 999px; background: #1e4636; color: #fff; font: 600 14px/1 sans-serif; cursor: pointer; }\
-    .panel { position: fixed; right: 16px; top: 12px; bottom: 84px; z-index: 2147483000; width: min(380px, calc(100vw - 24px)); height: auto; background: #fffdf8; color: #1c1915; border: 1px solid #e2d8c8; border-radius: 16px; display: none; flex-direction: column; font: 14px/1.4 sans-serif; overflow: hidden; }\
+    .launch { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 56px; height: 56px; border: 0; border-radius: 999px; background: #173B2D; color: #fff; font: 600 14px/1 sans-serif; cursor: pointer; }\
+    .panel { position: fixed; right: 16px; top: 12px; bottom: 84px; z-index: 2147483000; width: min(380px, calc(100vw - 24px)); height: auto; background: #F6F2E8; color: #1c1915; border: 1px solid #e2d8c8; border-radius: 16px; display: none; flex-direction: column; font: 14px/1.4 sans-serif; overflow: hidden; }\
     .panel.open { display: flex; }\
-    header { background: #1e4636; color: #fff; padding: 12px; display: flex; justify-content: space-between; }\
+    header { background: #173B2D; color: #fff; padding: 12px; display: flex; justify-content: space-between; border-bottom: 1px solid #C59B27; }\
+    .bubble { background: #fff; border: 1px solid #e2d8c8; border-radius: 12px; padding: 8px 10px; margin: 6px 0; }\
+    .handoff button[type=submit] { background: #173B2D; color: #fff; border-color: #173B2D; }\
+    .powered { color: #C59B27; font-size: 12px; text-align: center; padding: 6px; }\
     .log { flex: 1; overflow: auto; padding: 12px; }\
     .chips, form { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; }\
     button, input { font: inherit; }\
@@ -32,6 +35,7 @@
     <div class="log" aria-live="polite"></div>\
     <div class="chips"></div>\
     <form><input name="q" maxlength="500" placeholder="Ask about a book, hours, or a hold" /><button type="submit">Send</button></form>\
+    <div class="powered">Powered by CypressBound</div>\
   </section>';
 
   var panel = root.querySelector(".panel");
@@ -42,6 +46,7 @@
 
   function say(text) {
     var p = document.createElement("p");
+    p.className = "bubble";
     p.textContent = text;
     log.appendChild(p);
     log.scrollTop = log.scrollHeight;

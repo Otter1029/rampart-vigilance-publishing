@@ -1,9 +1,14 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { NextResponse, type NextRequest } from "next/server";
 import { corsHeaders } from "@/lib/api-cors";
+import { mutationGuard } from "@/lib/request-guard";
 
 export function middleware(request: NextRequest) {
-  if (!request.nextUrl.pathname.startsWith("/api/v1/")) return NextResponse.next();
+  const pathname = request.nextUrl.pathname;
+  if (!pathname.startsWith("/api/")) return NextResponse.next();
+  const blocked = mutationGuard(request);
+  if (blocked) return blocked;
+  if (!pathname.startsWith("/api/v1/")) return NextResponse.next();
   const origin = request.headers.get("origin");
   const headers = corsHeaders(origin);
   if (request.method === "OPTIONS") {
@@ -14,5 +19,5 @@ export function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/api/v1/:path*"] };
+export const config = { matcher: ["/api/:path*"] };
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

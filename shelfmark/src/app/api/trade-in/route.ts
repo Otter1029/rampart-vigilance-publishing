@@ -28,6 +28,8 @@ type LineInput = {
   binding?: string;
   cover_url?: string;
   metadata_source?: string;
+  comp_source?: string;
+  comp_price_cents?: number;
 };
 
 function parseGrade(value: unknown): UsedGrade | null {
@@ -249,6 +251,11 @@ export async function POST(request: Request) {
             accepted ? null : text(line.reject_reason) || "Rejected",
             (wishlists[0] as { id?: string } | undefined)?.id ?? null,
           ],
+        );
+        await query(
+          `insert into trade_in_items (store_id, isbn13, title, comp_source, comp_price_cents, comp_checked_at)
+           values ($1,$2,$3,$4,$5, case when $4::text is null then null else now() end)`,
+          [session.store.id, isbn13, title, text(line.comp_source) || null, intOrNull(line.comp_price_cents)],
         );
         payoutLines.push({ accepted, creditCents: quote.creditCents, cashCents: quote.cashCents });
         receipts.push({ title, accepted, creditCents: lineCredit, cashCents: lineCash, wishlists });

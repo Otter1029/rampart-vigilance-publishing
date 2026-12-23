@@ -225,35 +225,49 @@ export async function redeemCredit(input: {
   usedBookSubtotalCents?: number;
   squareOrderId?: string | null;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const prior = await sqlOne<{ customer_id: string; credit_bucket: string; amount_cents: number }>(
-    `select customer_id, credit_bucket, amount_cents from store_credit_ledger
-     where store_id = $1 and idempotency_key = $2`,
-    [input.storeId, input.idempotencyKey],
-  );
-  if (prior) {
-    if (prior.customer_id !== input.customerId || prior.credit_bucket !== input.bucket || Number(prior.amount_cents) !== -input.amountCents) {
-      return { ok: false, error: "That Idempotency-Key was already used for a different redemption." };
+  return withTransaction(async (query) => {
+    const locked = await query<{ id: string }>(
+      `select id from customers where store_id = $1 and id = $2 for update`,
+      [input.storeId, input.customerId],
+    );
+    if (!locked[0]) return { ok: false, error: "That customer was not found." };
+    const priorRows = await query<{ customer_id: string; credit_bucket: string; amount_cents: number }>(
+      `select customer_id, credit_bucket, amount_cents from store_credit_ledger
+       where store_id = $1 and idempotency_key = $2`,
+      [input.storeId, input.idempotencyKey],
+    );
+    const prior = priorRows[0];
+    if (prior) {
+      if (prior.customer_id !== input.customerId || prior.credit_bucket !== input.bucket || Number(prior.amount_cents) !== -input.amountCents) {
+        return { ok: false, error: "That Idempotency-Key was already used for a different redemption." };
+      }
+      return { ok: true };
     }
+    const balanceRows = await query<{ credit_bucket: string; balance_cents: string }>(
+      `select credit_bucket, coalesce(sum(amount_cents), 0)::text as balance_cents
+       from store_credit_ledger where store_id = $1 and customer_id = $2
+       group by credit_bucket`,
+      [input.storeId, input.customerId],
+    );
+    const balances = bucketBalances(balanceRows.map((row) => ({ credit_bucket: row.credit_bucket, amount_cents: Number(row.balance_cents) })));
+    const storeRows = await query<{ coffee_bar_live: boolean }>(`select coffee_bar_live from stores where id = $1`, [input.storeId]);
+    const allowed = canRedeem({
+      bucket: input.bucket,
+      amountCents: input.amountCents,
+      balanceCents: balances[input.bucket],
+      usedBookSubtotalCents: input.usedBookSubtotalCents,
+      coffeeBarLive: storeRows[0]?.coffee_bar_live === true,
+    });
+    if (!allowed.ok) return allowed;
+    await query(
+      `insert into store_credit_ledger (
+         store_id, customer_id, credit_bucket, entry_type, amount_cents, idempotency_key, actor_sub, square_order_id, note
+       ) values ($1,$2,$3,'REDEMPTION',$4,$5,$6,$7,$8)
+       on conflict (store_id, idempotency_key) do nothing`,
+      [input.storeId, input.customerId, input.bucket, -input.amountCents, input.idempotencyKey, input.actor, input.squareOrderId ?? null, "Counter redemption"],
+    );
     return { ok: true };
-  }
-  const balances = await creditBalances(input.storeId, input.customerId);
-  const store = await sqlOne<{ coffee_bar_live: boolean }>(`select coffee_bar_live from stores where id = $1`, [input.storeId]);
-  const allowed = canRedeem({
-    bucket: input.bucket,
-    amountCents: input.amountCents,
-    balanceCents: balances[input.bucket],
-    usedBookSubtotalCents: input.usedBookSubtotalCents,
-    coffeeBarLive: store?.coffee_bar_live === true,
   });
-  if (!allowed.ok) return allowed;
-  await sql(
-    `insert into store_credit_ledger (
-       store_id, customer_id, credit_bucket, entry_type, amount_cents, idempotency_key, actor_sub, square_order_id, note
-     ) values ($1,$2,$3,'REDEMPTION',$4,$5,$6,$7,$8)
-     on conflict (store_id, idempotency_key) do nothing`,
-    [input.storeId, input.customerId, input.bucket, -input.amountCents, input.idempotencyKey, input.actor, input.squareOrderId ?? null, "Counter redemption"],
-  );
-  return { ok: true };
 }
 
 export async function postFundraiserContribution(input: {

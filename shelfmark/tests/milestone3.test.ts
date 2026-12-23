@@ -30,6 +30,8 @@ async function migratedDb() {
     "005_flagship_public_email.sql",
     "006_widget_key_plain.sql",
     "007_m3_square_sync_and_api.sql",
+    "008_m4_customer_portal.sql",
+    "009_m4_app_role_grants.sql",
   ]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }
@@ -165,6 +167,7 @@ describe("milestone 3 Square wizard", () => {
             CURSOR_APP_ID: "",
             VERCEL: "",
             CYPRESSBOUND_PGLITE_DIR: dir,
+            CYPRESSBOUND_SECRETS_KEY: "11".repeat(32),
           },
           timeout: 30000,
         },

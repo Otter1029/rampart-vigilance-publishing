@@ -17,11 +17,20 @@ export type BookMetadata = {
 
 const FETCH_MS = 6000;
 
+const COVER_HOSTS = new Set([
+  "covers.openlibrary.org",
+  "books.google.com",
+  "books.googleusercontent.com",
+  "lh3.googleusercontent.com",
+  "images-na.ssl-images-amazon.com",
+]);
+
 export function safeCoverUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
     if (url.protocol !== "https:") return null;
+    if (!COVER_HOSTS.has(url.hostname)) return null;
     return url.toString();
   } catch {
     return null;

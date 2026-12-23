@@ -2,6 +2,7 @@
 import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { ensureStoreReady } from "./seed";
+import { setTenantContext } from "./tenant-context";
 
 export type StoreRow = {
   id: string;
@@ -34,7 +35,11 @@ const STORE_SELECT = `s.id, s.slug, s.display_name, s.legal_entity_name, s.squar
 export async function requireSession(request: Request, storeSlug?: string | null): Promise<Session | Response> {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
+  if (identity.simulated && !localDevIdentity()) {
+    return jsonError("Sign in with a verified store account.", 401);
+  }
   await ensureStoreReady();
+  setTenantContext({ userSub: identity.sub, storeId: null });
 
   const stores = await sql<StoreRow>(
     `select ${STORE_SELECT}
@@ -67,7 +72,12 @@ export async function requireSession(request: Request, storeSlug?: string | null
     [identity.sub, store.id],
   );
   if (!roleRow) return jsonError("That store is not available to this account.", 403);
+  setTenantContext({ userSub: identity.sub, storeId: store.id });
   return { identity, store, role: roleRow.role, stores };
+}
+
+function localDevIdentity(): boolean {
+  return process.env.NODE_ENV !== "production" && !(process.env.CURSOR_APP_ID ?? "").trim() && !(process.env.VERCEL ?? "").trim();
 }
 
 export function assertWritable(session: Session): Response | null {

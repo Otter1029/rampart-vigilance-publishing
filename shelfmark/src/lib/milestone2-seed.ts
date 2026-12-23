@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { BRAND } from "./brand";
 import { sql, sqlOne } from "./db";
 import { hashPublicKey } from "./contact";
+import { decryptSecret, encryptSecret } from "./secrets";
 
 export function generateWidgetPublicKey(): string {
   return `wk_pub_${randomBytes(24).toString("base64url")}`;
@@ -40,7 +41,6 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
     [storeId],
   );
   if (!store) return "";
-  await db.run(`alter table inventory_ledger alter column source set default '${BRAND.uiSource}'`);
   await db.run(`update inventory_ledger set source = $1 where source = 'APP_UI'`, [BRAND.uiSource]);
 
   for (const [code, name, rank, spend, unlock, multiplier, holdDays, early, perk] of TIERS) {
@@ -93,9 +93,10 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
     await db.run(`select refresh_fundraiser_milestones($1, $2)`, [storeId, campaign.id]);
   }
 
+  const localOrigins = process.env.NODE_ENV === "production" ? [] : ["http://localhost:43123", "http://127.0.0.1:43123"];
   const origins = store.is_flagship
-    ? ["http://localhost:43123", "http://127.0.0.1:43123", "https://www.theprintedpage-ingram.com"]
-    : ["http://localhost:43123", "http://127.0.0.1:43123"];
+    ? [...localOrigins, "https://www.theprintedpage-ingram.com"]
+    : localOrigins;
   const existing = await db.one<{ id: string; key_plain: string | null }>(
     `select id, key_plain from store_public_keys
       where store_id = $1 and is_active = true and revoked_at is null
@@ -103,16 +104,20 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
     [storeId],
   );
   if (existing?.key_plain) {
+    const plain = existing.key_plain.startsWith("enc:v1:") ? decryptSecret(existing.key_plain) : existing.key_plain;
+    if (!plain) return "";
     await db.run(
       `update store_public_keys
-          set allowed_origins = (
+          set key_plain = $3,
+              allowed_origins = (
             select coalesce(array_agg(distinct value), '{}')
               from unnest(allowed_origins || $2::text[]) as value
+             where $4::boolean = false or (value not like 'http://localhost%' and value not like 'http://127.0.0.1%')
           )
         where id = $1`,
-      [existing.id, origins],
+      [existing.id, origins, encryptSecret(plain), process.env.NODE_ENV === "production"],
     );
-    return existing.key_plain;
+    return plain;
   }
   if (existing) {
     await db.run(
@@ -125,7 +130,7 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
     `insert into store_public_keys (store_id, key_prefix, key_hash, key_plain, allowed_origins)
      values ($1, $2, $3, $4, $5)
      on conflict (key_hash) do nothing`,
-    [storeId, publicKey.slice(0, 12), hashPublicKey(publicKey), publicKey, origins],
+    [storeId, publicKey.slice(0, 12), hashPublicKey(publicKey), encryptSecret(publicKey), origins],
   );
   return publicKey;
 }

@@ -124,12 +124,6 @@ export function InboxScreen({ storeQuery, onError }: { storeQuery: string; onErr
               return (
                 <div key={message.id}>
                   <p><strong>{message.sender_type === "STAFF" ? "Staff" : message.sender_type === "BOT" ? "Assistant" : "Customer"}:</strong> {split >= 0 ? message.body.slice(0, split) : message.body}</p>
-                  {split >= 0 ? (
-                    <>
-                      <strong>Transcript summary:</strong>
-                      <p style={{ whiteSpace: "pre-wrap" }}>{message.body.slice(split + marker.length)}</p>
-                    </>
-                  ) : null}
                 </div>
               );
             })}
