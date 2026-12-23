@@ -181,9 +181,10 @@ th { color: var(--muted); font-weight: 600; }
 @media print {
   .topbar, .nav, .mobile-nav, footer, .banner:not(.print-receipt), .no-print { display: none !important; }
   body * { visibility: hidden; }
-  .cheat-sheet, .cheat-sheet *, .print-receipt, .print-receipt * { visibility: visible; }
+  .cheat-sheet, .cheat-sheet *, .print-receipt, .print-receipt *, .clearance-sheet, .clearance-sheet * { visibility: visible; }
   .drawer-backdrop { position: static; background: white; }
-  .cheat-sheet, .print-receipt { position: absolute; left: 0; top: 0; margin: 0; padding: 16px; width: 100%; max-height: none; overflow: visible; background: var(--cb-brand-surface); color: var(--cb-brand-ink); border-top: 4px solid var(--cb-brand-primary); }
+  .cheat-sheet, .print-receipt, .clearance-sheet { position: absolute; left: 0; top: 0; margin: 0; padding: 16px; width: 100%; max-height: none; overflow: visible; background: var(--cb-brand-surface); color: var(--cb-brand-ink); border-top: 4px solid var(--cb-brand-primary); }
+  .clearance-sheet { display: block; }
   body { background: white; }
 }
 
@@ -219,6 +220,9 @@ th { color: var(--muted); font-weight: 600; }
   main, .card, .banner, .fund-strip { max-width: 100%; }
   .topbar { padding: 10px 14px; gap: 8px; }
   .fund-strip .btn { width: 100%; }
+  .insights-head, .insight-card-top, .insights-tabs { max-width: 100%; }
+  .insight-card .toolbar { width: 100%; }
+  .insight-card input { width: 100%; }
 }
 .row-actions { display: flex; gap: 4px; }
 .cover { width: 72px; height: 104px; object-fit: cover; border-radius: 6px; background: #efe7d8; }
@@ -229,6 +233,25 @@ footer {
   font-size: 0.82rem;
   border-top: 1px solid var(--line);
 }
+
+.insights-screen { display: grid; gap: 14px; max-width: 100%; overflow-x: hidden; }
+.insights-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.insights-head h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
+.insights-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.insights-tabs button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; }
+.insights-tabs button.active { background: var(--forest); color: #fff; border-color: var(--forest); }
+.insights-list { display: grid; gap: 12px; max-width: 100%; }
+.insight-card { display: grid; gap: 8px; max-width: 100%; overflow-wrap: anywhere; }
+.insight-card-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.insight-card .pill { white-space: normal; background: #efe7d8; color: #173B2D; }
+.insight-card .why { margin: 0; color: var(--ink); }
+.insight-card input { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; width: 8rem; }
+.insight-preview { margin: 0; padding-left: 18px; }
+.settings-divider { border: 0; border-top: 1px solid var(--line); margin: 16px 0 12px; }
+.clearance-sheet { display: none; }
+.clearance-sheet h1, .clearance-tag h2 { font-family: Georgia, Lora, serif; color: var(--forest); }
+.clearance-tag { border: 2px solid var(--forest); border-radius: 12px; padding: 12px; margin: 0 0 12px; }
+.clearance-tag .eyebrow { color: var(--forest); letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; }
 
 .camera {
   margin-top: 8px;

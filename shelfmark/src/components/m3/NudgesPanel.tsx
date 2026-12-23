@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 
-type Nudge = { id: string; kind: string; title: string; detail: string; catalog_item_id?: string; channel?: string };
+type Nudge = { id: string; kind: string; title: string; detail: string; catalog_item_id?: string; channel?: string; sku?: string; shelf_bin?: string | null };
 
 export function NudgesPanel({ storeQuery, onError }: { storeQuery: string; onError: (value: string) => void }) {
   const [nudges, setNudges] = useState<Nudge[]>([]);
@@ -21,6 +21,7 @@ export function NudgesPanel({ storeQuery, onError }: { storeQuery: string; onErr
         <div key={nudge.id} className="banner">
           <strong>{nudge.title}</strong>
           {nudge.channel ? <span className="pill"> {nudge.channel}</span> : null}
+          {nudge.sku ? <span className="pill"> {nudge.sku}{nudge.shelf_bin ? ` · ${nudge.shelf_bin}` : ""}</span> : null}
           <div className="muted">{nudge.detail}</div>
           {nudge.kind === "LOW_STOCK" && nudge.catalog_item_id ? (
             <button className="btn" type="button" onClick={() => {

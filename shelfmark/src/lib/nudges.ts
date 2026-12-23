@@ -9,6 +9,8 @@ export type Nudge = {
   detail: string;
   catalog_item_id?: string;
   channel?: string;
+  sku?: string;
+  shelf_bin?: string | null;
 };
 
 export function onlineEligibleNudge(item: {
@@ -40,17 +42,22 @@ export function lowStockNudge(item: {
   reorder_point: number | null;
   is_sample: boolean;
   wishlistCount?: number;
+  sku?: string;
+  shelf_bin?: string | null;
 }): Nudge | null {
   if (item.is_sample) return null;
   const point = item.reorder_point ?? 1;
   if (item.qty_on_hand > point && !(item.qty_on_hand === 0 && (item.wishlistCount ?? 0) > 0)) return null;
   const wish = item.wishlistCount ?? 0;
+  const copyTag = [item.sku, item.shelf_bin].filter(Boolean).join(" · ");
   return {
     id: `stock-${item.id}`,
     kind: "LOW_STOCK",
     title: wish > 0 ? `Reorder suggested — ${wish} on wishlist` : "Reorder suggested",
-    detail: `${item.title} is at or below the reorder point. Add it to a draft purchase order.`,
+    detail: `${item.title}${copyTag ? ` (${copyTag})` : ""} is at or below the reorder point. Add it to a draft purchase order.`,
     catalog_item_id: item.id,
+    sku: item.sku,
+    shelf_bin: item.shelf_bin,
   };
 }
 
@@ -86,8 +93,10 @@ export async function loadStoreNudges(storeId: string): Promise<Nudge[]> {
     is_sample: boolean;
     online_channels: string[] | null;
     isbn_13: string | null;
+    sku: string;
+    shelf_bin: string | null;
   }>(
-    `select id, title, qty_on_hand, reorder_point, retail_price_cents, online_eligible, condition_grade, is_sample, online_channels, isbn_13
+    `select id, title, qty_on_hand, reorder_point, retail_price_cents, online_eligible, condition_grade, is_sample, online_channels, isbn_13, sku, shelf_bin
      from catalog_items where store_id = $1 and archived_at is null and is_sample = false`,
     [storeId],
   );

@@ -24,10 +24,11 @@ import { BrandingSettingsCard } from "./m6/BrandingSettingsCard";
 import { IntegrationsCutoverCard } from "./m7/IntegrationsCutoverCard";
 import { CatalogImportExportCard } from "./m7/CatalogImportExportCard";
 import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
+import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
-type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "settings";
+type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "settings";
 
 type Store = {
   id: string;
@@ -354,6 +355,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           ["trade", "Trade-in desk"],
           ["sell", "Sell & sync"],
           ["orders", "Orders & requests"],
+          ["insights", "Insights & Reorder"],
           ["inbox", inboxCount ? `Inbox (${inboxCount})` : "Inbox"],
           ["fundraiser", "Fundraiser"],
           ["chat", "Storefront chat"],
@@ -417,6 +419,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "share" ? <ShareStudioScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} address={boot.store.address} branding={boot.branding} preset={sharePreset} onError={setError} /> : null}
         {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} /> : null}
         {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
+        {boot && screen === "insights" ? <InsightsReorderScreen storeQuery={storeQuery} role={boot.role} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
       </main>
       <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} onOpened={() => markChecklist({ inbox_customer: true })} />
@@ -429,6 +432,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             <button className="btn" type="button" onClick={() => { setCustomerOpen(true); setMoreOpen(false); }}>Customer</button>
             <button className="btn" type="button" onClick={() => { openScreen("settings"); setMoreOpen(false); }}>Settings</button>
             <button className="btn" type="button" onClick={() => { openScreen("orders"); setMoreOpen(false); }}>Orders & requests</button>
+            <button className="btn" type="button" onClick={() => { openScreen("insights"); setMoreOpen(false); }}>Insights & Reorder</button>
             <button className="btn" type="button" onClick={() => { openScreen("chat"); setMoreOpen(false); }}>Storefront chat</button>
             <button className="btn" type="button" onClick={() => { openScreen("embeds"); setMoreOpen(false); }}>Embeds</button>
             <button className="btn" type="button" onClick={() => { openScreen("share"); setMoreOpen(false); }}>Share</button>
@@ -1199,6 +1203,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
           api(`/api/settings?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ ...form, tax_rate_bps: Math.round(Number(form.tax_rate) * 100) }) }).then(() => onChanged()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save settings."));
         }}>Save settings</button>
         <p className="muted">Billing stays on the web. The phone layout is a companion for floor work.</p>
+        <hr className="settings-divider" />
         <button className="btn" type="button" onClick={() => {
           fetch(`/api/v1/account/deletion`, {
             method: "POST",
