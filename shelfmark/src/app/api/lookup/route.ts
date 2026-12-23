@@ -1,0 +1,72 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { requireSession } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { json, readJson, text } from "@/lib/http";
+import { normalizeScan } from "@/lib/isbn";
+import { matchWishlists } from "@/lib/inventory";
+import { lookupIsbn } from "@/lib/lookup";
+import { loadSquareConfig } from "@/lib/square";
+import { quoteBuyback, suggestCategory, type UsedGrade } from "@/lib/buyback";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const session = await requireSession(request);
+  if (session instanceof Response) return session;
+  const body = await readJson(request);
+  const code = text(body.code);
+  if (!code || code.length > 64) return json({ error: "Enter or scan a barcode, ISBN, UPC, PLU, or SKU." }, 400);
+  const normalized = normalizeScan(code);
+  const local = await sql(
+    `select * from catalog_items
+     where store_id = $1 and archived_at is null
+       and (sku = $2 or isbn_13 = $3 or upc = $4 or plu = $5 or isbn_10 = $6)
+     order by qty_on_hand desc, created_at desc
+     limit 12`,
+    [session.store.id, normalized.lookup, normalized.isbn13, normalized.upc, normalized.kind === "plu" ? normalized.lookup : null, normalized.isbn10],
+  );
+  let metadata = null;
+  if (normalized.isbn13) {
+    const square = await loadSquareConfig(session.store.id);
+    metadata = await lookupIsbn(normalized.isbn13, square.googleBooksKey);
+  }
+  const title = (local[0] as { title?: string } | undefined)?.title ?? metadata?.title ?? null;
+  const onHand = await sql<{ n: string }>(
+    `select coalesce(sum(qty_on_hand),0)::text as n from catalog_items
+     where store_id = $1 and archived_at is null and qty_on_hand > 0
+       and (($2::text is not null and isbn_13 = $2) or ($3::text is not null and lower(title) = lower($3)))`,
+    [session.store.id, normalized.isbn13, title],
+  );
+  const wishlists = await matchWishlists(session.store.id, normalized.isbn13, title);
+  const listCents = metadata?.list_price_cents ?? (local[0] as { retail_price_cents?: number } | undefined)?.retail_price_cents ?? 1500;
+  const category = suggestCategory(title ?? "", metadata?.category);
+  const quote = quoteBuyback({
+    grade: "VG",
+    category,
+    listCents,
+    onHand: Number(onHand[0]?.n ?? 0),
+  });
+  if (session.identity.stage !== "preview") {
+    await sql(`insert into scan_events (store_id, code, title, result) values ($1,$2,$3,$4)`, [
+      session.store.id,
+      normalized.lookup,
+      title,
+      local.length ? "local" : metadata ? "remote" : "not_found",
+    ]);
+  }
+  const recent = await sql(`select code, title, result, created_at from scan_events where store_id = $1 order by created_at desc limit 12`, [
+    session.store.id,
+  ]);
+  return json({
+    normalized,
+    local,
+    metadata,
+    onHand: Number(onHand[0]?.n ?? 0),
+    wishlists,
+    suggestedCategory: category,
+    previewQuote: quote,
+    recent,
+    grades: ["LN", "VG", "G", "A", "REJECT_DONATE"] satisfies UsedGrade[],
+  });
+}
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

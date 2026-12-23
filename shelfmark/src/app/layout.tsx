@@ -1,0 +1,21 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "./globals.css";
+
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "Shelfmark · The Printed Page",
+  description: "Inventory, used-book intake, purchasing, and Square export for independent bookstores. Rampart Vigilance Publishing LLC.",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>{children}</body>
+    </html>
+  );
+}
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

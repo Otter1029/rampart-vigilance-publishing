@@ -1,0 +1,139 @@
+/* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */
+@import "tailwindcss";
+
+:root {
+  --paper: #f4efe6;
+  --ink: #1c1915;
+  --forest: #1e4636;
+  --forest-2: #2f6a50;
+  --copper: #9a5428;
+  --card: #fffdf8;
+  --line: #e2d8c8;
+  --muted: #6d6458;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-forest: var(--forest);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), "Segoe UI", sans-serif;
+}
+
+button, input, select, textarea { font: inherit; }
+
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 22px;
+  background: var(--forest);
+  color: #f7f3ea;
+}
+
+.brand { display: flex; flex-direction: column; gap: 2px; }
+.brand strong { font-size: 1.15rem; letter-spacing: 0.01em; }
+.brand span { color: #d5e4db; font-size: 0.85rem; }
+
+.nav {
+  display: flex;
+  gap: 8px;
+  padding: 12px 22px;
+  background: #efe7d8;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.nav button, .btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.nav button.active, .btn.primary {
+  background: var(--forest);
+  color: white;
+  border-color: var(--forest);
+}
+
+.btn.copper { background: var(--copper); color: white; border-color: var(--copper); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+main { padding: 18px 22px 40px; width: min(1280px, 100%); margin: 0 auto; flex: 1; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat, .card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+}
+.stat b { display: block; font-size: 1.35rem; margin-top: 4px; }
+.muted { color: var(--muted); }
+.banner {
+  background: #fff6e8;
+  border: 1px solid #e4c79a;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+.banner.match { background: #eef6f1; border-color: #b7d4c4; }
+
+.scanrow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.scanrow input, .field input, .field select, .field textarea, .toolbar input, .toolbar select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: white;
+  min-width: 0;
+}
+.scanrow input { flex: 1; min-width: 220px; font-size: 1.05rem; }
+
+.grid-2 { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.field.span { grid-column: 1 / -1; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+.row-actions { display: flex; gap: 4px; }
+.cover { width: 72px; height: 104px; object-fit: cover; border-radius: 6px; background: #efe7d8; }
+
+footer {
+  padding: 16px 22px 24px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  border-top: 1px solid var(--line);
+}
+
+.camera {
+  margin-top: 8px;
+  background: #111;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.camera video { width: 100%; max-height: 280px; object-fit: cover; }
+
+@media (max-width: 860px) {
+  .stats, .grid-2, .fields { grid-template-columns: 1fr; }
+  .topbar { flex-direction: column; align-items: flex-start; }
+}
+/* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

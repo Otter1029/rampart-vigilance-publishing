@@ -1,0 +1,222 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { sql, sqlOne } from "./db";
+
+let ready: Promise<void> | null = null;
+
+export function ensureStoreReady(): Promise<void> {
+  ready ??= seedIfEmpty().catch((error: unknown) => {
+    ready = null;
+    throw error;
+  });
+  return ready;
+}
+
+async function seedIfEmpty(): Promise<void> {
+  const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+  if (!store) return;
+  await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
+
+  const vendors = [
+    ["INGRAM", "Ingram Content Group", "book_distributor", "INGRAM_IPAGE", "Prepaid Daily ACH"],
+    ["BOOKAZINE", "Bookazine", "book_distributor", "BOOKAZINE", "Net terms after account activation"],
+    ["CAFENEA", "Hill Country coffee roaster", "coffee_roaster", "COFFEE_VENDOR", "Due on receipt"],
+    ["CASHCARRY", "Cash-and-carry convenience", "cash_and_carry", "CONVENIENCE_VENDOR", "Due on receipt"],
+  ] as const;
+  for (const [code, name, type, channel, terms] of vendors) {
+    await sql(
+      `insert into vendors (store_id, vendor_code, vendor_name, vendor_type, distributor_channel, payment_terms, is_sample)
+       values ($1,$2,$3,$4,$5,$6,false)
+       on conflict (store_id, vendor_code) do nothing`,
+      [store.id, code, name, type, channel, terms],
+    );
+  }
+
+  const settings = await sqlOne<{ sample_cleared: boolean }>(
+    `select sample_cleared from store_settings where store_id = $1`,
+    [store.id],
+  );
+  const count = await sqlOne<{ n: string }>(`select count(*)::text as n from catalog_items where store_id = $1`, [store.id]);
+  if (settings?.sample_cleared || Number(count?.n ?? 0) > 0) return;
+
+  const samples = [
+    {
+      item_type: "book_new",
+      sku: "9781416591061",
+      isbn_13: "9781416591061",
+      title: "Sample · Empire of the Summer Moon",
+      author: "S. C. Gwynne",
+      publisher: "Scribner",
+      publication_year: 2011,
+      binding: "paperback",
+      condition_grade: "NEW",
+      shelf_section: "NEW-TEXANA",
+      shelf_bin: "NEW-TEXANA-01",
+      cost_cents: 1139,
+      retail_price_cents: 1899,
+      qty_on_hand: 2,
+      online_eligible: false,
+      estimated_online_net_cents: null as number | null,
+      category: "Texas History",
+    },
+    {
+      item_type: "book_used",
+      sku: "TPP-USD-202612-0001",
+      isbn_13: "9780306809422",
+      title: "Sample · Lone Star",
+      author: "T. R. Fehrenbach",
+      publisher: "Da Capo Press",
+      publication_year: 2000,
+      binding: "paperback",
+      condition_grade: "VG",
+      shelf_section: "FLOOR-TEXANA",
+      shelf_bin: "FLOOR-TEXANA-02",
+      cost_cents: 240,
+      retail_price_cents: 800,
+      qty_on_hand: 1,
+      online_eligible: false,
+      estimated_online_net_cents: null,
+      category: "Texas History",
+      buyback_category: "HILL_COUNTRY_TEXAS_HISTORY",
+      sticker_tier: "PURPLE_8",
+      square_pos_sku: "TPP-USED-PURPLE",
+    },
+    {
+      item_type: "book_used",
+      sku: "TPP-AMZ-202612-0001",
+      isbn_13: "9780061120084",
+      title: "Sample · To Kill a Mockingbird",
+      author: "Harper Lee",
+      publisher: "Harper Perennial",
+      publication_year: 2006,
+      binding: "paperback",
+      condition_grade: "LN",
+      shelf_section: "ONLINE-HOLD",
+      shelf_bin: "AMZ-A1",
+      cost_cents: 300,
+      retail_price_cents: 1800,
+      qty_on_hand: 1,
+      online_eligible: true,
+      estimated_online_net_cents: 1080,
+      online_channels: ["AMZ"],
+      online_status: "FLAGGED_FOR_DRAFT",
+      online_sku: "TPP-AMZ-202612-0001",
+      category: "Fiction",
+      buyback_category: "CLASSICS_LITERARY",
+      sticker_tier: "SPECIAL_OVER_10",
+    },
+    {
+      item_type: "convenience_packaged",
+      sku: "DRK-WTR-20",
+      upc: "012000001291",
+      title: "Sample · Bottled Spring Water",
+      retail_price_cents: 199,
+      cost_cents: 45,
+      qty_on_hand: 18,
+      reorder_point: 6,
+      shelf_section: "COOLER",
+      shelf_bin: "COOLER-A",
+      condition_grade: null,
+      online_eligible: false,
+      estimated_online_net_cents: null,
+    },
+  ];
+
+  for (const item of samples) {
+    await sql(
+      `insert into catalog_items (
+        store_id, item_type, sku, isbn_13, upc, title, author, publisher, publication_year, binding,
+        condition_grade, buyback_category, sticker_tier, square_pos_sku, shelf_section, shelf_bin,
+        cost_cents, retail_price_cents, qty_on_hand, reorder_point, online_eligible, online_channels,
+        online_status, online_sku, estimated_online_net_cents, category, metadata_source, is_sample, notes
+      ) values (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+        $11,$12,$13,$14,$15,$16,
+        $17,$18,$19,$20,$21,$22,
+        $23,$24,$25,$26,'manual', true, 'Sample data. Clear before the real floor scan.'
+      )`,
+      [
+        store.id,
+        item.item_type,
+        item.sku,
+        item.isbn_13 ?? null,
+        item.upc ?? null,
+        item.title,
+        item.author ?? null,
+        item.publisher ?? null,
+        item.publication_year ?? null,
+        item.binding ?? null,
+        item.condition_grade,
+        item.buyback_category ?? null,
+        item.sticker_tier ?? "NONE",
+        item.square_pos_sku ?? null,
+        item.shelf_section ?? null,
+        item.shelf_bin ?? null,
+        item.cost_cents ?? null,
+        item.retail_price_cents ?? null,
+        item.qty_on_hand,
+        item.reorder_point ?? null,
+        item.online_eligible,
+        item.online_channels ?? [],
+        item.online_status ?? "IN_STORE_ONLY",
+        item.online_sku ?? null,
+        item.estimated_online_net_cents,
+        item.category ?? null,
+      ],
+    );
+  }
+
+  await sql(
+    `insert into customer_wishlists (
+      store_id, request_id, request_type, customer_name, phone, preferred_contact, title, author, isbn_13, status, is_sample, notes
+    ) values ($1,'SO-2612-001','USED_WISH_LIST','Sample · Jordan Hale','830-555-0148','TEXT','Lonesome Dove','Larry McMurtry','9780671683900','NEW_REQUEST', true, 'Sample wishlist alert')
+    on conflict (store_id, request_id) do nothing`,
+    [store.id],
+  );
+
+  const ingram = await sqlOne<{ id: string }>(
+    `select id from vendors where store_id = $1 and vendor_code = 'INGRAM'`,
+    [store.id],
+  );
+  if (ingram) {
+    const po = await sqlOne<{ id: string }>(
+      `insert into purchase_orders (store_id, po_number, vendor_id, distributor_channel, status, ship_to_account, order_date, is_sample, notes)
+       values ($1,'ING-20261223',$2,'INGRAM_IPAGE','DRAFT','VERIFY IN PORTAL', current_date, true, 'Sample Ingram PO')
+       on conflict (store_id, po_number) do update set notes = excluded.notes
+       returning id`,
+      [store.id, ingram.id],
+    );
+    if (po) {
+      await sql(
+        `insert into purchase_order_lines (
+          store_id, purchase_order_id, line_no, isbn_13, description, qty_ordered, unit_list_cents, discount_code, discount_pct, est_wholesale_cents, returnable_flag
+        ) values ($1,$2,1,'9780306809422','Sample · Lone Star',1,2600,'REG',40,1560,true)
+        on conflict (purchase_order_id, line_no) do nothing`,
+        [store.id, po.id],
+      );
+    }
+  }
+
+  await sql(
+    `insert into store_counters (store_id, name, value) values
+      ($1,'used-202612',1), ($1,'amz-202612',1), ($1,'wishlist-2612',1)
+     on conflict do nothing`,
+    [store.id],
+  );
+}
+
+export async function clearSampleData(storeId: string): Promise<void> {
+  await sql(`delete from buyback_lines where store_id = $1 and buyback_transaction_id in (select id from buyback_transactions where store_id = $1 and is_sample)`, [storeId]);
+  await sql(`delete from buyback_transactions where store_id = $1 and is_sample`, [storeId]);
+  await sql(`delete from receiving_events where store_id = $1 and is_sample`, [storeId]);
+  await sql(`delete from vendor_returns where store_id = $1 and is_sample`, [storeId]);
+  await sql(
+    `delete from purchase_order_lines where store_id = $1 and purchase_order_id in (select id from purchase_orders where store_id = $1 and is_sample)`,
+    [storeId],
+  );
+  await sql(`delete from purchase_orders where store_id = $1 and is_sample`, [storeId]);
+  await sql(`delete from customer_wishlists where store_id = $1 and is_sample`, [storeId]);
+  await sql(`delete from inventory_ledger where store_id = $1 and catalog_item_id in (select id from catalog_items where store_id = $1 and is_sample)`, [storeId]);
+  await sql(`delete from catalog_items where store_id = $1 and is_sample`, [storeId]);
+  await sql(`update store_settings set sample_cleared = true, updated_at = now() where store_id = $1`, [storeId]);
+}
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
