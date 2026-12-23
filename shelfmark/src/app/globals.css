@@ -43,6 +43,8 @@ button, input, select, textarea { font: inherit; }
   background: var(--forest);
   color: #f7f3ea;
   border-bottom: 1px solid var(--gold);
+  position: relative;
+  z-index: 50;
 }
 
 .brand { display: flex; flex-direction: column; gap: 2px; }
@@ -231,7 +233,7 @@ footer {
 .inquiry-row strong, .inquiry-row .customer-hit { display: block; }
 .inquiry-row.selected { background: #eef6f1; border-radius: 10px; }
 .drawer-backdrop { position: fixed; inset: 0; background: rgba(28, 25, 21, 0.35); z-index: 40; }
-.drawer { position: absolute; right: 0; top: 0; height: 100%; width: min(440px, 100%); background: var(--card); padding: 16px; overflow: auto; }
+.drawer { position: absolute; right: 0; top: 132px; height: calc(100% - 132px); width: min(440px, 100%); background: var(--card); padding: 16px; overflow: auto; }
 .credit-total { font-size: 1.8rem; font-variant-numeric: tabular-nums; margin: 8px 0; }
 .thermo { height: 16px; background: #efe7d8; border-radius: 999px; overflow: hidden; }
 .thermo span { display: block; height: 100%; background: var(--forest); }
@@ -243,10 +245,22 @@ footer {
   .camera-toggle { width: 100%; }
 }
 
+.channel-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.channel-pills a { border: 1px solid var(--gold); color: var(--forest); border-radius: 999px; padding: 6px 12px; text-decoration: none; background: #fffdf8; }
+.upload-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; border-radius: 999px; }
+.upload-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.btn.danger-hover:hover { background: #f3e4e1; border-color: #7a3030; color: #7a3030; }
+.share-card { width: min(100%, 420px); height: auto; border-radius: 16px; border: 1px solid var(--gold); }
+.wix-preview { background: #f3f0ea; }
+.wix-chrome { background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.wix-bar { background: #173B2D; color: #F6F2E8; padding: 8px 12px; border-bottom: 1px solid var(--gold); font-size: 0.85rem; }
+#embed-live-preview { padding: 12px; min-height: 180px; }
+
 @media (max-width: 860px) {
   .inbox-grid { grid-template-columns: 1fr; }
   .grid-2, .fields { grid-template-columns: 1fr; }
   .topbar { align-items: flex-start; }
+  .drawer { top: 148px; height: calc(100% - 148px); }
 }
 @media (max-width: 767px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

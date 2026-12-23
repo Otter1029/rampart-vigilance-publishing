@@ -25,6 +25,8 @@ async function migratedDb() {
     "007_m3_square_sync_and_api.sql",
     "008_m4_customer_portal.sql",
     "009_m4_app_role_grants.sql",
+    "010_m5_website_social_embeds.sql",
+    "011_m5_channel_rls_writes.sql",
   ]) {
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
   }

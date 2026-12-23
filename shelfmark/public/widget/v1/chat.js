@@ -18,6 +18,8 @@
     .bubble { background: #fff; border: 1px solid #e2d8c8; border-radius: 12px; padding: 8px 10px; margin: 6px 0; }\
     .handoff button[type=submit] { background: #173B2D; color: #fff; border-color: #173B2D; }\
     .powered { color: #C59B27; font-size: 12px; text-align: center; padding: 6px; }\
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 8px 6px; }\
+    .pills a { color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 2px 8px; text-decoration: none; font-size: 12px; }\
     .log { flex: 1; overflow: auto; padding: 12px; }\
     .chips, form { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; }\
     button, input { font: inherit; }\
@@ -35,6 +37,7 @@
     <div class="log" aria-live="polite"></div>\
     <div class="chips"></div>\
     <form><input name="q" maxlength="500" placeholder="Ask about a book, hours, or a hold" /><button type="submit">Send</button></form>\
+    <div class="pills"></div>\
     <div class="powered">Powered by CypressBound</div>\
   </section>';
 
@@ -42,7 +45,7 @@
   var log = root.querySelector(".log");
   var chips = root.querySelector(".chips");
   var session = null;
-  var headers = { "content-type": "application/json", "x-cypressbound-public-key": key };
+  var headers = { "content-type": "application/json", "x-cypressbound-public-key": key, "x-cypressbound-embed-origin": location.origin };
 
   function say(text) {
     var p = document.createElement("p");
@@ -67,6 +70,17 @@
         button.onclick = function () { send(label); };
         chips.appendChild(button);
       });
+      fetch(origin + "/api/public/" + encodeURIComponent(slug) + "/embed/channels", { headers: headers }).then(function (res) { return res.json(); }).then(function (data) {
+        var pills = root.querySelector(".pills");
+        (data.channels || []).forEach(function (channel) {
+          var a = document.createElement("a");
+          a.href = channel.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = channel.label;
+          pills.appendChild(a);
+        });
+      }).catch(function () { /* Keep chat usable if channel pills cannot load. */ });
       return api("/api/public/" + encodeURIComponent(slug) + "/chat/sessions", {});
     }).then(function (opened) { session = opened; });
   }

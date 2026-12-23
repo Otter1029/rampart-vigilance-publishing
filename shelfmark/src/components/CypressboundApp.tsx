@@ -16,8 +16,13 @@ import { GuidedStoreSetup } from "./m3/onboarding/GuidedStoreSetup";
 import { MobileBottomNav } from "./m3/nav/MobileBottomNav";
 import { NudgesPanel } from "./m3/NudgesPanel";
 import { estimateOnlineNet } from "@/lib/buyback";
+import { QuickLaunchDrawer } from "./m5/QuickLaunchDrawer";
+import { WebsiteSocialsCard } from "./m5/WebsiteSocialsCard";
+import { EmbedStudioScreen } from "./m5/EmbedStudioScreen";
+import { ShareStudioScreen } from "./m5/ShareStudioScreen";
+import type { ShareKind } from "@/lib/social-share";
 
-type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "settings";
+type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "settings";
 
 type Store = {
   id: string;
@@ -174,6 +179,8 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   const [setupOpen, setSetupOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineBanner, setOfflineBanner] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
+  const [sharePreset, setSharePreset] = useState<{ kind: ShareKind; item?: { id: string; title: string; author: string | null } } | null>(null);
 
   const reload = useCallback(async (slug?: string) => {
     const query = slug || storeSlug ? `?store=${encodeURIComponent(slug || storeSlug)}` : "";
@@ -283,8 +290,18 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           <div className="viewer-meta">{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}</div>
           <div className="muted viewer-meta" style={{ color: "#d5e4db" }}>{boot ? `${boot.role.replaceAll("_", " ")} · Square ${boot.square.connected ? "connected" : "CSV ready"}` : ""}</div>
           <button className="btn customers-pin" type="button" onClick={() => setCustomerOpen(true)}>Customers</button>
+          <button className="btn customers-pin" type="button" onClick={() => setLinksOpen(true)}>Links</button>
           {boot?.viewer.simulated ? <span className="sandbox-pill">SANDBOX</span> : null}
-          {screen === "floor" ? <button className="btn" type="button" onClick={() => { setQuickStartOpen((value) => !value); setChecklistOpen(true); setSheetOpen(false); }}>? Quick Start</button> : null}
+          <button className="btn" type="button" onClick={() => {
+            if (screen === "floor") {
+              setQuickStartOpen((value) => !value);
+              setChecklistOpen(true);
+              setSheetOpen(false);
+              return;
+            }
+            setChecklistOpen(true);
+            setSheetOpen(true);
+          }}>? Quick Start</button>
           {boot && boot.stores.length > 1 ? (
             <select className="store-select" value={boot.store.slug} onChange={(event) => { setStoreSlug(event.target.value); void reload(event.target.value); }}>
               {boot.stores.map((store) => {
@@ -304,6 +321,8 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           ["inbox", inboxCount ? `Inbox (${inboxCount})` : "Inbox"],
           ["fundraiser", "Fundraiser"],
           ["chat", "Storefront chat"],
+          ["embeds", "Embeds"],
+          ["share", "Share"],
           ["settings", "Store settings"],
         ] as Array<[Screen, string]>).map(([id, label]) => (
           <button key={id} className={screen === id ? "active" : ""} type="button" onClick={() => openScreen(id)}>{label}</button>
@@ -351,17 +370,20 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           </div>
         ) : null}
         {boot && (screen === "floor" || screen === "trade") ? <FundraiserCounterStrip storeQuery={storeQuery} onOpenCustomer={() => setCustomerOpen(true)} /> : null}
-        {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={() => markChecklist({ floor_scan: true })} /> : null}
+        {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={() => markChecklist({ floor_scan: true })} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
         {boot && screen === "floor" ? <NudgesPanel storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} onChanged={() => { markChecklist({ trade_in: true }); reload(); }} onError={setError} /> : null}
         {boot && screen === "inbox" ? <InboxScreen storeQuery={storeQuery} onError={(value) => { markChecklist({ inbox_customer: true }); setError(value); }} /> : null}
         {boot && screen === "fundraiser" ? <FundraiserScreen storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "chat" ? <ChatPreviewScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
+        {boot && screen === "embeds" ? <EmbedStudioScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
+        {boot && screen === "share" ? <ShareStudioScreen storeQuery={storeQuery} storeName={boot.store.display_name} address={boot.store.address} preset={sharePreset} onError={setError} /> : null}
         {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} /> : null}
         {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
       </main>
       <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} onOpened={() => markChecklist({ inbox_customer: true })} />
+      <QuickLaunchDrawer open={linksOpen} storeQuery={storeQuery} onClose={() => setLinksOpen(false)} onError={setError} />
       <KerriCounterCheatSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
       {moreOpen ? (
         <div className="drawer-backdrop" onClick={() => setMoreOpen(false)}>
@@ -371,6 +393,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             <button className="btn" type="button" onClick={() => { openScreen("settings"); setMoreOpen(false); }}>Settings</button>
             <button className="btn" type="button" onClick={() => { openScreen("orders"); setMoreOpen(false); }}>Orders & requests</button>
             <button className="btn" type="button" onClick={() => { openScreen("chat"); setMoreOpen(false); }}>Storefront chat</button>
+            <button className="btn" type="button" onClick={() => { openScreen("embeds"); setMoreOpen(false); }}>Embeds</button>
+            <button className="btn" type="button" onClick={() => { openScreen("share"); setMoreOpen(false); }}>Share</button>
+            <button className="btn" type="button" onClick={() => { setLinksOpen(true); setMoreOpen(false); }}>Quick-Launch Links</button>
             <button className="btn" type="button" onClick={() => { setChecklistOpen(true); setSheetOpen(true); setMoreOpen(false); }}>? Quick Start / Cheat Sheet</button>
           </aside>
         </div>
@@ -418,7 +443,7 @@ function OnboardingScreen({ flagshipOpen, onDone }: { flagshipOpen: boolean; onD
   );
 }
 
-function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError, onScanned }: { storeId: string; storeQuery: string; operator: string; stats: Bootstrap["stats"]; onChanged: () => void; onError: (value: string) => void; onScanned: () => void }) {
+function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError, onScanned, onShare }: { storeId: string; storeQuery: string; operator: string; stats: Bootstrap["stats"]; onChanged: () => void; onError: (value: string) => void; onScanned: () => void; onShare: (kind: ShareKind, item: Item) => void }) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [q, setQ] = useState("");
@@ -626,6 +651,8 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
                 <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", 1)}>+1</button>
                 <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", -1)}>-1</button>
                 <button className="btn" type="button" onClick={() => void adjust(item.id, "sold")}>Mark sold</button>
+                <button className="btn" type="button" onClick={() => onShare("NEW_ARRIVAL", item)}>Share New Arrival</button>
+                <button className="btn" type="button" onClick={() => onShare("STAFF_PICK", item)}>Staff Pick</button>
               </div>
             </article>
           ))}
@@ -646,6 +673,8 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", 1)}>+1</button>
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", -1)}>-1</button>
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "sold")}>Mark sold</button>
+                  <button className="btn" type="button" onClick={() => onShare("NEW_ARRIVAL", item)}>Share New Arrival</button>
+                  <button className="btn" type="button" onClick={() => onShare("STAFF_PICK", item)}>Staff Pick</button>
                 </td>
               </tr>
             ))}
@@ -1102,6 +1131,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
 
   return (
     <div className="grid-2">
+      <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
       <section className="card">
         <h2>Store and Square</h2>
         <p className="muted">The app runs without Square credentials. CSV export stays available. Tokens are stored on the server and never shown back in full.</p>

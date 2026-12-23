@@ -94,9 +94,10 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
   }
 
   const localOrigins = process.env.NODE_ENV === "production" ? [] : ["http://localhost:43123", "http://127.0.0.1:43123"];
+  const publicOrigin = process.env.CYPRESSBOUND_PUBLIC_ORIGIN?.trim().replace(/\/$/, "") ?? "";
   const origins = store.is_flagship
-    ? [...localOrigins, "https://www.theprintedpage-ingram.com"]
-    : localOrigins;
+    ? [...localOrigins, "https://www.theprintedpage-ingram.com", ...(publicOrigin ? [publicOrigin] : [])]
+    : [...localOrigins, ...(publicOrigin ? [publicOrigin] : [])];
   const existing = await db.one<{ id: string; key_plain: string | null }>(
     `select id, key_plain from store_public_keys
       where store_id = $1 and is_active = true and revoked_at is null

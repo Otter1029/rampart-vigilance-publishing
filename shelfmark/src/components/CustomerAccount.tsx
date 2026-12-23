@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ChannelPills, type ChannelPill } from "./m5/ChannelPills";
 
 const GENRES = ["Fiction", "Mystery", "History", "Kids", "Westerns", "Classics"];
 const FORMATS = ["Hardcover", "Paperback", "Mass market"];
@@ -37,6 +38,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
   const [genres, setGenres] = useState<string[]>([]);
   const [formats, setFormats] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [channels, setChannels] = useState<ChannelPill[]>([]);
 
   const authHeaders = useMemo(() => ({
     "content-type": "application/json",
@@ -61,6 +63,13 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
       if (photo.ok) setAvatarUrl(URL.createObjectURL(await photo.blob()));
     }
   }
+
+  useEffect(() => {
+    fetch(`/api/public/${encodeURIComponent(storeSlug)}/channels`)
+      .then((response) => response.json())
+      .then((data: { channels?: ChannelPill[] }) => setChannels(data.channels ?? []))
+      .catch(() => undefined);
+  }, [storeSlug]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -105,6 +114,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         }}>Email me a sign-in link</button>
         {preview ? <p><a href={preview}>Open sandbox sign-in link</a></p> : null}
         <label className="field">Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+        <ChannelPills channels={channels} />
         <button className="btn" type="button" onClick={() => {
           fetch("/api/v1/customer/auth/password", {
             method: "POST",
@@ -137,20 +147,23 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img className="avatar" src={avatarUrl} alt="" referrerPolicy="no-referrer" />
       ) : null}
-      <label className="field">Profile photo
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          const body = new FormData();
-          body.set("photo", file);
-          fetch("/api/v1/customer/avatar", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, credentials: "include", body })
-            .then(async (response) => {
-              if (!response.ok) throw new Error("Use a JPEG, PNG, or WebP photo under 2 MB.");
-              await load();
-            })
-            .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not save the photo."));
-        }} />
-      </label>
+      <div className="upload-row">
+        <label className="btn primary upload-btn">
+          Upload profile photo
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const body = new FormData();
+            body.set("photo", file);
+            fetch("/api/v1/customer/avatar", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, credentials: "include", body })
+              .then(async (response) => {
+                if (!response.ok) throw new Error("Use a JPEG, PNG, or WebP photo under 2 MB.");
+                await load();
+              })
+              .catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not save the photo."));
+          }} />
+        </label>
+      </div>
       <section className="card">
         <h2>Store credit</h2>
         <p>Trade-in {money(profile.balances.TRADE_IN)}</p>
@@ -226,7 +239,13 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         }}>{profile.account.newsletter_opt_in ? "Unsubscribe" : "Opt in to the newsletter"}</button>
       </section>
       {notice ? <p className="banner">{notice}</p> : null}
-      <button className="btn" type="button" onClick={() => {
+      {channels.length > 0 ? (
+        <section className="card">
+          <h2>Website & socials</h2>
+          <ChannelPills channels={channels} />
+        </section>
+      ) : null}
+      <button className="btn danger-hover" type="button" onClick={() => {
         fetch("/api/v1/customer/me", { method: "DELETE", headers: authHeaders, credentials: "include" })
           .then(() => { setProfile(null); setToken(""); setNotice("Your account was deleted."); })
           .catch(() => setNotice("Could not delete the account."));

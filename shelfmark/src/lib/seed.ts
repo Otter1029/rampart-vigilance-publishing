@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "./db";
 import { seedMilestone2, seedMilestone2ForFlagship } from "./milestone2-seed";
+import { seedFlagshipChannels } from "./channels";
 
 let ready: Promise<void> | null = null;
 
@@ -26,6 +27,7 @@ export async function seedIfEmpty(): Promise<void> {
 
   await seedVendors(store.id);
   await seedMilestone2ForFlagship();
+  await seedFlagshipChannels(store.id);
   const others = await sql<{ id: string }>(`select id from stores where is_flagship = false`);
   for (const other of others) {
     await seedVendors(other.id);
