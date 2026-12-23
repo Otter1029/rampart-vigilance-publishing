@@ -3,6 +3,17 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { sql, sqlOne } from "./db";
 
 const TOLERANCE_SECONDS = 300;
+const STORE_ID_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function metadataStoreId(payload: Record<string, unknown>): { present: boolean; value: string; valid: boolean } {
+  const data = asRecord(payload.data);
+  const object = asRecord(data.object);
+  const metadata = asRecord(object.metadata);
+  if (typeof metadata.store_id !== "string" || metadata.store_id === "") {
+    return { present: false, value: "", valid: true };
+  }
+  return { present: true, value: metadata.store_id, valid: STORE_ID_UUID.test(metadata.store_id) };
+}
 
 export type StripeSignatureResult = { ok: true; timestamp: number } | { ok: false; reason: string };
 
@@ -59,6 +70,7 @@ async function storeIdForEvent(payload: Record<string, unknown>): Promise<string
   const metadata = asRecord(object.metadata);
   const storeId = typeof metadata.store_id === "string" ? metadata.store_id : "";
   if (storeId) {
+    if (!STORE_ID_UUID.test(storeId)) return null;
     const row = await sqlOne<{ id: string }>(`select id from stores where id = $1`, [storeId]);
     if (row) return row.id;
   }
@@ -89,6 +101,7 @@ export async function ingestBillingWebhook(rawBody: string, sandbox: boolean): P
   alreadyProcessed: boolean;
   status: "PROCESSED" | "IGNORED" | "FAILED";
   storeId: string | null;
+  invalidStoreId?: boolean;
 }> {
   let payload: Record<string, unknown> = {};
   try {
@@ -99,6 +112,10 @@ export async function ingestBillingWebhook(rawBody: string, sandbox: boolean): P
   const eventId = typeof payload.id === "string" ? payload.id : "";
   const eventType = typeof payload.type === "string" ? payload.type : "unknown";
   if (!eventId) return { alreadyProcessed: false, status: "FAILED", storeId: null };
+  const claimedStore = metadataStoreId(payload);
+  if (claimedStore.present && !claimedStore.valid) {
+    return { alreadyProcessed: false, status: "FAILED", storeId: null, invalidStoreId: true };
+  }
 
   const existing = await sqlOne<{ id: string }>(
     `select id from billing_webhook_events where stripe_event_id = $1`,

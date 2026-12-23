@@ -265,6 +265,56 @@ describe("milestone 9 saas onboarding and billing", () => {
     expect(bad.status).toBe(403);
   });
 
+  it("fails closed when the Stripe webhook secret is unset and leaves billing tables untouched", async () => {
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    await ensureStoreReady();
+    const before = {
+      subscriptions: await sqlOne<{ n: string }>(`select count(*)::text as n from store_subscriptions`),
+      invoices: await sqlOne<{ n: string }>(`select count(*)::text as n from subscription_invoices`),
+      events: await sqlOne<{ n: string }>(`select count(*)::text as n from billing_webhook_events`),
+    };
+    const { POST } = await import("../src/app/api/v1/webhooks/stripe/route");
+    const body = JSON.stringify({
+      id: "evt_m9_unsigned",
+      type: "invoice.paid",
+      data: { object: { id: "in_m9_unsigned", amount_paid: 1200, currency: "usd", metadata: {} } },
+    });
+    const response = await POST(new Request("http://127.0.0.1:43123/api/v1/webhooks/stripe", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "STRIPE_WEBHOOK_NOT_CONFIGURED" });
+    expect(await sqlOne<{ n: string }>(`select count(*)::text as n from store_subscriptions`)).toEqual(before.subscriptions);
+    expect(await sqlOne<{ n: string }>(`select count(*)::text as n from subscription_invoices`)).toEqual(before.invoices);
+    expect(await sqlOne<{ n: string }>(`select count(*)::text as n from billing_webhook_events`)).toEqual(before.events);
+    expect(await sqlOne(`select id from billing_webhook_events where stripe_event_id = 'evt_m9_unsigned'`)).toBeNull();
+    expect(await sqlOne(`select id from subscription_invoices where stripe_invoice_id = 'in_m9_unsigned'`)).toBeNull();
+  });
+
+  it("rejects a signed webhook whose metadata.store_id is not a UUID", async () => {
+    const secret = "whsec_test_m9_sandbox";
+    process.env.STRIPE_WEBHOOK_SECRET = secret;
+    await ensureStoreReady();
+    const body = JSON.stringify({
+      id: "evt_m9_bad_store",
+      type: "invoice.paid",
+      data: { object: { id: "in_m9_bad_store", amount_paid: 0, currency: "usd", metadata: { store_id: "not-a-uuid" } } },
+    });
+    const { POST } = await import("../src/app/api/v1/webhooks/stripe/route");
+    const response = await POST(new Request("http://127.0.0.1:43123/api/v1/webhooks/stripe", {
+      method: "POST",
+      headers: { "content-type": "application/json", "stripe-signature": signStripePayload(secret, body) },
+      body,
+    }));
+    expect(response.status).toBe(400);
+    expect(response.status).not.toBe(500);
+    expect(await response.json()).toEqual({ error: "INVALID_STORE_ID" });
+    expect(await sqlOne(`select id from billing_webhook_events where stripe_event_id = 'evt_m9_bad_store'`)).toBeNull();
+    expect(await sqlOne(`select id from subscription_invoices where stripe_invoice_id = 'in_m9_bad_store'`)).toBeNull();
+  });
+
   it("rejects spoofed X-Forwarded-Host and unverified Bearer CSRF bypasses", async () => {
     delete process.env.TRUST_PROXY;
     const spoofed = await requireSameOrigin(new Request("http://127.0.0.1:43123/api/catalog", {
