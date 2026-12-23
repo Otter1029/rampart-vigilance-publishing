@@ -1,5 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { readFile, readdir } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { normalizeFloorScan, withinCooldown } from "../src/lib/floor-scan";
@@ -13,6 +17,8 @@ import { hashRefreshToken, issueTokenPair, rotateRefreshToken } from "../src/lib
 import { ensureStoreReady } from "../src/lib/seed";
 import { sql, sqlOne } from "../src/lib/db";
 import { reconcileInventoryCount } from "../src/lib/square-recon";
+
+const execFileAsync = promisify(execFile);
 
 async function migratedDb() {
   const db = new PGlite();
@@ -119,7 +125,56 @@ describe("milestone 3 Square wizard", () => {
     expect(store.rows[0]?.coffee_bar_live).toBe(false);
     const taxes = await db.query(`select id from square_tax_mappings`);
     expect(taxes.rows).toHaveLength(0);
+    const policies = await db.query<{ tablename: string }>(
+      `select tablename from pg_policies
+        where schemaname = 'public'
+          and tablename = any($1)`,
+      [[
+        "floor_scan_events",
+        "square_tax_mappings",
+        "square_dry_runs",
+        "square_sync_runs",
+        "square_reconciliation_queue",
+        "auth_refresh_tokens",
+        "api_idempotency_keys",
+        "user_onboarding_state",
+        "account_deletion_requests",
+        "app_runtime_secrets",
+      ]],
+    );
+    expect(new Set(policies.rows.map((row) => row.tablename)).size).toBe(10);
+    const recon = await db.query<{ qual: string | null }>(
+      `select qual from pg_policies
+        where tablename = 'square_reconciliation_queue' and policyname = 'square_reconciliation_queue_tenant'`,
+    );
+    expect(recon.rows[0]?.qual ?? "").toContain("store_id IS NOT NULL");
   });
+
+  it("cold-starts concurrent seedIfEmpty calls with exactly one COF-DRIP-12 row", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cypressbound-cold-"));
+    try {
+      const { stdout, stderr } = await execFileAsync(
+        "node",
+        ["./node_modules/vite-node/vite-node.mjs", "tests/cold-start-seed.ts"],
+        {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            NODE_ENV: "production",
+            DATABASE_URL: "",
+            CURSOR_APP_ID: "",
+            VERCEL: "",
+            CYPRESSBOUND_PGLITE_DIR: dir,
+          },
+          timeout: 30000,
+        },
+      );
+      expect(stderr).not.toMatch(/duplicate key|catalog_items_store_id_sku_key/i);
+      expect(stdout).toContain("cold-start-ok");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30000);
 });
 
 describe("milestone 3 nudges and mobile API", () => {
@@ -211,6 +266,12 @@ describe("milestone 3 nudges and mobile API", () => {
       `select reason from square_reconciliation_queue where store_id is null and reason = 'UNMAPPED_LOCATION' order by detected_at desc limit 1`,
     );
     expect(dead?.reason).toBe("UNMAPPED_LOCATION");
+  });
+
+  it("keeps widget embed reads from widening allowed origins", async () => {
+    const route = await readFile("src/app/api/widget-embed/route.ts", "utf8");
+    expect(route).not.toContain("rememberAllowedOrigin");
+    expect(route).not.toMatch(/update\s+store_public_keys/i);
   });
 
   it("keeps browser dialogs out of the app source", async () => {

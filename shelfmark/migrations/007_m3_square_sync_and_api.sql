@@ -194,4 +194,83 @@ REVOKE ALL ON public.floor_scan_events, public.square_tax_mappings, public.squar
   public.api_idempotency_keys, public.user_onboarding_state, public.account_deletion_requests,
   public.app_runtime_secrets FROM anon;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.floor_scan_events, public.square_tax_mappings,
+  public.square_dry_runs, public.square_sync_runs, public.api_idempotency_keys,
+  public.user_onboarding_state TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.square_reconciliation_queue, public.account_deletion_requests
+  TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.floor_scan_events, public.square_tax_mappings,
+  public.square_dry_runs, public.square_sync_runs, public.api_idempotency_keys,
+  public.user_onboarding_state, public.auth_refresh_tokens, public.app_runtime_secrets TO service_role;
+
+DROP POLICY IF EXISTS floor_scan_events_tenant ON public.floor_scan_events;
+CREATE POLICY floor_scan_events_tenant ON public.floor_scan_events FOR ALL TO authenticated
+  USING (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid)
+  WITH CHECK (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid);
+
+DROP POLICY IF EXISTS square_tax_mappings_tenant ON public.square_tax_mappings;
+CREATE POLICY square_tax_mappings_tenant ON public.square_tax_mappings FOR ALL TO authenticated
+  USING (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid)
+  WITH CHECK (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid);
+
+DROP POLICY IF EXISTS square_dry_runs_tenant ON public.square_dry_runs;
+CREATE POLICY square_dry_runs_tenant ON public.square_dry_runs FOR ALL TO authenticated
+  USING (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid)
+  WITH CHECK (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid);
+
+DROP POLICY IF EXISTS square_sync_runs_tenant ON public.square_sync_runs;
+CREATE POLICY square_sync_runs_tenant ON public.square_sync_runs FOR ALL TO authenticated
+  USING (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid)
+  WITH CHECK (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid);
+
+DROP POLICY IF EXISTS api_idempotency_keys_tenant ON public.api_idempotency_keys;
+CREATE POLICY api_idempotency_keys_tenant ON public.api_idempotency_keys FOR ALL TO authenticated
+  USING (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid)
+  WITH CHECK (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid);
+
+DROP POLICY IF EXISTS user_onboarding_state_tenant ON public.user_onboarding_state;
+CREATE POLICY user_onboarding_state_tenant ON public.user_onboarding_state FOR ALL TO authenticated
+  USING (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid)
+  WITH CHECK (store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid);
+
+DROP POLICY IF EXISTS square_reconciliation_queue_tenant ON public.square_reconciliation_queue;
+CREATE POLICY square_reconciliation_queue_tenant ON public.square_reconciliation_queue FOR ALL TO authenticated
+  USING (
+    store_id IS NOT NULL
+    AND store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid
+  )
+  WITH CHECK (
+    store_id IS NOT NULL
+    AND store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid
+  );
+DROP POLICY IF EXISTS square_reconciliation_queue_service ON public.square_reconciliation_queue;
+CREATE POLICY square_reconciliation_queue_service ON public.square_reconciliation_queue FOR ALL TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS account_deletion_requests_tenant ON public.account_deletion_requests;
+CREATE POLICY account_deletion_requests_tenant ON public.account_deletion_requests FOR ALL TO authenticated
+  USING (
+    store_id IS NOT NULL
+    AND store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid
+  )
+  WITH CHECK (
+    store_id IS NOT NULL
+    AND store_id = NULLIF(current_setting('app.current_store_id', true), '')::uuid
+  );
+DROP POLICY IF EXISTS account_deletion_requests_service ON public.account_deletion_requests;
+CREATE POLICY account_deletion_requests_service ON public.account_deletion_requests FOR ALL TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS auth_refresh_tokens_service ON public.auth_refresh_tokens;
+CREATE POLICY auth_refresh_tokens_service ON public.auth_refresh_tokens FOR ALL TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS app_runtime_secrets_service ON public.app_runtime_secrets;
+CREATE POLICY app_runtime_secrets_service ON public.app_runtime_secrets FOR ALL TO service_role
+  USING (true)
+  WITH CHECK (true);
+
 -- © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

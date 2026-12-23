@@ -80,7 +80,11 @@ export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): P
 }
 
 async function startLocal(): Promise<PGlite> {
-  const db = new PGlite(process.env.NODE_ENV === "production" ? undefined : ".pglite");
+  const override = process.env.CYPRESSBOUND_PGLITE_DIR?.trim() ?? "";
+  const dataDir = override === "memory" || (override === "" && process.env.NODE_ENV === "production")
+    ? undefined
+    : (override || ".pglite");
+  const db = new PGlite(dataDir);
   try {
     await db.exec("create table if not exists schema_migrations (name text primary key)");
     const done = new Set(

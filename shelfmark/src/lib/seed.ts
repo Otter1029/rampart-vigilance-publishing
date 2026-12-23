@@ -12,7 +12,7 @@ export function ensureStoreReady(): Promise<void> {
   return ready;
 }
 
-async function seedIfEmpty(): Promise<void> {
+export async function seedIfEmpty(): Promise<void> {
   const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
   if (!store) return;
   await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
@@ -37,16 +37,6 @@ async function seedIfEmpty(): Promise<void> {
     [store.id],
   );
   const count = await sqlOne<{ n: string }>(`select count(*)::text as n from catalog_items where store_id = $1`, [store.id]);
-  if (!settings?.sample_cleared) {
-    await sql(
-      `insert into catalog_items (
-        store_id, item_type, sku, title, retail_price_cents, cost_cents, qty_on_hand, shelf_section, shelf_bin,
-        track_inventory_in_square, metadata_source, is_sample, notes
-      ) values ($1,'coffee_beverage','COF-DRIP-12','Sample · Drip Coffee',350,40,0,'COF','COF-01-A',false,'manual',true,'Sample data. Clear before the real floor scan.')
-      on conflict (store_id, sku) do nothing`,
-      [store.id],
-    );
-  }
   await sql(
     `insert into catalog_items (
       store_id, item_type, sku, title, retail_price_cents, qty_on_hand, shelf_section, shelf_bin,
@@ -159,13 +149,14 @@ async function seedIfEmpty(): Promise<void> {
         store_id, item_type, sku, isbn_13, upc, title, author, publisher, publication_year, binding,
         condition_grade, buyback_category, sticker_tier, square_pos_sku, shelf_section, shelf_bin,
         cost_cents, retail_price_cents, qty_on_hand, reorder_point, online_eligible, online_channels,
-        online_status, online_sku, estimated_online_net_cents, category, metadata_source, is_sample, notes
+        online_status, online_sku, estimated_online_net_cents, category, track_inventory_in_square, metadata_source, is_sample, notes
       ) values (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
         $11,$12,$13,$14,$15,$16,
         $17,$18,$19,$20,$21,$22,
-        $23,$24,$25,$26,'manual', true, 'Sample data. Clear before the real floor scan.'
-      )`,
+        $23,$24,$25,$26,$27,'manual', true, 'Sample data. Clear before the real floor scan.'
+      )
+      on conflict (store_id, sku) do nothing`,
       [
         store.id,
         item.item_type,
@@ -193,6 +184,7 @@ async function seedIfEmpty(): Promise<void> {
         item.online_sku ?? null,
         item.estimated_online_net_cents,
         item.category ?? null,
+        item.item_type !== "coffee_beverage",
       ],
     );
   }

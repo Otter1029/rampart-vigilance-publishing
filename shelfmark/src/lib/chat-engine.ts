@@ -73,19 +73,6 @@ export async function authorizePublicKey(storeSlug: string, key: string, origin:
   return row;
 }
 
-export async function rememberAllowedOrigin(storeId: string, origin: string | null): Promise<void> {
-  if (!origin) return;
-  await sql(
-    `update store_public_keys
-        set allowed_origins = (
-          select coalesce(array_agg(distinct value), '{}')
-            from unnest(allowed_origins || ARRAY[$2]::text[]) as value
-        )
-      where store_id = $1 and is_active = true and revoked_at is null`,
-    [storeId, origin],
-  );
-}
-
 export function publicKeyFrom(request: Request): string {
   return request.headers.get(BRAND.publicKeyHeader)?.trim() || new URL(request.url).searchParams.get("key")?.trim() || "";
 }
