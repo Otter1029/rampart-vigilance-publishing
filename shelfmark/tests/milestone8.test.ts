@@ -15,6 +15,9 @@ import {
 import { ensureStoreReady } from "../src/lib/seed";
 import { sql, sqlOne } from "../src/lib/db";
 import { clearTenantContext } from "../src/lib/tenant-context";
+import { mutationGuard } from "../src/lib/request-guard";
+import { canWriteReorder } from "../src/lib/intelligence-access";
+import { csvEscape } from "../src/lib/money";
 
 async function migratedDb() {
   const db = new PGlite();
@@ -177,6 +180,50 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
     expect(csv).toContain("'-Bad");
     expect(csv).toContain("'\tTab");
     expect(csv).toContain("'\rReturn");
+    const spaced = ingramDraftPoCsv([
+      { isbn: "9780306809422", qty: 1, title: "  =CMD()", vendor: "  +Ingram", estUnitCostCents: 400 },
+      { isbn: "9780061120084", qty: 1, title: "\t@SUM(A1)", vendor: "  -Bad", estUnitCostCents: 300 },
+    ]);
+    expect(spaced).toContain("'  =CMD()");
+    expect(spaced).toContain("'  +Ingram");
+    expect(spaced).toContain("'\t@SUM(A1)");
+    expect(spaced).toContain("'  -Bad");
+    expect(csvEscape("  =1+1")).toBe("'  =1+1");
+  });
+
+  it("rejects cross-origin Origin headers without Sec-Fetch-Site on state-changing routes", () => {
+    const paths: Array<[string, string]> = [
+      ["POST", "/api/v1/staff/intelligence/refresh"],
+      ["POST", "/api/v1/staff/intelligence/markdowns"],
+      ["PATCH", "/api/v1/staff/intelligence/pricing/11111111-1111-4111-8111-111111111111"],
+      ["POST", "/api/catalog"],
+    ];
+    for (const [method, path] of paths) {
+      const blocked = mutationGuard(new Request(`http://127.0.0.1:43123${path}`, {
+        method,
+        headers: {
+          "content-type": "application/json",
+          origin: "https://evil.example",
+          host: "127.0.0.1:43123",
+        },
+        body: "{}",
+      }));
+      expect(blocked?.status).toBe(403);
+    }
+    const allowed = mutationGuard(new Request("http://127.0.0.1:43123/api/v1/staff/intelligence/refresh", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://127.0.0.1:43123",
+        host: "127.0.0.1:43123",
+      },
+      body: "{}",
+    }));
+    expect(allowed).toBeNull();
+    expect(canWriteReorder("OWNER")).toBe(true);
+    expect(canWriteReorder("CO_OWNER_MANAGER")).toBe(true);
+    expect(canWriteReorder("STAFF")).toBe(true);
+    expect(canWriteReorder("CLERK")).toBe(false);
   });
 
   it("accepts a pricing recommendation atomically and rejects a price under the margin floor", async () => {

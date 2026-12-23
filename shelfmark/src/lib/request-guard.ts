@@ -3,14 +3,48 @@ import { corsOriginAllowed } from "./api-cors";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+function firstHeader(request: Request, name: string): string {
+  return request.headers.get(name)?.split(",")[0]?.trim() ?? "";
+}
+
+function requestSelfOrigin(request: Request): string | null {
+  const url = new URL(request.url);
+  const host = firstHeader(request, "x-forwarded-host") || firstHeader(request, "host") || url.host;
+  const proto = firstHeader(request, "x-forwarded-proto") || url.protocol.replace(":", "");
+  if (!host || !proto) return null;
+  return `${proto}://${host}`;
+}
+
+function configuredAllowedOrigins(): string[] {
+  return (process.env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
+function originAllowed(request: Request, origin: string): boolean {
+  if (!origin || origin === "null") return false;
+  const self = requestSelfOrigin(request);
+  if (self && origin === self) return true;
+  if (configuredAllowedOrigins().includes(origin)) return true;
+  return corsOriginAllowed(origin);
+}
+
 export function requireSameOrigin(request: Request): boolean {
   if (request.headers.get("authorization")?.toLowerCase().startsWith("bearer ")) return true;
+  const origin = request.headers.get("origin")?.trim() ?? "";
+  if (origin) return originAllowed(request, origin);
   const site = request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
   if (site === "same-origin" || site === "none") return true;
-  const origin = request.headers.get("origin")?.trim() ?? "";
-  if (origin && origin !== "null" && corsOriginAllowed(origin)) return true;
   if (site) return false;
-  return Boolean(origin && origin !== "null");
+  const referer = request.headers.get("referer");
+  if (!referer) return false;
+  try {
+    const self = requestSelfOrigin(request);
+    return Boolean(self && new URL(referer).origin === self);
+  } catch {
+    return false;
+  }
 }
 
 function jsonContentType(request: Request): boolean {

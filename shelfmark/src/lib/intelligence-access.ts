@@ -13,6 +13,17 @@ export function requireIntelligenceManager(session: StaffStoreSession): Response
   return null;
 }
 
+export function canWriteReorder(role: string): boolean {
+  return role === "OWNER" || role === "CO_OWNER_MANAGER" || role === "STAFF";
+}
+
+export function requireReorderWriter(session: StaffStoreSession): Response | null {
+  if (!canWriteReorder(session.role)) {
+    return json({ error: "Only an owner, manager, or staff member can update reorder suggestions." }, 403);
+  }
+  return null;
+}
+
 export function allowIntelligenceRefresh(storeId: string): boolean {
   return takeRateLimit(`intelligence-refresh:${storeId}`, 8, Date.now(), 60_000);
 }

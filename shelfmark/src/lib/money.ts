@@ -21,7 +21,7 @@ function neutralizeFormula(value: string | number | null | undefined): string {
   if (typeof value === "number") return String(value);
   const text = value === null || value === undefined ? "" : String(value);
   if (/^-?\d+(\.\d+)?$/.test(text)) return text;
-  if (/^[=+\-@\t\r]/.test(text)) return `'${text}`;
+  if (/^\s*[=+\-@\t\r]/.test(text)) return `'${text}`;
   return text;
 }
 

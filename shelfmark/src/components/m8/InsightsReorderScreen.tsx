@@ -52,6 +52,7 @@ export function InsightsReorderScreen({
   onError: (value: string) => void;
 }) {
   const canManage = role === "OWNER" || role === "CO_OWNER_MANAGER";
+  const canWriteReorder = canManage || role === "STAFF";
   const [tab, setTab] = useState<Tab>("pricing");
   const [pricing, setPricing] = useState<PricingRow[]>([]);
   const [reorders, setReorders] = useState<ReorderRow[]>([]);
@@ -179,7 +180,7 @@ export function InsightsReorderScreen({
               </div>
               <p>Order {row.suggested_order_qty} · {row.on_hand_qty} on hand{row.isbn_13 ? ` · ${row.isbn_13}` : ""}</p>
               <p className="why"><strong>Why?</strong> {row.rationale}</p>
-              <div className="toolbar">
+              {canWriteReorder ? <div className="toolbar">
                 <button className="btn primary" type="button" onClick={() => {
                   fetch(`/api/v1/staff/intelligence/reorders/${row.id}?${storeQuery}`, {
                     method: "PATCH",
@@ -202,7 +203,7 @@ export function InsightsReorderScreen({
                     await load();
                   }).catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not dismiss that reorder."));
                 }}>Dismiss</button>
-              </div>
+              </div> : null}
             </article>
           ))}
         </div>
