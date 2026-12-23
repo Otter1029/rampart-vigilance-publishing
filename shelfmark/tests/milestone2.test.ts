@@ -474,10 +474,28 @@ describe("idempotency, rate limits, and store seeding", () => {
     expect(key?.key_hash).toBe(hashPublicKey(body.publicKey!));
   });
 
-  it("requires a chat secret outside local preview and keeps the embed origin live", () => {
-    expect(chatSessionSecret({ NODE_ENV: "development" })).toBe("cypressbound-local-chat");
-    expect(() => chatSessionSecret({ NODE_ENV: "production" })).toThrow(/CHAT_SESSION_SECRET/);
-    expect(chatSessionSecret({ NODE_ENV: "production", CHAT_SESSION_SECRET: "live-secret" })).toBe("live-secret");
+  it("derives chat and unsubscribe signing keys without hardcoded fallbacks", async () => {
+    const { deriveSigningKey } = await import("../src/lib/secrets");
+    const { unsubscribeToken } = await import("../src/lib/customer-auth");
+    const devChat = chatSessionSecret({ NODE_ENV: "development" });
+    expect(devChat).toHaveLength(64);
+    expect(devChat).toBe(chatSessionSecret({ NODE_ENV: "development" }));
+    expect(() => chatSessionSecret({ NODE_ENV: "production" })).toThrow(/CYPRESSBOUND_SECRETS_KEY/);
+    const production = {
+      NODE_ENV: "production" as const,
+      CYPRESSBOUND_SECRETS_KEY: "11".repeat(32),
+    };
+    const chatKey = chatSessionSecret(production);
+    const unsubKey = deriveSigningKey("cypressbound:newsletter-unsubscribe:v1", production);
+    expect(chatKey).toHaveLength(64);
+    expect(unsubKey).toHaveLength(64);
+    expect(chatKey).not.toBe(unsubKey);
+    expect(chatSessionSecret(production)).toBe(chatKey);
+    const previous = process.env.CYPRESSBOUND_SECRETS_KEY;
+    process.env.CYPRESSBOUND_SECRETS_KEY = production.CYPRESSBOUND_SECRETS_KEY;
+    expect(unsubscribeToken("store-1", "reader@example.com")).toHaveLength(43);
+    if (previous === undefined) delete process.env.CYPRESSBOUND_SECRETS_KEY;
+    else process.env.CYPRESSBOUND_SECRETS_KEY = previous;
     const request = new Request("https://books.example/chat", { headers: { host: "books.example", "x-forwarded-proto": "https" } });
     expect(embedOrigin(request)).toBe("https://books.example");
     expect(snippetForOrigin('<script async src="http://127.0.0.1:43123/widget/v1/chat.js"></script>', "https://books.example"))

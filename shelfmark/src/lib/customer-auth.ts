@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCb, ti
 import { promisify } from "node:util";
 import { sql, sqlOne } from "./db";
 import { customerJwtSecret } from "./api-auth";
+import { deriveSigningKey } from "./secrets";
 import { setTenantContext } from "./tenant-context";
 
 const scrypt = promisify(scryptCb);
@@ -136,7 +137,7 @@ export function devLinksEnabled(): boolean {
 }
 
 export function unsubscribeToken(storeId: string, email: string): string {
-  const secret = process.env.CYPRESSBOUND_JWT_SECRET?.trim() || "cypressbound-local-unsub";
+  const secret = deriveSigningKey("cypressbound:newsletter-unsubscribe:v1");
   return createHmac("sha256", secret).update(`${storeId}|${email}`).digest("base64url");
 }
 

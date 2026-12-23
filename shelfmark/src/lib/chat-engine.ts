@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql, sqlOne } from "./db";
 import { normalizeScan } from "./isbn";
 import { FLAGSHIP_REWARD_TIERS } from "./loyalty-math";
@@ -8,6 +8,7 @@ import { createInquiry } from "./crm";
 import { BRAND } from "./brand";
 import { hashPublicKey } from "./contact";
 import { allocateCode, yymm } from "./inventory";
+import { deriveSigningKey } from "./secrets";
 
 export type ChatSession = {
   sid: string;
@@ -17,27 +18,12 @@ export type ChatSession = {
   exp: number;
 };
 
-const chatFallback = globalThis as unknown as { cypressChatSecret?: string };
-
 export function chatSessionSecret(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = env.CHAT_SESSION_SECRET?.trim();
-  if (configured) return configured;
-  const localPreview = env.NODE_ENV !== "production" && !(env.DATABASE_URL ?? "").trim();
-  if (localPreview) return "cypressbound-local-chat";
-  if (env.NODE_ENV !== "production" || env.CYPRESSBOUND_SANDBOX === "1") {
-    chatFallback.cypressChatSecret ??= randomBytes(32).toString("hex");
-    return chatFallback.cypressChatSecret;
-  }
-  throw new Error("CHAT_SESSION_SECRET is required outside local preview.");
+  return deriveSigningKey("cypressbound:chat-session:v1", env);
 }
 
 function secret(): string {
-  try {
-    return chatSessionSecret();
-  } catch {
-    chatFallback.cypressChatSecret ??= randomBytes(32).toString("hex");
-    return chatFallback.cypressChatSecret;
-  }
+  return chatSessionSecret();
 }
 
 export function signSession(session: ChatSession): string {
