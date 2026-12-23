@@ -172,11 +172,12 @@ const REQUEST_LABEL: Record<string, string> = {
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string; onboarding?: boolean; flagshipOpen?: boolean };
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string; onboarding?: boolean; flagshipOpen?: boolean; canClaimFlagship?: boolean };
   if (!response.ok) {
-    const error = new Error(data.error || `Request failed (${response.status})`) as Error & { onboarding?: boolean; flagshipOpen?: boolean };
+    const error = new Error(data.error || `Request failed (${response.status})`) as Error & { onboarding?: boolean; flagshipOpen?: boolean; canClaimFlagship?: boolean };
     error.onboarding = data.onboarding;
     error.flagshipOpen = data.flagshipOpen;
+    error.canClaimFlagship = data.canClaimFlagship;
     throw error;
   }
   return data;
@@ -189,7 +190,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   const [boot, setBoot] = useState<Bootstrap | null>(null);
   const [error, setError] = useState("");
   const [storeSlug, setStoreSlug] = useState("");
-  const [onboarding, setOnboarding] = useState<{ flagshipOpen: boolean } | null>(null);
+  const [onboarding, setOnboarding] = useState<{ flagshipOpen: boolean; canClaimFlagship: boolean } | null>(null);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
   const [checklist, setChecklist] = useState<ChecklistState>({});
@@ -209,9 +210,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       setOnboarding(null);
       setError("");
     } catch (err) {
-      const failure = err as Error & { onboarding?: boolean; flagshipOpen?: boolean };
+      const failure = err as Error & { onboarding?: boolean; flagshipOpen?: boolean; canClaimFlagship?: boolean };
       if (failure.onboarding) {
-        setOnboarding({ flagshipOpen: Boolean(failure.flagshipOpen) });
+        setOnboarding({ flagshipOpen: Boolean(failure.flagshipOpen), canClaimFlagship: Boolean(failure.canClaimFlagship) });
         setBoot(null);
         setError("");
         return;
@@ -304,7 +305,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   }, [boot, storeQuery, screen]);
 
   if (onboarding) {
-    return <OnboardingScreen flagshipOpen={onboarding.flagshipOpen} onDone={() => reload()} />;
+    return <OnboardingScreen flagshipOpen={onboarding.flagshipOpen} canClaimFlagship={onboarding.canClaimFlagship} onDone={() => reload()} />;
   }
 
   return (
@@ -444,18 +445,19 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   );
 }
 
-function OnboardingScreen({ flagshipOpen, onDone }: { flagshipOpen: boolean; onDone: () => void }) {
+function OnboardingScreen({ flagshipOpen, canClaimFlagship, onDone }: { flagshipOpen: boolean; canClaimFlagship: boolean; onDone: () => void }) {
   const [form, setForm] = useState({ display_name: "", slug: "", address: "" });
   const [error, setError] = useState("");
+  const claimOpen = flagshipOpen && canClaimFlagship;
   return (
     <div className="shell">
       <header className="topbar"><div className="brand"><strong>{BRAND.displayName}</strong><span>Create a store to continue</span></div></header>
       <main>
         <section className="card">
           <h2>Create store</h2>
-          <p className="muted">This account is not a member of any store. Create a new store, or claim the flagship only if it has no owner yet.</p>
+          <p className="muted">{claimOpen ? "This account is not a member of any store. Create a new store, or claim the flagship only if it has no owner yet." : "This account is not a member of any store. Create a new store to continue."}</p>
           {error ? <div className="banner">{error}</div> : null}
-          {flagshipOpen ? (
+          {claimOpen ? (
             <button className="btn primary" type="button" onClick={() => {
               api("/api/onboarding", { method: "POST", body: JSON.stringify({ action: "claim-flagship" }) })
                 .then(onDone)

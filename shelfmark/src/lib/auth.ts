@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
+import { canClaimFlagship } from "./flagship-owners";
 import { ensureStoreReady } from "./seed";
 import { setTenantContext } from "./tenant-context";
 
@@ -61,6 +62,7 @@ export async function requireSession(request: Request, storeSlug?: string | null
     return jsonError("No store membership. Create a store to continue.", 403, {
       onboarding: true,
       flagshipOpen: Number(flagship?.members ?? 0) === 0,
+      canClaimFlagship: canClaimFlagship(identity.email),
     });
   }
 

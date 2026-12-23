@@ -6,6 +6,7 @@ import { json, readJson, text } from "@/lib/http";
 import { seedMilestone2 } from "@/lib/milestone2-seed";
 import { ensureStoreReady, seedVendors } from "@/lib/seed";
 import { seedStoreBranding } from "@/lib/branding";
+import { canClaimFlagship } from "@/lib/flagship-owners";
 import { setTenantContext } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
   return json({
     member: Boolean(membership),
     flagshipOpen: Number(flagship?.members ?? 0) === 0,
+    canClaimFlagship: canClaimFlagship(identity.email),
     viewer: identity.name || "Signed in",
   });
 }
@@ -33,17 +35,16 @@ export async function POST(request: Request) {
   if (identity instanceof Response) return identity;
   await ensureStoreReady();
   if (identity.stage === "preview") return json({ error: "Preview is read-only." }, 403);
-  const existing = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, [identity.sub]);
-  if (existing) return json({ error: "This account already belongs to a store." }, 409);
 
   const body = await readJson(request);
   const action = text(body.action) || "create";
+  const existing = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, [identity.sub]);
 
   if (action === "claim-flagship") {
-    const allow = (process.env.CYPRESSBOUND_FLAGSHIP_OWNER_SUBS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
-    if (allow.length > 0 && !allow.includes(identity.sub)) {
+    if (!canClaimFlagship(identity.email)) {
       return json({ error: "This account cannot claim the flagship store." }, 403);
     }
+    if (existing) return json({ error: "This account already belongs to a store." }, 409);
     const claimed = await withTransaction(async (query) => {
       await query(`select pg_advisory_xact_lock(805847716)`);
       const flagship = (await query<{ id: string }>(`select id from stores where is_flagship = true limit 1 for update`))[0];
@@ -59,6 +60,8 @@ export async function POST(request: Request) {
     if ("error" in claimed) return json({ error: claimed.error }, claimed.status);
     return json({ ok: true, claimed: "flagship" });
   }
+
+  if (existing) return json({ error: "This account already belongs to a store." }, 409);
 
   const display = text(body.display_name);
   const slug = text(body.slug).toLowerCase();
