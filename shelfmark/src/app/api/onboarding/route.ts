@@ -8,6 +8,7 @@ import { provisionNewStore } from "@/lib/tenant-provision";
 import { normalizeHex } from "@/lib/branding";
 import { clearTenantContext } from "@/lib/tenant-context";
 import { resolveStoreWebAddress } from "@/lib/store-web-address";
+import { localDevIdentity } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,9 @@ function signInRequired(viewerName = ""): Response {
 export async function GET(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
+  if (identity.simulated && !localDevIdentity()) {
+    return json({ error: "Sign in with a verified store account." }, 401);
+  }
   await ensureStoreReady();
   const viewerEmail = signedInEmail(identity.email);
   const viewerName = (identity.name ?? "").trim();
@@ -47,6 +51,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
+  if (identity.simulated && !localDevIdentity()) {
+    return json({ error: "Sign in with a verified store account." }, 401);
+  }
   await ensureStoreReady();
   if (identity.stage === "preview") return json({ error: "Preview is read-only." }, 403);
   const viewerEmail = signedInEmail(identity.email);

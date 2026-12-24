@@ -102,7 +102,7 @@ export async function withSession(
   );
 }
 
-function localDevIdentity(): boolean {
+export function localDevIdentity(): boolean {
   return process.env.NODE_ENV !== "production" && !(process.env.CURSOR_APP_ID ?? "").trim() && !(process.env.VERCEL ?? "").trim();
 }
 

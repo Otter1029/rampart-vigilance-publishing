@@ -13,12 +13,18 @@ const previous = {
   CURSOR_APP_ID: process.env.CURSOR_APP_ID,
   VERCEL: process.env.VERCEL,
   FLAGSHIP_OWNER_EMAILS: process.env.FLAGSHIP_OWNER_EMAILS,
+  NODE_ENV: process.env.NODE_ENV,
 };
 
 function restoreEnv(name: keyof typeof previous) {
   const value = previous[name];
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
+  if (value === undefined) delete (process.env as Record<string, string | undefined>)[name];
+  else (process.env as Record<string, string | undefined>)[name] = value;
+}
+
+function setNodeEnv(value: string | undefined) {
+  if (value === undefined) delete (process.env as Record<string, string | undefined>).NODE_ENV;
+  else (process.env as Record<string, string | undefined>).NODE_ENV = value;
 }
 
 afterEach(async () => {
@@ -27,6 +33,7 @@ afterEach(async () => {
   restoreEnv("CURSOR_APP_ID");
   restoreEnv("VERCEL");
   restoreEnv("FLAGSHIP_OWNER_EMAILS");
+  restoreEnv("NODE_ENV");
   clearTenantContext();
   await ensureStoreReady();
   const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
@@ -228,6 +235,37 @@ describe("P0 live fixes", () => {
 
     if (flagship) {
       await sql(`delete from store_memberships where user_sub = $1`, ["user:dev"]);
+    }
+  });
+
+  it("rejects simulated headerless onboarding in production without CURSOR_APP_ID or VERCEL", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    delete process.env.CURSOR_APP_ID;
+    delete process.env.VERCEL;
+    setNodeEnv("production");
+    try {
+      const { GET, POST } = await import("../src/app/api/onboarding/route");
+      const loaded = await GET(new Request("http://127.0.0.1:43123/api/onboarding"));
+      expect(loaded.status).toBe(401);
+      const loadedBody = await loaded.json() as { error?: string; canClaimFlagship?: boolean; viewerEmail?: string };
+      expect(loadedBody.error).toBe("Sign in with a verified store account.");
+      expect(loadedBody.canClaimFlagship).toBeUndefined();
+      expect(loadedBody.viewerEmail).toBeUndefined();
+      expect(JSON.stringify(loadedBody)).not.toContain("DEV_VIEWER");
+      expect(JSON.stringify(loadedBody)).not.toContain("dev@example.com");
+
+      const created = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "claim-flagship" }),
+      }));
+      expect(created.status).toBe(401);
+      const createdBody = await created.json() as { error?: string; canClaimFlagship?: boolean };
+      expect(createdBody.error).toBe("Sign in with a verified store account.");
+      expect(createdBody.canClaimFlagship).toBeUndefined();
+      expect(created.status).not.toBe(200);
+    } finally {
+      setNodeEnv(previousNodeEnv);
     }
   });
 });

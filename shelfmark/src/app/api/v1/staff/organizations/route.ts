@@ -54,10 +54,10 @@ export async function POST(request: Request) {
     const orgName = text(body.org_name) || session.displayName;
     const slug = (text(body.slug) || session.storeSlug).toLowerCase();
     if (!orgName || !/^[a-z0-9-]+$/.test(slug)) {
-      return json({ error: "Store group name and slug are required." }, 400);
+      return json({ error: "Store group name and web address are required." }, 400);
     }
     const taken = await sqlOne<{ taken: boolean }>(`select app_private.organization_slug_taken($1) as taken`, [slug]);
-    if (taken?.taken) return json({ error: "That store group slug is already in use." }, 409);
+    if (taken?.taken) return json({ error: "That store group web address is already in use." }, 409);
     const organizationId = randomUUID();
     await sql(
       `insert into store_organizations (id, org_name, slug, owner_sub, shared_loyalty_enabled)
