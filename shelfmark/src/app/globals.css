@@ -437,6 +437,8 @@ footer {
 .field-invalid { border-color: #9b3b2f !important; }
 .field-error { color: #9b3b2f; font-size: 0.9rem; }
 .po-detail-status { margin: 8px 0; font-weight: 700; }
+.po-line-table th, .po-line-table td { white-space: nowrap; }
+.po-line-table td:first-child { white-space: normal; }
 .po-row, .special-actions, .special-order-list li { max-width: 100%; }
 .po-row { flex-wrap: wrap; }
 @media (max-width: 420px) {

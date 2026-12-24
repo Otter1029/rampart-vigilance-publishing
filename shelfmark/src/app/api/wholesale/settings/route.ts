@@ -51,7 +51,13 @@ export async function PATCH(request: Request) {
         partners: publicPartnerLinks(settings),
       });
     } catch (error) {
-      return json({ error: error instanceof Error ? error.message : "Could not save those links." }, errorStatus(error, 400));
+      const field = error && typeof error === "object" && "field" in error && (error.field === "bookshop" || error.field === "librofm")
+        ? error.field
+        : undefined;
+      return json({
+        error: error instanceof Error ? error.message : "Could not save those links.",
+        ...(field ? { field } : {}),
+      }, errorStatus(error, 400));
     }
   });
 }

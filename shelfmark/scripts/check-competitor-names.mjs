@@ -36,6 +36,7 @@ const partnerLinkFiles = [
   "partner-url.ts",
   "PartnerLinksCard.tsx",
   "m13-polish.test.ts",
+  "m13-polish-2.test.ts",
   "PartnerOrderButtons.tsx",
   "search.js",
   "milestone13.test.ts",

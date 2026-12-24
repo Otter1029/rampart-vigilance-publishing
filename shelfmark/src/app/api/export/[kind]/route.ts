@@ -58,24 +58,7 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
                 coalesce(so.order_number, w.request_id) as request_id
            from purchase_order_lines l
            left join customer_wishlists w on w.store_id = l.store_id and w.id = l.wishlist_id
-           left join lateral (
-             select order_number
-               from special_orders
-              where store_id = l.store_id
-                and po_id = l.purchase_order_id
-                and (
-                  isbn_13 = l.isbn_13
-                  or (
-                    l.catalog_item_id is not null
-                    and isbn_13 = (
-                      select isbn_13 from catalog_items
-                       where store_id = l.store_id and id = l.catalog_item_id
-                    )
-                  )
-                )
-              order by created_at
-              limit 1
-           ) so on true
+           left join special_orders so on so.store_id = l.store_id and so.id = l.special_order_id
            left join lateral (
              select retail_price_cents, cost_cents
                from catalog_items

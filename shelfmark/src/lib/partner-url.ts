@@ -1,7 +1,20 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 
-function bad(message: string): never {
-  throw Object.assign(new Error(message), { status: 400 });
+export type PartnerLinkField = "bookshop" | "librofm";
+
+export function partnerLinkField(host: "bookshop.org" | "libro.fm"): PartnerLinkField {
+  return host === "bookshop.org" ? "bookshop" : "librofm";
+}
+
+export function partnerErrorsForField(field: unknown, message: string) {
+  return {
+    bookshop: field === "bookshop" ? message : "",
+    libro: field === "librofm" ? message : "",
+  };
+}
+
+function bad(message: string, field: PartnerLinkField): never {
+  throw Object.assign(new Error(message), { status: 400, field });
 }
 
 export function partnerUrlError(value: unknown, host: "bookshop.org" | "libro.fm"): string {
@@ -26,7 +39,7 @@ export function partnerUrlError(value: unknown, host: "bookshop.org" | "libro.fm
 
 export function normalizePartnerUrl(value: unknown, host: "bookshop.org" | "libro.fm"): string | null {
   const error = partnerUrlError(value, host);
-  if (error) bad(error);
+  if (error) bad(error, partnerLinkField(host));
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") return null;
   const raw = value.trim();

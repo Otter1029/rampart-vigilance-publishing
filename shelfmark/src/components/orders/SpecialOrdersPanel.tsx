@@ -3,6 +3,7 @@
 
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { completeIsbnEntry } from "@/lib/isbn";
+import { isbnBoxTitleError } from "@/lib/isbn-intake";
 import { specialOrderActions } from "@/lib/order-labels";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -40,7 +41,6 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELLED: "Cancelled",
 };
 
-const ISBN_TITLE_MESSAGE = "Enter the book title — we moved that ISBN into the ISBN box.";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await csrfFetch(path, { ...init, cache: "no-store", headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
@@ -109,7 +109,7 @@ export function SpecialOrdersPanel({
     });
   }, [load, onError, refreshKey]);
 
-  async function fillFromIsbn(raw: string) {
+  async function fillFromIsbn(raw: string, source: "title" | "isbn") {
     const entry = completeIsbnEntry(raw);
     if (!entry) return;
     const requestId = ++lookupSeq.current;
@@ -125,6 +125,7 @@ export function SpecialOrdersPanel({
       if (requestId !== lookupSeq.current) return;
       setForm((current) => {
         if (!stillCurrent(current)) return current;
+        setTitleError(isbnBoxTitleError({ source, title: current.title, catalogTitle: data.title }));
         return {
           ...current,
           isbn_13: data.isbn_13,
@@ -132,23 +133,20 @@ export function SpecialOrdersPanel({
           author: current.author || data.author || "",
         };
       });
-      if (!data.title) setTitleError(ISBN_TITLE_MESSAGE);
-      else setTitleError("");
     } catch {
       if (requestId !== lookupSeq.current) return;
       setForm((current) => {
         if (!stillCurrent(current)) return current;
+        setTitleError(isbnBoxTitleError({ source, title: current.title, catalogTitle: null }));
         return { ...current, isbn_13: raw.replace(/[^0-9Xx]/g, ""), title: looksLikeIsbn(current.title) ? "" : current.title };
       });
-      setTitleError(ISBN_TITLE_MESSAGE);
     }
   }
 
   async function save() {
     if (looksLikeIsbn(form.title) || !form.title.trim()) {
       if (looksLikeIsbn(form.title)) {
-        await fillFromIsbn(form.title);
-        setTitleError(ISBN_TITLE_MESSAGE);
+        await fillFromIsbn(form.title, "title");
       } else {
         setTitleError("Enter the book title.");
       }
@@ -208,7 +206,7 @@ export function SpecialOrdersPanel({
               lookupSeq.current += 1;
               if (finishedIsbn13(value)) {
                 setForm({ ...form, title: "", isbn_13: value });
-                void fillFromIsbn(value);
+                void fillFromIsbn(value, "title");
                 return;
               }
               setForm({ ...form, title: value });
@@ -217,7 +215,7 @@ export function SpecialOrdersPanel({
               const value = event.target.value;
               if (!looksLikeIsbn(value)) return;
               setForm((current) => ({ ...current, title: "", isbn_13: value }));
-              void fillFromIsbn(value);
+              void fillFromIsbn(value, "title");
             }}
           />
           {titleError ? <span className="field-error">{titleError}</span> : null}
@@ -226,7 +224,7 @@ export function SpecialOrdersPanel({
           <input
             value={form.isbn_13}
             onChange={(event) => { lookupSeq.current += 1; setForm({ ...form, isbn_13: event.target.value }); }}
-            onBlur={(event) => { void fillFromIsbn(event.target.value); }}
+            onBlur={(event) => { void fillFromIsbn(event.target.value, "isbn"); }}
           />
         </label>
         <label className="field">Author<input value={form.author} onChange={(event) => setForm({ ...form, author: event.target.value })} /></label>

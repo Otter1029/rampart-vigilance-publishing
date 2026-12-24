@@ -2,7 +2,7 @@
 "use client";
 
 import { csrfFetch } from "@/lib/csrf-fetch";
-import { partnerUrlError } from "@/lib/partner-url";
+import { partnerErrorsForField, partnerUrlError } from "@/lib/partner-url";
 import { useEffect, useRef, useState } from "react";
 
 export function PartnerLinksCard({
@@ -55,12 +55,16 @@ export function PartnerLinksCard({
           libro_fm_url: libro,
         }),
       });
-      const data = await response.json().catch(() => ({})) as { error?: string };
+      const data = await response.json().catch(() => ({})) as { error?: string; field?: string };
       if (!response.ok) {
         const message = data.error || "Could not save those links.";
-        if (/bookshop/i.test(message) || /https/i.test(message)) setBookshopError(message);
-        else if (/libro/i.test(message)) setLibroError(message);
-        else onError(message);
+        const placed = partnerErrorsForField(data.field, message);
+        if (placed.bookshop || placed.libro) {
+          setBookshopError(placed.bookshop);
+          setLibroError(placed.libro);
+        } else {
+          onError(message);
+        }
         return;
       }
       setNotice("Partner links saved.");

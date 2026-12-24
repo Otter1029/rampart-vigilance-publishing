@@ -176,17 +176,27 @@ async function loadOrder(storeId: string, id: string) {
   return row;
 }
 
+const SPECIAL_ORDER_NEXT: Record<SpecialOrderStatus, SpecialOrderStatus[]> = {
+  REQUESTED: ["ORDERED", "ARRIVED", "CANCELLED"],
+  ORDERED: ["ARRIVED", "CANCELLED"],
+  ARRIVED: ["READY_FOR_PICKUP", "CANCELLED"],
+  READY_FOR_PICKUP: ["PICKED_UP", "CANCELLED"],
+  PICKED_UP: [],
+  CANCELLED: [],
+};
+
 export async function updateSpecialOrderStatus(storeId: string, id: string, status: SpecialOrderStatus) {
   const current = await loadOrder(storeId, id);
-  const from = String(current.status).toUpperCase();
-  if (from === "CANCELLED" && status !== "CANCELLED") {
+  const from = String(current.status).toUpperCase() as SpecialOrderStatus;
+  if (from === status) return publicSpecialOrder(current);
+  if (from === "PICKED_UP") {
+    throw Object.assign(new Error("A picked-up order stays picked up."), { status: 400 });
+  }
+  if (from === "CANCELLED") {
     throw Object.assign(new Error("A cancelled order stays cancelled."), { status: 400 });
   }
-  if (status === "ARRIVED" && from !== "REQUESTED" && from !== "ORDERED" && from !== "ARRIVED") {
-    throw Object.assign(new Error("Mark a requested or ordered book as arrived."), { status: 400 });
-  }
-  if (status === "PICKED_UP" && from !== "READY_FOR_PICKUP" && from !== "PICKED_UP") {
-    throw Object.assign(new Error("Mark the book picked up after the customer has been told it is ready."), { status: 400 });
+  if (!SPECIAL_ORDER_NEXT[from]?.includes(status)) {
+    throw Object.assign(new Error("That special order cannot move back to an earlier step."), { status: 400 });
   }
   const row = await sqlOne<SpecialOrder>(
     `update special_orders
@@ -274,11 +284,11 @@ export async function addSpecialOrderToWholesale(storeId: string, id: string) {
   const wholesaleCents = catalog?.cost_cents ?? (listCents == null ? null : Math.round(listCents * 0.6));
   await sql(
     `insert into purchase_order_lines (
-       store_id, purchase_order_id, line_no, isbn_13, description, qty_ordered, unit_list_cents, est_wholesale_cents, discount_code, discount_pct, returnable_flag, catalog_item_id
+       store_id, purchase_order_id, line_no, isbn_13, description, qty_ordered, unit_list_cents, est_wholesale_cents, discount_code, discount_pct, returnable_flag, catalog_item_id, special_order_id
      ) values ($1,$2,$3,$4,$5,$6,$7,$8,'REG',40,true,(
        select id from catalog_items where store_id = $1 and archived_at is null and isbn_13 = $4 order by updated_at desc limit 1
-     ))`,
-    [storeId, po!.id, Number(count?.n ?? 0) + 1, order.isbn_13, order.title, order.qty, listCents, wholesaleCents],
+     ),$9)`,
+    [storeId, po!.id, Number(count?.n ?? 0) + 1, order.isbn_13, order.title, order.qty, listCents, wholesaleCents, order.id],
   );
   const updated = await sqlOne<SpecialOrder>(
     `update special_orders set status = 'ORDERED', po_id = $3, updated_at = now()

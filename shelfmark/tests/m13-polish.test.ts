@@ -272,9 +272,11 @@ describe("milestone 13 polish regressions", () => {
     expect(missingBody.title).toBeNull();
 
     const panel = await readFile(path.join(SRC, "components/orders/SpecialOrdersPanel.tsx"), "utf8");
+    const intake = await readFile(path.join(SRC, "lib/isbn-intake.ts"), "utf8");
     expect(panel).toContain("Book title");
     expect(panel).toContain("ISBN (optional)");
-    expect(panel).toContain(ISBN_TITLE_MESSAGE);
+    expect(intake).toContain(ISBN_TITLE_MESSAGE);
+    expect(panel).toContain("isbnBoxTitleError");
     expect(panel).toContain("finishedIsbn13");
     expect(panel).toContain("completeIsbnEntry");
     expect(panel).not.toContain("Book ISBN or title");

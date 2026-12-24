@@ -1391,8 +1391,8 @@ function OrdersScreen({ storeQuery, role, onChanged, onError }: { storeQuery: st
                 <button className="btn" type="button" onClick={() => void run({ action: "submit", purchase_order_id: selected })}>Mark submitted</button>
                 <a className="btn secondary" href={`/api/export/ingram?${storeQuery}&po=${selected}`}>Ingram CSV</a>
               </div>
-              <table>
-                <thead><tr><th>Line</th><th>Ordered</th><th>Received</th><th></th></tr></thead>
+              <table className="po-line-table">
+                <thead><tr><th>Line</th><th title="Ordered" aria-label="Ordered">Ord.</th><th title="Received" aria-label="Received">Rcvd.</th><th></th></tr></thead>
                 <tbody>
                   {selectedLines.map((line) => (
                     <tr key={line.id}>
