@@ -31,7 +31,7 @@ async function applyTenantContext(query: (text: string, params?: unknown[]) => P
   await query(`select set_config('app.current_user_sub', $1, true)`, [tenant.userSub]);
   await query(`select set_config('app.current_store_id', $1, true)`, [tenant.storeId ?? ""]);
   await query(`select set_config('app.current_role', $1, true)`, [tenant.role ?? ""]);
-  if (tenant.storeId && tenant.role && (await cypressboundAppRoleExists(query))) {
+  if (await cypressboundAppRoleExists(query)) {
     await query("set local role cypressbound_app");
   }
 }

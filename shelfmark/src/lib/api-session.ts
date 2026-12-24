@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { ensureStoreReady } from "./seed";
+import { resolveRequestIdentity } from "./staff-auth";
 import { apiFail, csrfOk, jsonContentType } from "./api-v1";
 import { runWithTenant } from "./tenant-context";
 import { verifyAccessToken } from "./api-auth";
@@ -39,13 +39,12 @@ export async function requireApiSession(
     stage = claims.stage || "production";
     via = "bearer";
   } else {
-    const identity = await requireIdentity(request);
+    const identity = await resolveRequestIdentity(request);
     if (identity instanceof Response) return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a CypressBound store account.");
-    const verified = identity as VerifiedIdentity;
-    sub = verified.sub;
-    name = verified.name || verified.sub;
-    stage = verified.stage;
-    simulated = verified.simulated;
+    sub = identity.sub;
+    name = identity.name || identity.sub;
+    stage = identity.stage;
+    simulated = identity.simulated;
   }
 
   if (simulated && (process.env.NODE_ENV === "production" || process.env.CURSOR_APP_ID || process.env.VERCEL)) {

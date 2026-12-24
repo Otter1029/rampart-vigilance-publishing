@@ -28,6 +28,7 @@ import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
 import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
 import { OnboardingWizard } from "./m9/OnboardingWizard";
 import { SignInGate } from "./SignInGate";
+import { StaffManagementCard } from "./StaffManagementCard";
 import { storeWebAddressFromName } from "@/lib/store-web-address";
 import { PlanBillingScreen } from "./m9/PlanBillingScreen";
 import { MultiLocationScreen } from "./m10/MultiLocationScreen";
@@ -468,6 +469,12 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           }}>Switch clerk</button>
           <button className="btn customers-pin" type="button" onClick={() => setCustomerOpen(true)}>Customers</button>
           <button className="btn customers-pin" type="button" onClick={() => setLinksOpen(true)}>Links</button>
+          <button className="btn" type="button" onClick={() => {
+            void csrfFetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(() => {
+              setBoot(null);
+              setSignedOut(true);
+            }).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not sign out."));
+          }}>Sign out</button>
           {boot?.viewer.simulated ? <span className="sandbox-pill">SANDBOX</span> : null}
           <button className="btn" type="button" onClick={() => {
             if (screen === "floor") {
@@ -1493,6 +1500,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
     <div className="grid-2">
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <MobileHardwareSettingsCard storeQuery={storeQuery} role={boot.role} storeId={boot.store.id} onError={onError} />
+      <StaffManagementCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
       <PartnerLinksCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <IntegrationsCutoverCard storeQuery={storeQuery} role={boot.role} onError={onError} />

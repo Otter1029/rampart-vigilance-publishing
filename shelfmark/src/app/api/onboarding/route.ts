@@ -1,5 +1,4 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { requireIdentity } from "../../../../cursor/identity";
 import { sqlOne, withTransaction } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { ensureStoreReady } from "@/lib/seed";
@@ -8,7 +7,7 @@ import { provisionNewStore } from "@/lib/tenant-provision";
 import { normalizeHex } from "@/lib/branding";
 import { clearTenantContext, runWithTenant } from "@/lib/tenant-context";
 import { resolveStoreWebAddress } from "@/lib/store-web-address";
-import { localDevIdentity } from "@/lib/auth";
+import { ensureOwnerStaffAccount, resolveRequestIdentity } from "@/lib/staff-auth";
 import { claimFlagshipStore, flagshipIsOpen, flagshipStoreStatus, storeWebAddressTaken } from "@/lib/onboarding-flagship";
 import { mutationGuard } from "@/lib/request-guard";
 
@@ -24,12 +23,9 @@ function signInRequired(viewerName = ""): Response {
 }
 
 export async function GET(request: Request) {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
-  if (identity.simulated && !localDevIdentity()) {
-    return json({ error: "Sign in with a verified store account." }, 401);
-  }
   await ensureStoreReady();
+  const identity = await resolveRequestIdentity(request);
+  if (identity instanceof Response) return identity;
   const viewerEmail = signedInEmail(identity.email);
   const viewerName = (identity.name ?? "").trim();
   if (!viewerEmail) return signInRequired(viewerName);
@@ -48,14 +44,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const identity = await requireIdentity(request);
+  await ensureStoreReady();
+  const identity = await resolveRequestIdentity(request);
   if (identity instanceof Response) return identity;
-  if (identity.simulated && !localDevIdentity()) {
-    return json({ error: "Sign in with a verified store account." }, 401);
-  }
   const blocked = await mutationGuard(request);
   if (blocked) return blocked;
-  await ensureStoreReady();
   if (identity.stage === "preview") return json({ error: "Preview is read-only." }, 403);
   const viewerEmail = signedInEmail(identity.email);
   if (!viewerEmail) return signInRequired((identity.name ?? "").trim());
@@ -74,7 +67,10 @@ export async function POST(request: Request) {
       const claimed = await withTransaction(async (query) => {
         return claimFlagshipStore(query, identity.sub, identity.name || null);
       });
-      if (claimed === "ok") return json({ ok: true, claimed: "flagship" });
+      if (claimed === "ok") {
+        await ensureOwnerStaffAccount();
+        return json({ ok: true, claimed: "flagship" });
+      }
       if (claimed === "already_member") return json({ error: "This account already belongs to a store." }, 409);
       if (claimed === "already_claimed") {
         return json({ error: "The flagship store already has an owner. Ask that owner to add you." }, 403);

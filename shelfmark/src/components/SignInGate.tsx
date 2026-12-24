@@ -1,9 +1,53 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { useState } from "react";
 import { BRAND } from "@/lib/brand";
+import { csrfFetch } from "@/lib/csrf-fetch";
 
 export function SignInGate() {
+  const [mode, setMode] = useState<"signin" | "forgot">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      if (mode === "forgot") {
+        const response = await csrfFetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await response.json().catch(() => ({})) as { error?: string; message?: string };
+        if (!response.ok) {
+          setError(data.error || "Could not send a reset link.");
+          return;
+        }
+        setMessage(data.message || "If that email has a CypressBound account, we sent a reset link.");
+        return;
+      }
+      const response = await csrfFetch("/api/auth/sign-in", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) {
+        setError(data.error || "That email or password did not match.");
+        return;
+      }
+      window.location.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="shell gate-shell">
       <header className="topbar">
@@ -15,18 +59,38 @@ export function SignInGate() {
       <main className="gate-main">
         <section className="card gate-card">
           <p className="eyebrow">Welcome</p>
-          <h1>Sign in to CypressBound</h1>
+          <h1>{mode === "forgot" ? "Forgot password?" : "Sign in to CypressBound"}</h1>
           <p>
-            Bookstore accounts require sign-in before you can open an existing shop or create a new store.
-            Use the account that belongs to your bookstore team.
+            {mode === "forgot"
+              ? "Enter the staff email for this store. If it matches an account, we send a reset link."
+              : "Use the email and password for your bookstore staff account."}
           </p>
-          <button className="btn primary gate-primary" type="button" onClick={() => window.location.reload()}>
-            Sign in
-          </button>
+          <div className="fields">
+            <label className="field span">Email
+              <input value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
+            </label>
+            {mode === "signin" ? (
+              <label className="field span">Password
+                <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+              </label>
+            ) : null}
+          </div>
+          {error ? <p className="field-error">{error}</p> : null}
+          {message ? <p className="banner match" role="status">{message}</p> : null}
+          <div className="gate-actions">
+            <button className="btn primary gate-primary" type="button" disabled={busy} onClick={() => { void submit(); }}>
+              {mode === "forgot" ? "Send reset link" : "Sign in"}
+            </button>
+            <button className="btn" type="button" onClick={() => { setMode(mode === "forgot" ? "signin" : "forgot"); setError(""); setMessage(""); setEmail(""); setPassword(""); }}>
+              {mode === "forgot" ? "Back to sign in" : "Forgot password?"}
+            </button>
+          </div>
         </section>
       </main>
-      <footer>© 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.</footer>
+      <footer className="gate-footer">
+        <span>The Printed Page</span>
+        <span>610 Highway 39, Unit B, Ingram, TX 78025</span>
+      </footer>
     </div>
   );
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

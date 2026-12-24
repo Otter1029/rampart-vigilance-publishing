@@ -293,7 +293,12 @@ footer {
 .gate-card { width: min(560px, 100%); background: #fffdf8; border-color: #C59B27; box-shadow: 0 10px 30px rgba(20, 54, 40, 0.08); }
 .gate-card h1 { color: #143628; }
 .gate-card p { line-height: 1.5; }
-.gate-primary { margin-top: 8px; background: #173B2D; border-color: #173B2D; min-height: 44px; padding: 10px 22px; }
+.gate-primary { margin-top: 0; background: #173B2D; border-color: #173B2D; min-height: 44px; padding: 10px 22px; }
+.gate-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.gate-actions .btn { min-height: 44px; }
+.gate-footer { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 12px 18px 18px; line-height: 1.4; }
+.staff-management-card ul { margin: 12px 0; padding-left: 18px; display: grid; gap: 8px; }
+.staff-management-card .field.span { margin-top: 8px; }
 .signed-in-as { margin: 0 0 4px; font-weight: 700; color: #143628; }
 .signed-in-name { margin: 0 0 12px; }
 .welcome-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 16px 0; }

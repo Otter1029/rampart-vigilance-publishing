@@ -1,9 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { canIdentityClaimFlagship, signedInEmail } from "./flagship-owners";
 import { flagshipIsOpen, flagshipStoreStatus } from "./onboarding-flagship";
 import { ensureStoreReady } from "./seed";
+import { resolveRequestIdentity, type RequestIdentity } from "./staff-auth";
 import { runWithTenant } from "./tenant-context";
 
 export type StoreRow = {
@@ -21,7 +21,7 @@ export type StoreRow = {
 };
 
 export type Session = {
-  identity: VerifiedIdentity;
+  identity: RequestIdentity;
   store: StoreRow;
   role: string;
   stores: StoreRow[];
@@ -35,12 +35,9 @@ const STORE_SELECT = `s.id, s.slug, s.display_name, s.legal_entity_name, s.squar
             s.tax_rate_bps, s.square_tax_name, s.address, s.timezone, s.is_flagship`;
 
 export async function requireSession(request: Request, storeSlug?: string | null): Promise<Session | Response> {
-  const identity = await requireIdentity(request);
-  if (identity instanceof Response) return identity;
-  if (identity.simulated && !localDevIdentity()) {
-    return jsonError("Sign in with a verified store account.", 401);
-  }
   await ensureStoreReady();
+  const identity = await resolveRequestIdentity(request);
+  if (identity instanceof Response) return identity;
   const viewerEmail = signedInEmail(identity.email);
   const viewerName = (identity.name ?? "").trim();
 

@@ -4,6 +4,7 @@ import { seedMilestone2, seedMilestone2ForFlagship } from "./milestone2-seed";
 import { seedFlagshipChannels } from "./channels";
 import { seedFlagshipBranding, seedStoreBranding } from "./branding";
 import { defaultBuybackRules } from "./buyback-matrix";
+import { ensureOwnerStaffAccount } from "./staff-auth";
 
 const FLAGSHIP_ONBOARDING_STEPS = [
   "store_profile",
@@ -26,6 +27,7 @@ export function ensureStoreReady(): Promise<void> {
 export async function seedIfEmpty(): Promise<void> {
   const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
   if (!store) return;
+  await ensureOwnerStaffAccount();
   await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
   await sql(
     `update stores
@@ -330,5 +332,9 @@ export async function restoreSampleData(storeId: string): Promise<void> {
     [storeId],
   );
   await sql(`update catalog_items set track_inventory_in_square = false where store_id = $1 and sku = 'COF-DRIP-12'`, [storeId]);
+}
+
+export async function linkPrintedPageOwner(): Promise<void> {
+  await ensureOwnerStaffAccount();
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
