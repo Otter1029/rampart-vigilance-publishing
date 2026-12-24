@@ -30,8 +30,8 @@ export function NudgesPanel({ storeQuery, onError }: { storeQuery: string; onErr
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ catalog_item_id: nudge.catalog_item_id }),
-              }).catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not add the draft PO."));
-            }}>Add to DRAFT PO</button>
+              }).catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not add the draft order."));
+            }}>Add to draft order</button>
           ) : null}
         </div>
       ))}

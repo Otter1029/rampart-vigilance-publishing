@@ -66,8 +66,23 @@ export async function authorizePublicKey(storeSlug: string, key: string, origin:
     [hashPublicKey(key), storeSlug],
   );
   if (!row) return null;
-  if (!row.allowed_origins.includes(origin)) return null;
+  if (!widgetOriginAllowed(origin, row.allowed_origins)) return null;
   return row;
+}
+
+const FIRST_PARTY_WIDGET_ORIGINS = new Set([
+  "https://cypressbound.apps.grok.bot",
+  "https://cypressbound.com",
+  "https://www.cypressbound.com",
+]);
+
+export function widgetOriginAllowed(origin: string, allowedOrigins: string[]): boolean {
+  if (allowedOrigins.includes(origin)) return true;
+  if (FIRST_PARTY_WIDGET_ORIGINS.has(origin)) return true;
+  const publicOrigin = process.env.CYPRESSBOUND_PUBLIC_ORIGIN?.trim().replace(/\/$/, "") ?? "";
+  if (publicOrigin && origin === publicOrigin) return true;
+  if (process.env.NODE_ENV !== "production" && (origin === "http://localhost:43123" || origin === "http://127.0.0.1:43123")) return true;
+  return false;
 }
 
 export function publicKeyFrom(request: Request): string {

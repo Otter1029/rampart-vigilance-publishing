@@ -60,7 +60,7 @@ export function BrandingSettingsCard({
   return (
     <section className="card branding-card">
       <h2>White-label branding</h2>
-      <p className="muted">Set the store name, logo, and colors used on the customer portal, website embeds, receipts, share cards, and the staff header. Ink on the surface and button text must stay at WCAG 2.1 AA 4.5:1 or higher.</p>
+      <p className="muted">Set the store name, logo, and colors used on the customer portal, website embeds, receipts, share cards, and the staff header. Ink on the surface and button text must stay high-contrast and easy to read.</p>
       <div className="fields">
         <label className="field">Display name<input value={form.display_name} disabled={!canWrite} onChange={(event) => setForm({ ...form, display_name: event.target.value })} /></label>
         <label className="field">Tagline<input value={form.tagline ?? ""} disabled={!canWrite} onChange={(event) => setForm({ ...form, tagline: event.target.value })} /></label>
@@ -71,8 +71,8 @@ export function BrandingSettingsCard({
         <label className="field span">Receipt footer<input value={form.receipt_footer ?? ""} disabled={!canWrite} onChange={(event) => setForm({ ...form, receipt_footer: event.target.value })} /></label>
       </div>
       <div className="contrast-live" aria-live="polite">
-        <p>Ink on surface: <strong>{contrast ? contrast.inkOnSurface.toFixed(2) : "—"}:1</strong> {contrast && contrast.inkOnSurface >= 4.5 ? "AA pass" : "needs 4.5:1"}</p>
-        <p>Button text on primary: <strong>{contrast ? contrast.buttonOnPrimary.toFixed(2) : "—"}:1</strong> · auto {contrast?.buttonText === "#FFFFFF" ? "white" : "ink"} {contrast && contrast.buttonOnPrimary >= 4.5 ? "AA pass" : "needs 4.5:1"}</p>
+        <p>Ink on surface: <strong>{contrast ? contrast.inkOnSurface.toFixed(2) : "—"}:1</strong> {contrast && contrast.inkOnSurface >= 4.5 ? "High-contrast readable colors" : "Needs stronger contrast"}</p>
+        <p>Button text on primary: <strong>{contrast ? contrast.buttonOnPrimary.toFixed(2) : "—"}:1</strong> · auto {contrast?.buttonText === "#FFFFFF" ? "white" : "ink"} {contrast && contrast.buttonOnPrimary >= 4.5 ? "High-contrast readable colors" : "Needs stronger contrast"}</p>
         <div className="brand-swatch" style={{ background: form.surface_hex, color: form.ink_hex, borderColor: form.accent_hex }}>
           <span style={{ background: form.primary_hex, color: contrast?.buttonText || "#fff" }}>Sample button</span>
           The Printed Page preview

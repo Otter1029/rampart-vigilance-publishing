@@ -82,15 +82,15 @@ export function CatalogImportExportCard({
   return (
     <section className="card import-export-card">
       <h2>Bulk CSV import and marketplace exports</h2>
-      <p className="muted">Dry-run the Dec 30 inventory file first. Marketplace files keep the $8.00 net floor, one-channel routing, and formula-safe cells.</p>
+      <p className="muted">Preview the Dec 30 inventory file first. Marketplace files keep the $8.00 net floor, one-channel routing, and spreadsheet-safe columns.</p>
       <label className="field span">Catalog CSV<textarea value={csv} onChange={(event) => setCsv(event.target.value)} rows={6} /></label>
       <div className="toolbar">
-        <button className="btn" type="button" onClick={() => void runImport(true)}>Dry-run preview</button>
-        <button className="btn primary" type="button" onClick={() => void runImport(false)}>Commit idempotent upsert</button>
+        <button className="btn" type="button" onClick={() => void runImport(true)}>Preview changes first</button>
+        <button className="btn primary" type="button" onClick={() => void runImport(false)}>Save catalog changes</button>
       </div>
       {preview ? (
         <div className="import-report">
-          <p>{preview.dry_run ? "Dry-run" : "Committed"} · insert {preview.summary?.insert ?? preview.inserted ?? 0} · update {preview.summary?.update ?? preview.updated ?? 0} · skip {preview.summary?.skip ?? preview.skipped ?? 0}</p>
+          <p>{preview.dry_run ? "Preview" : "Saved"} · insert {preview.summary?.insert ?? preview.inserted ?? 0} · update {preview.summary?.update ?? preview.updated ?? 0} · skip {preview.summary?.skip ?? preview.skipped ?? 0}</p>
           {(preview.preview ?? []).slice(0, 8).map((row) => (
             <p key={`${row.line}-${row.sku}`} className="muted">Line {row.line}: {row.action} · {row.title || "untitled"}{row.errors.length ? ` · ${row.errors.join(" ")}` : ""}</p>
           ))}

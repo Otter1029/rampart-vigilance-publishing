@@ -135,9 +135,6 @@ export class MobileHardwareBridge {
     } catch {
       // Fall through to the browser print dialog.
     }
-    if (typeof window !== "undefined" && typeof window.print === "function") {
-      window.print();
-    }
     return { mode: "browser" };
   }
 

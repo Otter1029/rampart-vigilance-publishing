@@ -60,7 +60,7 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
   return (
     <section className="card">
       <h2>Square live sync wizard</h2>
-      <p className="muted">Sandbox is the default. Nothing writes to Square until you approve a dry-run. Sample rows stay in the store.</p>
+      <p className="muted">Sandbox is the default. Nothing writes to Square until you approve a preview. Sample rows stay in the store.</p>
       <p><span className="pill pill-approved">{environment}</span> Step {step} of 4</p>
       {step === 1 ? (
         <div>
@@ -101,8 +101,8 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
           <button className="btn primary" type="button" onClick={() => {
             v1<Preview>(`/api/v1/square/sync/dry-run`, storeId, { method: "POST", body: JSON.stringify({ environment: "SANDBOX" }) })
               .then(setPreview)
-              .catch((error: unknown) => onError(error instanceof Error ? error.message : "Dry-run failed."));
-          }}>Preview dry-run</button>
+              .catch((error: unknown) => onError(error instanceof Error ? error.message : "Preview failed."));
+          }}>Preview changes first</button>
           {preview ? (
             <div>
               <div className="stats">
@@ -130,7 +130,7 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
               </div>
               <button className="btn" type="button" onClick={() => setStep(4)}>Review approval</button>
             </div>
-          ) : <p className="muted">Run the dry-run to see creates, updates, excluded samples, and drink tracking.</p>}
+          ) : <p className="muted">Run the preview to see creates, updates, excluded samples, and drink tracking.</p>}
         </div>
       ) : null}
       {step === 4 ? (

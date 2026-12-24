@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 type Studio = {
   storeSlug: string;
+  role?: string;
   publicKey: string | null;
   origin: string;
   snippets: { search: string; fundraiser: string; portal: string } | null;
@@ -22,7 +23,7 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
       .then((res) => res.json())
       .then((data: Studio) => {
         const live = window.location.origin;
-        if (live.startsWith("https://") && /127\.0\.0\.1|localhost/.test(data.origin)) {
+        if (live && data.origin && data.origin !== live) {
           const rewrite = (value: string) => value.replaceAll(data.origin, live);
           setStudio({
             ...data,
@@ -66,7 +67,9 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
     };
   }, [kind, storeSlug, studio?.publicKey]);
 
-  const snippet = studio?.snippets?.[kind] ?? "Ask an owner or manager to copy the embed. Clerks can preview the widgets here.";
+  const owner = studio?.role === "OWNER" || studio?.role === "CO_OWNER_MANAGER";
+  const snippet = studio?.snippets?.[kind]
+    ?? (owner ? "The embed code could not be loaded. Refresh this page and try again." : "Ask an owner or manager to copy the embed. Clerks can preview the widgets here.");
 
   return (
     <div className="grid-2">

@@ -7,9 +7,13 @@ import { barcodeSvg, labelSheetHtml, type LabelItem } from "@/lib/barcode-svg";
 
 export function BarcodeLabelCard({
   storeQuery,
+  focusItem,
+  refreshKey = 0,
   onError,
 }: {
   storeQuery: string;
+  focusItem?: LabelItem | null;
+  refreshKey?: number;
   onError: (value: string) => void;
 }) {
   const [items, setItems] = useState<LabelItem[]>([]);
@@ -21,10 +25,12 @@ export function BarcodeLabelCard({
       .then((data: { items?: Array<LabelItem & { is_sample?: boolean }> }) => {
         const rows = data.items ?? [];
         const live = rows.filter((item) => !item.is_sample);
-        setItems((live.length ? live : rows).slice(0, 30));
+        const pool = live.length ? live : rows;
+        const focused = focusItem ? [focusItem, ...pool.filter((item) => item.sku !== focusItem.sku)] : pool;
+        setItems(focused.slice(0, 30));
       })
       .catch(() => onError("Could not load titles for barcode labels."));
-  }, [onError, storeQuery]);
+  }, [focusItem, onError, refreshKey, storeQuery]);
 
   function printLabels() {
     const sheet = window.open("", "cypressbound-labels");

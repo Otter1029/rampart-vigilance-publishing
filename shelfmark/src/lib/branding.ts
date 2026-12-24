@@ -121,7 +121,7 @@ export function normalizeHex(value: string, fallback: string): string | null {
 export function assertThemeSafe(input: { primary_hex: string; surface_hex: string; ink_hex: string }): ReturnType<typeof evaluateThemeContrast> {
   const report = evaluateThemeContrast(input);
   if (!report.passes) {
-    throw new Error("Ink on the surface and button text on the primary color must both meet WCAG 2.1 AA 4.5:1.");
+    throw new Error("Ink on the surface and button text on the primary color must both use high-contrast readable colors.");
   }
   return report;
 }

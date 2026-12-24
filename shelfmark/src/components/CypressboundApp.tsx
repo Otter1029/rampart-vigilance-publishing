@@ -240,6 +240,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   const [clerkSwitchOpen, setClerkSwitchOpen] = useState(false);
   const [counterClerk, setCounterClerk] = useState("");
   const [sharePreset, setSharePreset] = useState<{ kind: ShareKind; item?: { id: string; title: string; author: string | null } } | null>(null);
+  const [labelItem, setLabelItem] = useState<{ sku: string; isbn_13: string | null; title: string; condition_grade: string | null; shelf_bin: string | null; retail_price_cents: number | null } | null>(null);
+  const [labelTick, setLabelTick] = useState(0);
+  const [floorNotice, setFloorNotice] = useState("");
 
   const reload = useCallback(async (slug?: string) => {
     const query = slug || storeSlug ? `?store=${encodeURIComponent(slug || storeSlug)}` : "";
@@ -291,9 +294,14 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
     }
   }, [storeSlug]);
 
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  const booted = useRef(false);
   useEffect(() => {
-    reload().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the store."));
-  }, [reload]);
+    if (booted.current) return;
+    booted.current = true;
+    reloadRef.current().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the store."));
+  }, []);
 
   useEffect(() => {
     if (!boot?.branding) return;
@@ -318,27 +326,40 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   }, []);
 
   const storeQuery = boot ? `store=${encodeURIComponent(boot.store.slug)}` : "";
+  const quickStartStore = useRef<string | null>(null);
+  const bootRef = useRef(boot);
+  bootRef.current = boot;
+  const checklistRef = useRef(checklist);
+  checklistRef.current = checklist;
+  const checklistOpenRef = useRef(checklistOpen);
+  checklistOpenRef.current = checklistOpen;
+  const storeQueryRef = useRef(storeQuery);
+  storeQueryRef.current = storeQuery;
 
   useEffect(() => {
-    if (!boot) return;
-    api<{ checklist: ChecklistState; dismissed: boolean; onboarding_completed_at: string | null; role: string }>(`/api/quick-start?${storeQuery}`)
+    const storeId = boot?.store.id;
+    if (!storeId || quickStartStore.current === storeId) return;
+    quickStartStore.current = storeId;
+    api<{ checklist: ChecklistState; dismissed: boolean; onboarding_completed_at: string | null; role: string }>(`/api/quick-start?${storeQueryRef.current}`)
       .then((data) => {
         setChecklist(data.checklist ?? {});
         setChecklistOpen(false);
         setSetupOpen(data.role === "OWNER" && !data.onboarding_completed_at);
       })
       .catch(() => setChecklistOpen(window.localStorage.getItem("cypressbound-checklist-dismissed") !== "1"));
-  }, [boot, storeQuery]);
+  }, [boot?.store.id]);
 
-  const markChecklist = (patch: ChecklistState) => {
-    setChecklist((current) => {
-      const next = { ...current, ...patch };
-      if (boot) {
-        void api(`/api/quick-start?${storeQuery}`, { method: "POST", body: JSON.stringify({ checklist: next, dismissed: !checklistOpen }) });
-      }
-      return next;
-    });
-  };
+  const markChecklist = useCallback((patch: ChecklistState) => {
+    const current = checklistRef.current;
+    const unchanged = (Object.keys(patch) as Array<keyof ChecklistState>).every((key) => current[key] === patch[key]);
+    if (unchanged) return;
+    const next = { ...current, ...patch };
+    checklistRef.current = next;
+    setChecklist(next);
+    if (!bootRef.current) return;
+    void api(`/api/quick-start?${storeQueryRef.current}`, { method: "POST", body: JSON.stringify({ checklist: next, dismissed: !checklistOpenRef.current }) });
+  }, []);
+  const markFloorScan = useCallback(() => markChecklist({ floor_scan: true }), [markChecklist]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -421,7 +442,18 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         <div className="topbar-actions">
           <div className="viewer-meta">{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}{counterClerk ? ` · clerk ${counterClerk}` : ""}</div>
           <div className="muted viewer-meta" style={{ color: "#d5e4db" }}>{boot ? `${boot.role.replaceAll("_", " ")} · Square ${boot.square.connected ? "connected" : "CSV ready"}` : ""}</div>
-          <button className="btn customers-pin" type="button" onClick={() => setClerkSwitchOpen(true)}>Switch clerk</button>
+          <button className="btn customers-pin" type="button" onClick={() => {
+            if (!boot) return;
+            api<{ clerks: unknown[] }>(`/api/v1/staff/pins/verify?${storeQuery}`)
+              .then((data) => {
+                if (!data.clerks.length) {
+                  setError("Add a staff PIN in Settings -> Mobile & Hardware first.");
+                  return;
+                }
+                setClerkSwitchOpen(true);
+              })
+              .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load staff PINs."));
+          }}>Switch clerk</button>
           <button className="btn customers-pin" type="button" onClick={() => setCustomerOpen(true)}>Customers</button>
           <button className="btn customers-pin" type="button" onClick={() => setLinksOpen(true)}>Links</button>
           {boot?.viewer.simulated ? <span className="sandbox-pill">SANDBOX</span> : null}
@@ -505,8 +537,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           </div>
         ) : null}
         {boot && (screen === "floor" || screen === "trade") ? <FundraiserCounterStrip storeQuery={storeQuery} onOpenCustomer={() => setCustomerOpen(true)} /> : null}
-        {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={() => markChecklist({ floor_scan: true })} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
-        {boot && screen === "floor" ? <BarcodeLabelCard storeQuery={storeQuery} onError={setError} /> : null}
+        {boot && screen === "floor" && floorNotice ? <div className="banner" role="status">{floorNotice}</div> : null}
+        {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={markFloorScan} onSaved={(item) => { setLabelItem(item); setLabelTick((value) => value + 1); setFloorNotice(`Saved ${item.title}.`); window.scrollTo({ top: 0, behavior: "smooth" }); }} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
+        {boot && screen === "floor" ? <BarcodeLabelCard storeQuery={storeQuery} focusItem={labelItem} refreshKey={labelTick} onError={setError} /> : null}
         {boot && screen === "floor" ? <NudgesPanel storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} receiptFooter={boot.branding?.receipt_footer || boot.store.address} onChanged={() => { markChecklist({ trade_in: true }); reload(); }} onError={setError} /> : null}
         {boot && screen === "inbox" ? <InboxScreen storeQuery={storeQuery} onError={(value) => { markChecklist({ inbox_customer: true }); setError(value); }} /> : null}
@@ -514,7 +547,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "chat" ? <ChatPreviewScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
         {boot && screen === "embeds" ? <EmbedStudioScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
         {boot && screen === "share" ? <ShareStudioScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} address={boot.store.address} branding={boot.branding} preset={sharePreset} onError={setError} /> : null}
-        {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} /> : null}
+        {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} onSold={() => reload()} /> : null}
         {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "insights" ? <InsightsReorderScreen storeQuery={storeQuery} role={boot.role} onError={setError} /> : null}
         {boot && screen === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={setError} /> : null}
@@ -555,7 +588,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   );
 }
 
-function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError, onScanned, onShare }: { storeId: string; storeQuery: string; operator: string; stats: Bootstrap["stats"]; onChanged: () => void; onError: (value: string) => void; onScanned: () => void; onShare: (kind: ShareKind, item: Item) => void }) {
+function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError, onScanned, onSaved, onShare }: { storeId: string; storeQuery: string; operator: string; stats: Bootstrap["stats"]; onChanged: () => void; onError: (value: string) => void; onScanned: () => void; onSaved: (item: Item) => void; onShare: (kind: ShareKind, item: Item) => void }) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [q, setQ] = useState("");
@@ -581,6 +614,9 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
     metadata_source: "manual",
     isbn_13: "",
   });
+  const [editing, setEditing] = useState<Item | null>(null);
+  const [editForm, setEditForm] = useState({ title: "", author: "", retail: "", qty: "", condition: "NEW", shelf_section: "", shelf_bin: "", reorder_point: "2", online_eligible: false });
+  const [duplicateChoice, setDuplicateChoice] = useState(false);
 
   const loadItems = useCallback(async () => {
     const params = new URLSearchParams(storeQuery);
@@ -620,24 +656,80 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
     }
   }, [onError, storeQuery]);
 
-  async function saveItem() {
+  function openEditor(item: Item) {
+    setEditing(item);
+    setEditForm({
+      title: item.title,
+      author: item.author || "",
+      retail: item.retail_price_cents == null ? "" : (item.retail_price_cents / 100).toFixed(2),
+      qty: String(item.qty_on_hand),
+      condition: item.condition_grade || "NEW",
+      shelf_section: item.shelf_section || "",
+      shelf_bin: item.shelf_bin || "",
+      reorder_point: String(item.reorder_point ?? 2),
+      online_eligible: item.online_eligible,
+    });
+  }
+
+  async function saveEdit() {
+    if (!editing) return;
     try {
-      await api(`/api/catalog?${storeQuery}`, {
+      const data = await api<{ item: Item }>(`/api/catalog/${editing.id}?${storeQuery}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: editForm.title,
+          author: editForm.author,
+          retail_price_cents: editForm.retail ? Math.round(Number(editForm.retail) * 100) : null,
+          qty_on_hand: Number(editForm.qty),
+          condition_grade: editForm.condition,
+          shelf_section: editForm.shelf_section,
+          shelf_bin: editForm.shelf_bin,
+          reorder_point: Number(editForm.reorder_point),
+          online_eligible: editForm.online_eligible,
+          online_channel: "AMZ",
+          online_list_price_cents: editForm.retail ? Math.round(Number(editForm.retail) * 100) : null,
+        }),
+      });
+      setEditing(null);
+      onSaved(data.item);
+      await loadItems();
+      onChanged();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Could not update that item.");
+    }
+  }
+
+  async function saveItem(options?: { confirmAdd?: boolean; separateCopy?: boolean }) {
+    if (lookup?.local.length && !options?.confirmAdd && !options?.separateCopy) {
+      setDuplicateChoice(true);
+      return;
+    }
+    try {
+      const data = await api<{ item: Item }>(`/api/catalog?${storeQuery}`, {
         method: "POST",
         body: JSON.stringify({
           ...form,
           code: form.isbn_13,
           publication_year: form.publication_year ? Number(form.publication_year) : null,
-          qty_on_hand: Number(form.qty_on_hand || 1),
+          qty_on_hand: options?.confirmAdd ? 1 : Number(form.qty_on_hand || 1),
           cost_cents: form.cost ? Math.round(Number(form.cost) * 100) : null,
           retail_price_cents: form.retail ? Math.round(Number(form.retail) * 100) : null,
           online_list_price_cents: form.online_price ? Math.round(Number(form.online_price) * 100) : (form.retail ? Math.round(Number(form.retail) * 100) : null),
+          confirm_add_stock: options?.confirmAdd === true,
+          separate_copy: options?.separateCopy === true,
         }),
       });
       setLookup(null);
+      setDuplicateChoice(false);
+      onSaved(data.item);
       await loadItems();
       onChanged();
     } catch (err) {
+      const failure = err as Error & { status?: number };
+      if (failure.status === 409) {
+        setDuplicateChoice(true);
+        return;
+      }
       onError(err instanceof Error ? err.message : "Could not save item.");
     }
   }
@@ -685,11 +777,15 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
                 </div>
               </div>
               {lookup.local.length ? (
-                <p>Already in this store: {lookup.local.map((item) => `${item.sku} (${item.qty_on_hand})`).join(", ")}
-                  {lookup.local[0] && lookup.local[0].item_type !== "book_used" ? (
-                    <button className="btn primary" style={{ marginLeft: 8 }} type="button" onClick={() => void adjust(lookup.local[0].id, "adjust", 1)}>+1 to existing</button>
-                  ) : null}
-                </p>
+                <div className="banner">
+                  <p>Already in inventory — Edit or add stock (+1)</p>
+                  <p className="muted">{lookup.local.map((item) => `${item.title} · ${item.sku} (${item.qty_on_hand})`).join(", ")}</p>
+                  <div className="toolbar">
+                    <button className="btn" type="button" onClick={() => openEditor(lookup.local[0])}>Edit</button>
+                    <button className="btn primary" type="button" onClick={() => void saveItem({ confirmAdd: true })}>Add stock (+1)</button>
+                    <button className="btn" type="button" onClick={() => void saveItem({ separateCopy: true })}>Add as separate copy/condition</button>
+                  </div>
+                </div>
               ) : <p className="muted">Not in this store yet. Confirm the fields and add it.</p>}
             </div>
             <div className="fields">
@@ -737,6 +833,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
                 </>
               ) : null}
               <button className="btn primary" type="button" onClick={() => void saveItem()}>Add to inventory</button>
+              {duplicateChoice ? <p className="banner">Already in inventory — Edit or add stock (+1), or add it as a separate copy.</p> : null}
             </div>
           </div>
         ) : <p className="muted">Scan a barcode to look up a title, then add it to the floor.</p>}
@@ -760,6 +857,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
               <div>{item.condition_grade || "—"} · {[item.shelf_section, item.shelf_bin].filter(Boolean).join(" / ") || "No shelf"} · Qty {item.qty_on_hand}</div>
               <div>{money(item.retail_price_cents)}</div>
               <div className="row-actions">
+                <button className="btn" type="button" onClick={() => openEditor(item)}>Edit</button>
                 <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", 1)}>+1</button>
                 <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", -1)}>-1</button>
                 <button className="btn" type="button" onClick={() => void adjust(item.id, "sold")}>Mark sold</button>
@@ -774,14 +872,15 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
           <thead><tr><th>Item</th><th>SKU</th><th>Condition</th><th>Shelf</th><th>Qty</th><th>Retail</th><th></th></tr></thead>
           <tbody>
             {items.map((item) => (
-              <tr key={item.id}>
+              <tr key={item.id} onClick={() => openEditor(item)}>
                 <td>{item.title}{item.is_sample ? " · sample" : ""}<div className="muted">{item.author}</div></td>
                 <td>{item.sku}</td>
                 <td>{item.condition_grade || "—"}</td>
                 <td>{[item.shelf_section, item.shelf_bin].filter(Boolean).join(" / ") || "—"}</td>
                 <td>{item.qty_on_hand}{item.qty_on_hand <= (item.reorder_point ?? 2) ? <div className="pill pill-canceled">{item.qty_on_hand === 0 ? "Out of stock" : "Low stock"}</div> : null}</td>
-                <td>{money(item.retail_price_cents)}{item.retail_price_cents !== null && estimateOnlineNet(item.retail_price_cents) >= 800 && !item.is_sample ? <div className="pill pill-received">Online eligible (≥ $8.00 net)</div> : null}</td>
-                <td className="row-actions">
+                <td>{money(item.retail_price_cents)}{item.online_eligible ? <div className="pill pill-received">Online eligible</div> : null}</td>
+                <td className="row-actions" onClick={(event) => event.stopPropagation()}>
+                  <button className="btn" type="button" onClick={() => openEditor(item)}>Edit</button>
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", 1)}>+1</button>
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "adjust", -1)}>-1</button>
                   <button className="btn" type="button" onClick={() => void adjust(item.id, "sold")}>Mark sold</button>
@@ -794,6 +893,41 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
         </table>
         </div>
       </section>
+      {editing ? (
+        <div className="drawer-backdrop" onClick={() => setEditing(null)}>
+          <aside className="drawer" onClick={(event) => event.stopPropagation()} aria-label="Edit inventory item">
+            <h2>Edit item</h2>
+            <div className="fields">
+              <label className="field span">Title<input value={editForm.title} onChange={(event) => setEditForm({ ...editForm, title: event.target.value })} /></label>
+              <label className="field">Author<input value={editForm.author} onChange={(event) => setEditForm({ ...editForm, author: event.target.value })} /></label>
+              <label className="field">Retail price<input value={editForm.retail} onChange={(event) => setEditForm({ ...editForm, retail: event.target.value })} /></label>
+              <label className="field">Qty on hand<input value={editForm.qty} onChange={(event) => setEditForm({ ...editForm, qty: event.target.value })} /></label>
+              <label className="field">Condition
+                <select value={editForm.condition} onChange={(event) => setEditForm({ ...editForm, condition: event.target.value })}>
+                  <option value="NEW">New</option>
+                  <option value="LN">Like New</option>
+                  <option value="VG">Very Good</option>
+                  <option value="G">Good</option>
+                  <option value="A">Acceptable</option>
+                </select>
+              </label>
+              <label className="field">Shelf section<input value={editForm.shelf_section} onChange={(event) => setEditForm({ ...editForm, shelf_section: event.target.value })} /></label>
+              <label className="field">Bin<input value={editForm.shelf_bin} onChange={(event) => setEditForm({ ...editForm, shelf_bin: event.target.value })} /></label>
+              <label className="field">Reorder point<input value={editForm.reorder_point} onChange={(event) => setEditForm({ ...editForm, reorder_point: event.target.value })} /></label>
+              <label className="field">Online eligibility
+                <select value={editForm.online_eligible ? "yes" : "no"} onChange={(event) => setEditForm({ ...editForm, online_eligible: event.target.value === "yes" })}>
+                  <option value="no">In store only</option>
+                  <option value="yes">Eligible for online sale</option>
+                </select>
+              </label>
+            </div>
+            <div className="toolbar">
+              <button className="btn primary" type="button" onClick={() => void saveEdit()}>Save item</button>
+              <button className="btn" type="button" onClick={() => setEditing(null)}>Cancel</button>
+            </div>
+          </aside>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -1045,7 +1179,7 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
   );
 }
 
-function SellScreen({ storeQuery, boot, onError, onPreview }: { storeQuery: string; boot: Bootstrap; onError: (value: string) => void; onPreview: () => void }) {
+function SellScreen({ storeQuery, boot, onError, onPreview, onSold }: { storeQuery: string; boot: Bootstrap; onError: (value: string) => void; onPreview: () => void; onSold: () => void }) {
   const [settings, setSettings] = useState<{ log: Array<{ kind: string; status: string; detail: string | null; created_at: string }>; hooks: Array<{ square_event_id: string; event_type: string; signature_valid: boolean; process_error: string | null }>; webhookPath: string } | null>(null);
 
   useEffect(() => {
@@ -1057,8 +1191,16 @@ function SellScreen({ storeQuery, boot, onError, onPreview }: { storeQuery: stri
   }
 
   return (
-    <div className="grid-2">
-      <CounterCheckout storeQuery={storeQuery} onError={onError} />
+    <div className="grid-2 sell-screen">
+      <CounterCheckout
+        storeQuery={storeQuery}
+        taxRateBps={boot.store.tax_rate_bps}
+        storeName={boot.branding?.display_name || boot.store.display_name}
+        storeAddress={boot.store.address}
+        receiptFooter={boot.branding?.receipt_footer || "Thank you for shopping with us."}
+        onError={onError}
+        onSold={onSold}
+      />
       <section className="card">
         <h2>Square and marketplace exports</h2>
         <p className="muted">Square stays the register. Marketplace files include only one-channel items that are draft-ready or approved, in stock, and above the $8 net floor. Sample rows are left out.</p>
@@ -1068,7 +1210,7 @@ function SellScreen({ storeQuery, boot, onError, onPreview }: { storeQuery: stri
           <button className="btn" type="button" onClick={() => download("ebay")}>eBay CSV</button>
           <button className="btn" type="button" onClick={() => download("abebooks")}>AbeBooks TSV</button>
         </div>
-        <p className="muted">In Square, open Items → Item library → Actions → Import library, choose this CSV, and keep the Token column. Leave sample data cleared before the first live import.</p>
+        <p className="muted">In Square, open Items → Item library → Actions → Import library, choose this CSV, and keep the Square item ID column. Leave sample data cleared before the first live import.</p>
         {boot.stats.samples > 0 ? <p className="banner">Sample rows are still on the floor. Clear sample data before importing into Square.</p> : null}
         <p>Delist alerts waiting: {boot.stats.delist}</p>
         {(settings?.log ?? []).length === 0 ? <p className="muted">No Square sync events yet.</p> : null}
@@ -1076,7 +1218,10 @@ function SellScreen({ storeQuery, boot, onError, onPreview }: { storeQuery: stri
       <CatalogImportExportCard storeQuery={storeQuery} onError={onError} onChanged={() => undefined} />
       <div onClick={onPreview}>
         <SquareSyncWizard storeId={boot.store.id} onError={onError} />
-        <p className="muted">Webhook path: <code>{settings?.webhookPath ?? "/api/webhooks/square"}</code>. Count differences stay in the reconciliation queue until a manager resolves them.</p>
+        <details>
+          <summary>Advanced setup</summary>
+          <p className="muted">Automatic Square updates. Count differences stay in the reconciliation queue until a manager resolves them.</p>
+        </details>
       </div>
     </div>
   );
@@ -1259,7 +1404,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
       </div>
       {tab === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={onError} /> : null}
       {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} onError={onError} /> : null}
-      {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
+      {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} storeId={boot.store.id} role={boot.role} onError={onError} /> : null}
       {tab === "accounting" ? <AccountingExportScreen storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
       {tab === "store" ? (
     <div className="grid-2">

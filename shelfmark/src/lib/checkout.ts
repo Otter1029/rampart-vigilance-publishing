@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { randomUUID } from "node:crypto";
-import { redeemCredit } from "./crm";
+import { grantCredit, redeemCredit } from "./crm";
 import { sql, sqlOne, withTransaction } from "./db";
 import { redeemGiftCard, restoreGiftCard } from "./gift-cards";
 import { adjustQuantity } from "./inventory";
@@ -19,6 +19,23 @@ export type CheckoutTender = {
 export type CheckoutItem = {
   catalog_item_id?: string;
   qty?: number;
+  title?: string;
+  unit_price_cents?: number;
+};
+
+export type SaleReceipt = {
+  order_ref: string;
+  store_name: string;
+  store_address: string;
+  created_at: string;
+  subtotal_cents: number;
+  tax_cents: number;
+  total_cents: number;
+  cash_tendered_cents: number;
+  change_due_cents: number;
+  tenders: Array<{ provider: string; amount_cents: number }>;
+  lines: Array<{ catalog_item_id: string | null; title: string; sku: string | null; qty: number; unit_price_cents: number; line_total_cents: number }>;
+  footer: string;
 };
 
 export type PaymentTx = {
@@ -48,7 +65,9 @@ export async function checkoutSale(input: {
   tenders: CheckoutTender[];
   items?: CheckoutItem[];
   giftCardSale?: boolean;
-}): Promise<{ order_ref: string; transactions: PaymentTx[]; replayed: boolean }> {
+  cashTenderedCents?: number;
+  changeDueCents?: number;
+}): Promise<{ order_ref: string; transactions: PaymentTx[]; replayed: boolean; receipt: SaleReceipt | null }> {
   const subtotal = Math.round(input.subtotalCents);
   const tax = Math.round(input.taxCents);
   const total = subtotal + tax;
@@ -57,6 +76,22 @@ export async function checkoutSale(input: {
   const tenderTotal = input.tenders.reduce((sum, tender) => sum + Math.round(tender.amount_cents), 0);
   if (tenderTotal !== total) throw httpError("Tender amounts must equal the sale total.", 400);
 
+  return withTransaction(async () => checkoutSaleInTransaction(input, subtotal, tax, total));
+}
+
+async function checkoutSaleInTransaction(input: {
+  storeId: string;
+  actor: string;
+  orderRef?: string;
+  idempotencyKey: string;
+  subtotalCents: number;
+  taxCents: number;
+  tenders: CheckoutTender[];
+  items?: CheckoutItem[];
+  giftCardSale?: boolean;
+  cashTenderedCents?: number;
+  changeDueCents?: number;
+}, subtotal: number, tax: number, total: number): Promise<{ order_ref: string; transactions: PaymentTx[]; replayed: boolean; receipt: SaleReceipt | null }> {
   const existing = await sql<PaymentTx>(
     `select id, order_ref, provider, total_cents, platform_fee_cents, status, provider_payment_id, external_auth_code
        from payment_transactions
@@ -65,7 +100,13 @@ export async function checkoutSale(input: {
     [input.storeId, `${input.idempotencyKey}:%`],
   );
   if (existing.length) {
-    return { order_ref: existing[0]!.order_ref, transactions: existing, replayed: true };
+    return { order_ref: existing[0]!.order_ref, transactions: existing, replayed: true, receipt: await loadSaleReceipt(input.storeId, existing[0]!.order_ref) };
+  }
+
+  const prepared = await prepareSaleLines(input.storeId, input.items ?? []);
+  if (prepared.length) {
+    const lineTotal = prepared.reduce((sum, line) => sum + line.line_total_cents, 0);
+    if (lineTotal !== subtotal) throw httpError("Cart items must match the sale subtotal.", 400);
   }
 
   const orderRef = (input.orderRef || `SALE-${randomUUID().slice(0, 8)}`).slice(0, 80);
@@ -159,16 +200,119 @@ export async function checkoutSale(input: {
     created.push(inserted);
   }
 
+  const savedRef = created[0]?.order_ref ?? orderRef;
   if (!input.giftCardSale) {
-    for (const item of input.items ?? []) {
-      if (!item.catalog_item_id) continue;
-      const qty = Math.max(1, Math.round(item.qty ?? 1));
-      const next = await adjustQuantity(input.storeId, item.catalog_item_id, -qty);
+    for (const line of prepared) {
+      if (!line.catalog_item_id) continue;
+      const next = await adjustQuantity(input.storeId, line.catalog_item_id, -line.qty);
       if (next === null) throw httpError("Not enough stock for that checkout item.", 409);
+      await sql(
+        `insert into inventory_ledger (store_id, catalog_item_id, qty_delta, qty_after, reason, actor_sub, notes)
+         values ($1,$2,$3,$4,'SALE_IN_STORE',$5,$6)`,
+        [input.storeId, line.catalog_item_id, -line.qty, next, input.actor, savedRef],
+      );
+    }
+    for (const line of prepared) {
+      await sql(
+        `insert into sale_lines (store_id, order_ref, catalog_item_id, title, sku, qty, unit_price_cents, line_total_cents)
+         values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [input.storeId, savedRef, line.catalog_item_id, line.title, line.sku, line.qty, line.unit_price_cents, line.line_total_cents],
+      );
     }
   }
 
-  return { order_ref: created[0]?.order_ref ?? orderRef, transactions: created, replayed: false };
+  const cashTendered = Math.max(0, Math.round(input.cashTenderedCents ?? 0));
+  const changeDue = Math.max(0, Math.round(input.changeDueCents ?? 0));
+  await sql(
+    `insert into sale_receipts (store_id, order_ref, subtotal_cents, tax_cents, total_cents, cash_tendered_cents, change_due_cents, tenders_json)
+     values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+     on conflict (store_id, order_ref) do update set
+       subtotal_cents = excluded.subtotal_cents,
+       tax_cents = excluded.tax_cents,
+       total_cents = excluded.total_cents,
+       cash_tendered_cents = excluded.cash_tendered_cents,
+       change_due_cents = excluded.change_due_cents,
+       tenders_json = excluded.tenders_json`,
+    [
+      input.storeId,
+      savedRef,
+      subtotal,
+      tax,
+      total,
+      cashTendered,
+      changeDue,
+      JSON.stringify(input.tenders.map((tender) => ({ provider: tender.provider, amount_cents: Math.round(tender.amount_cents) }))),
+    ],
+  );
+
+  return { order_ref: savedRef, transactions: created, replayed: false, receipt: await loadSaleReceipt(input.storeId, savedRef) };
+}
+
+async function prepareSaleLines(storeId: string, items: CheckoutItem[]) {
+  const lines: Array<{ catalog_item_id: string | null; title: string; sku: string | null; qty: number; unit_price_cents: number; line_total_cents: number }> = [];
+  for (const item of items) {
+    const qty = Math.max(1, Math.round(item.qty ?? 1));
+    if (item.catalog_item_id) {
+      const row = await sqlOne<{ id: string; title: string; sku: string; qty_on_hand: number; retail_price_cents: number | null }>(
+        `select id, title, sku, qty_on_hand, retail_price_cents from catalog_items where store_id = $1 and id = $2 and archived_at is null for update`,
+        [storeId, item.catalog_item_id],
+      );
+      if (!row) throw httpError("That checkout item is not in this store.", 404);
+      if (row.qty_on_hand < qty) throw httpError("Not enough stock for that checkout item.", 409);
+      const unit = row.retail_price_cents ?? Math.max(0, Math.round(item.unit_price_cents ?? 0));
+      lines.push({ catalog_item_id: row.id, title: row.title, sku: row.sku, qty, unit_price_cents: unit, line_total_cents: unit * qty });
+      continue;
+    }
+    const title = (item.title || "Misc item").slice(0, 180);
+    const unit = Math.max(0, Math.round(item.unit_price_cents ?? 0));
+    lines.push({ catalog_item_id: null, title, sku: null, qty, unit_price_cents: unit, line_total_cents: unit * qty });
+  }
+  return lines;
+}
+
+export async function loadSaleReceipt(storeId: string, orderRef: string): Promise<SaleReceipt | null> {
+  const receipt = await sqlOne<{
+    order_ref: string;
+    subtotal_cents: number;
+    tax_cents: number;
+    total_cents: number;
+    cash_tendered_cents: number;
+    change_due_cents: number;
+    tenders_json: Array<{ provider: string; amount_cents: number }>;
+    created_at: string;
+  }>(
+    `select order_ref, subtotal_cents, tax_cents, total_cents, cash_tendered_cents, change_due_cents, tenders_json, created_at::text
+       from sale_receipts where store_id = $1 and order_ref = $2`,
+    [storeId, orderRef],
+  );
+  if (!receipt) return null;
+  const store = await sqlOne<{ display_name: string; address: string }>(
+    `select display_name, address from stores where id = $1`,
+    [storeId],
+  );
+  const branding = await sqlOne<{ receipt_footer: string | null }>(
+    `select receipt_footer from store_branding where store_id = $1`,
+    [storeId],
+  ).catch(() => null);
+  const lines = await sql<SaleReceipt["lines"][number]>(
+    `select catalog_item_id, title, sku, qty, unit_price_cents, line_total_cents
+       from sale_lines where store_id = $1 and order_ref = $2 order by created_at`,
+    [storeId, orderRef],
+  );
+  return {
+    order_ref: receipt.order_ref,
+    store_name: store?.display_name || "Store",
+    store_address: store?.address || "",
+    created_at: receipt.created_at,
+    subtotal_cents: receipt.subtotal_cents,
+    tax_cents: receipt.tax_cents,
+    total_cents: receipt.total_cents,
+    cash_tendered_cents: receipt.cash_tendered_cents,
+    change_due_cents: receipt.change_due_cents,
+    tenders: Array.isArray(receipt.tenders_json) ? receipt.tenders_json : [],
+    lines,
+    footer: branding?.receipt_footer || "Thank you for shopping with us.",
+  };
 }
 
 export async function refundPayment(input: {
@@ -181,8 +325,8 @@ export async function refundPayment(input: {
   const amount = Math.round(input.amountCents);
   if (amount < 1) throw httpError("Refund amount must be at least 1 cent.", 400);
   return withTransaction(async (query) => {
-    const rows = await query<PaymentTx & { refunded_cents: number }>(
-      `select id, order_ref, provider, total_cents, platform_fee_cents, status, provider_payment_id, external_auth_code, refunded_cents
+    const rows = await query<PaymentTx & { refunded_cents: number; idempotency_key: string }>(
+      `select id, order_ref, provider, total_cents, platform_fee_cents, status, provider_payment_id, external_auth_code, refunded_cents, idempotency_key
          from payment_transactions
         where store_id = $1 and id = $2
         for update`,
@@ -202,6 +346,25 @@ export async function refundPayment(input: {
         amountCents: amount,
         idempotencyKey: input.idempotencyKey,
       });
+    }
+    if (current.provider === "STORE_CREDIT" && nextRefunded === current.total_cents) {
+      const redeemed = await query<{ customer_id: string; credit_bucket: "TRADE_IN" | "LOYALTY_REWARD" | "COFFEE_PERK"; amount_cents: number }>(
+        `select customer_id, credit_bucket, amount_cents from store_credit_ledger
+          where store_id = $1 and idempotency_key = $2`,
+        [input.storeId, `${current.idempotency_key}:credit`],
+      );
+      if (redeemed[0]) {
+        await grantCredit({
+          storeId: input.storeId,
+          customerId: redeemed[0].customer_id,
+          bucket: redeemed[0].credit_bucket,
+          entryType: "REVERSAL",
+          amountCents: Math.abs(Number(redeemed[0].amount_cents)),
+          idempotencyKey: `${input.idempotencyKey}:credit-restore`,
+          actor: input.actor,
+          note: "Sale refund restored store credit",
+        });
+      }
     }
     if (current.provider === "GIFT_CARD") {
       const ledger = await query<{ gift_card_id: string }>(

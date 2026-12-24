@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     if (blocked) return blocked;
     const body = await readJson(request);
     const tenders = Array.isArray(body.tenders) ? body.tenders as CheckoutTender[] : [];
-    const items = Array.isArray(body.items) ? body.items as Array<{ catalog_item_id?: string; qty?: number }> : [];
+    const items = Array.isArray(body.items) ? body.items as Array<{ catalog_item_id?: string; qty?: number; title?: string; unit_price_cents?: number }> : [];
     const invalid = invalidCheckoutUuid(items, body.tenders);
     if (invalid) return json({ error: invalid, code: "INVALID_UUID" }, 400);
     try {
@@ -54,6 +54,8 @@ export async function POST(request: Request) {
         tenders,
         items,
         giftCardSale: body.gift_card_sale === true,
+        cashTenderedCents: Number(body.cash_tendered_cents ?? 0),
+        changeDueCents: Number(body.change_due_cents ?? 0),
       });
       return json({ ...result, sandbox: true, live_charges: false });
     } catch (error) {

@@ -77,11 +77,14 @@ export function IntegrationsCutoverCard({
       <p className="muted">Readiness for Square and Google Books. Secrets stay on the server and never appear here.</p>
       {health ? (
         <div className="cutover-grid">
-          <p><span className={`pill ${health.square.environment === "PRODUCTION" ? "ready" : "amber"}`}>{health.square.environment}</span> Square health: {health.square.health.replaceAll("_", " ")}</p>
+          <p><span className={`pill ${health.square.environment === "PRODUCTION" ? "ready" : "amber"}`}>{health.square.environment === "PRODUCTION" ? "Production" : "Sandbox"}</span> {health.square.health === "CSV_FIRST" ? "Square sync: CSV export ready" : `Square sync: ${health.square.health === "READY" ? "ready" : "needs mapping"}`}</p>
           <p>Location ID: {health.square.location_mapped ? health.square.location_id : "Not mapped"}</p>
           <p>Tax: {health.square.tax_name} · {(health.square.tax_rate_bps / 100).toFixed(2)}% · {health.square.tax_mapped ? "mapped" : "needs mapping"}</p>
           <p>Access token: {health.square.token_present ? "stored" : "not set"} · Webhook key: {health.square.webhook_key_present ? "stored" : "not set"}</p>
-          <p>Webhook endpoint: <code>{health.square.webhook_url}</code></p>
+          <details>
+            <summary>Advanced setup</summary>
+            <p>Automatic Square updates: <code>{health.square.webhook_url}</code></p>
+          </details>
           <p>Google Books: {health.google_books.status.replaceAll("_", " ")}. {health.google_books.note}</p>
         </div>
       ) : <p className="muted">Loading cutover health…</p>}

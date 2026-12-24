@@ -11,7 +11,7 @@ export type ChecklistState = {
 const STEPS: Array<{ key: keyof ChecklistState; title: string; detail: string }> = [
   { key: "floor_scan", title: "Scan 1 shelf bay", detail: "Pick a Bay / Shelf pill, then scan 1 book with the camera or a USB scanner." },
   { key: "trade_in", title: "Quote & print 1 used trade-in", detail: "Scan 1 used book, tap a condition, and review the store-credit payout." },
-  { key: "square_preview", title: "Preview Square sync or CSV export", detail: "Open the dry-run preview or download the Square CSV. Nothing writes until you approve." },
+  { key: "square_preview", title: "Preview Square sync or CSV export", detail: "Preview changes first or download the Square CSV. Nothing writes until you approve." },
   { key: "inbox_customer", title: "Check customer inbox & loyalty drawer", detail: "Open one inquiry, then open Customer to see the 3 credit buckets." },
 ];
 

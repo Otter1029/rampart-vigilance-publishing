@@ -2,9 +2,10 @@
 "use client";
 
 import { csrfFetch } from "@/lib/csrf-fetch";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mobileHardwareBridge } from "@/lib/mobile-bridge";
 import { isNativeShell, NATIVE_BILLING_NOTICE } from "@/lib/native-shell";
+import { printReceiptPage, ReceiptSheet } from "../m11/ReceiptModal";
 
 type ClerkPin = { user_sub: string; display_name: string; role: string; locked: boolean };
 
@@ -33,8 +34,13 @@ export function MobileHardwareSettingsCard({
   const [runtime, setRuntime] = useState("Web");
   const [tapReady, setTapReady] = useState("Checking…");
   const [pins, setPins] = useState<ClerkPin[]>([]);
+  const [members, setMembers] = useState<Array<{ user_sub: string; display_name: string; role: string; email: string | null; signed_in: boolean }>>([]);
   const [pinForm, setPinForm] = useState({ user_sub: "", display_name: "", pin: "" });
+  const [showPin, setShowPin] = useState(false);
+  const [pinError, setPinError] = useState("");
   const [notice, setNotice] = useState("");
+  const [testReceipt, setTestReceipt] = useState(false);
+  const printOnce = useRef(false);
   const native = isNativeShell();
 
   useEffect(() => {
@@ -48,7 +54,22 @@ export function MobileHardwareSettingsCard({
     if (!canManage) return;
     api<{ pins: ClerkPin[] }>(`/api/v1/staff/pins?${storeQuery}`)
       .then((data) => setPins(data.pins))
-      .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load staff PINs."));
+      .catch((err: unknown) => {
+        const text = err instanceof Error ? err.message : "Could not load staff PINs.";
+        setPinError(text);
+        onError(text);
+      });
+    api<{ members: Array<{ user_sub: string; display_name: string; role: string; email: string | null; signed_in: boolean }>; signed_in_sub: string }>(`/api/v1/staff/memberships?${storeQuery}`)
+      .then((data) => {
+        setMembers(data.members);
+        const preferred = data.members.find((member) => member.signed_in) ?? data.members[0];
+        if (preferred) setPinForm((current) => current.user_sub ? current : { ...current, user_sub: preferred.user_sub, display_name: preferred.display_name });
+      })
+      .catch((err: unknown) => {
+        const text = err instanceof Error ? err.message : "Could not load the store team.";
+        setPinError(text);
+        onError(text);
+      });
   }, [canManage, onError, storeQuery]);
 
   return (
@@ -63,14 +84,26 @@ export function MobileHardwareSettingsCard({
       {native ? <p className="muted">{NATIVE_BILLING_NOTICE}</p> : <p className="muted">Plan changes stay on the web. In-person book sales stay on this companion.</p>}
       <div className="toolbar">
         <button className="btn" type="button" onClick={() => {
+          setTestReceipt(true);
           void mobileHardwareBridge.printReceipt({
-            storeName: "CypressBound",
+            storeName: "The Printed Page",
             address: "610 Highway 39, Unit B, Ingram, TX 78025",
             orderRef: "TEST-PRINT",
-            lines: [{ text: "Bluetooth receipt printer test", align: "center" }],
+            lines: [{ text: "Receipt printer test", align: "center" }],
             totalLabel: "Test print",
             footer: "The Printed Page",
-          }).then((result) => setNotice(result.mode === "escpos" ? "Test receipt sent to the printer." : "Opened the browser print dialog."));
+          }).then((result) => {
+            if (result.mode === "browser" && !printOnce.current) {
+              printOnce.current = true;
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                  printReceiptPage();
+                  printOnce.current = false;
+                });
+              });
+            }
+            setNotice(result.mode === "escpos" ? "Test receipt sent to the printer." : "Opened the browser print dialog.");
+          });
         }}>Test receipt print</button>
         <button className="btn" type="button" onClick={() => {
           void mobileHardwareBridge.openCashDrawer().then(() => setNotice("Cash drawer command sent."));
@@ -80,26 +113,39 @@ export function MobileHardwareSettingsCard({
         <>
           <h3>Staff PIN Quick-Switch</h3>
           <p className="muted">A 4 to 6 digit PIN lets clerks switch at the counter. It never replaces the signed-in store account.</p>
+          {pinError ? <div className="banner" role="alert">{pinError}</div> : null}
           <div className="fields">
-            <label className="field">Staff account
-              <input value={pinForm.user_sub} onChange={(event) => setPinForm({ ...pinForm, user_sub: event.target.value })} placeholder="Signed-in account id" />
-            </label>
-            <label className="field">Display name
-              <input value={pinForm.display_name} onChange={(event) => setPinForm({ ...pinForm, display_name: event.target.value })} />
+            <label className="field">Team member
+              <select value={pinForm.user_sub} onChange={(event) => {
+                const member = members.find((row) => row.user_sub === event.target.value);
+                setPinForm({ ...pinForm, user_sub: event.target.value, display_name: member?.display_name || pinForm.display_name });
+              }}>
+                {members.map((member) => (
+                  <option key={member.user_sub} value={member.user_sub}>
+                    {member.display_name}{member.email ? ` · ${member.email}` : ""} · {member.role.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="field">PIN
-              <input inputMode="numeric" value={pinForm.pin} onChange={(event) => setPinForm({ ...pinForm, pin: event.target.value })} />
+              <input type={showPin ? "text" : "password"} inputMode="numeric" autoComplete="off" value={pinForm.pin} onChange={(event) => setPinForm({ ...pinForm, pin: event.target.value })} />
             </label>
           </div>
+          <button className="btn" type="button" onClick={() => setShowPin((value) => !value)}>{showPin ? "Hide PIN" : "Show PIN"}</button>
           <button className="btn primary" type="button" onClick={() => {
+            setPinError("");
             api(`/api/v1/staff/pins?${storeQuery}`, {
               method: "PUT",
               body: JSON.stringify(pinForm),
             }).then(() => {
               setNotice("Staff PIN saved.");
-              setPinForm({ user_sub: "", display_name: "", pin: "" });
+              setPinForm((current) => ({ ...current, pin: "" }));
               return api<{ pins: ClerkPin[] }>(`/api/v1/staff/pins?${storeQuery}`).then((data) => setPins(data.pins));
-            }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save the staff PIN."));
+            }).catch((err: unknown) => {
+              const text = err instanceof Error ? err.message : "Could not save the staff PIN.";
+              setPinError(text);
+              onError(text);
+            });
           }}>Save staff PIN</button>
           {pins.length ? (
             <ul className="launch-checklist">
@@ -131,6 +177,22 @@ export function MobileHardwareSettingsCard({
         <a className="btn" href="/account-deletion">Account deletion information</a>
       </div>
       {notice ? <p className="muted">{notice}</p> : null}
+      {testReceipt ? (
+        <ReceiptSheet receipt={{
+          order_ref: "TEST-PRINT",
+          store_name: "The Printed Page",
+          store_address: "610 Highway 39, Unit B, Ingram, TX 78025",
+          created_at: new Date().toISOString(),
+          subtotal_cents: 0,
+          tax_cents: 0,
+          total_cents: 0,
+          cash_tendered_cents: 0,
+          change_due_cents: 0,
+          tenders: [],
+          lines: [{ title: "Receipt printer test", sku: null, qty: 1, unit_price_cents: 0, line_total_cents: 0 }],
+          footer: "The Printed Page",
+        }} />
+      ) : null}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { json } from "@/lib/http";
 import { embedOrigin } from "@/lib/embed-origin";
 import { decryptSecret } from "@/lib/secrets";
 import { embedSnippet, platformHint } from "@/lib/embed-snippets";
+import { seedMilestone2 } from "@/lib/milestone2-seed";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,10 @@ export async function GET(request: Request) {
       [session.store.id],
     );
     const owner = session.role === "OWNER" || session.role === "CO_OWNER_MANAGER";
-    const localKey = owner ? decryptSecret(key?.key_plain)?.trim() || null : null;
+    let localKey = owner ? decryptSecret(key?.key_plain)?.trim() || null : null;
+    if (owner && !localKey) {
+      localKey = (await seedMilestone2(session.store.id).catch(() => "")) || null;
+    }
     const origin = embedOrigin(request);
     const snippets = localKey
       ? {
@@ -28,6 +32,7 @@ export async function GET(request: Request) {
       : null;
     return json({
       storeSlug: session.store.slug,
+      role: session.role,
       publicKey: localKey,
       origin,
       snippets,

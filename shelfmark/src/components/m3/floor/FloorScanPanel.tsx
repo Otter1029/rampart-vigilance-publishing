@@ -393,7 +393,7 @@ export function FloorScanPanel({
   return (
     <section className="card floor-scan">
       <h2>Scan the floor</h2>
-      <p className="muted">HID rapid-scan stays locked on the barcode field for USB and Bluetooth scanners. ISBN-10, ISBN-13, UPC, and PLU 4100–4499 are accepted. Enter ends each scan.</p>
+      <p className="muted">USB barcode scanner mode stays locked on the barcode field for USB and Bluetooth scanners. ISBN-10, ISBN-13, UPC, and quick-key items (coffee & snacks) are accepted. Enter ends each scan.</p>
       <div className="pwa-status">
         <span className="pwa-badge">{offlineReady ? "Offline-ready PWA" : "Preparing offline shell"}</span>
         <span className={`pwa-badge ${online && pending === 0 ? "" : "held"}`}>
@@ -415,7 +415,7 @@ export function FloorScanPanel({
           {online && pending === 0 ? "Online · Synced" : `${online ? "Online" : "Offline"} · ${pending} queued`}
         </button>
         <button className="btn" type="button" onClick={() => setMuted((value) => !value)}>{muted ? "Unmute" : "Mute"}</button>
-        <button className={rapid ? "btn primary" : "btn"} type="button" onClick={() => { setRapid((value) => !value); inputRef.current?.focus({ preventScroll: true }); }}>{rapid ? "Rapid-scan locked" : "Enable rapid-scan"}</button>
+        <button className={rapid ? "btn primary" : "btn"} type="button" onClick={() => { setRapid((value) => !value); inputRef.current?.focus({ preventScroll: true }); }}>{rapid ? "USB barcode scanner mode" : "Turn on USB barcode scanner mode"}</button>
       </div>
       <p className="muted">Bay Count ({shelf}): {bayCount} scanned. Pending Sync: {pending}.</p>
       {pickerOpen ? (

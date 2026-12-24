@@ -26,7 +26,7 @@ export function QuickLaunchDrawer({
         setChannels((data.channels ?? []).filter((channel) => channel.is_enabled).map((channel) => ({ label: channel.label, url: channel.url })));
       })
       .catch(() => onError("Could not load website and social links."));
-  }, [open, storeQuery, onError]);
+  }, [open, storeQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
   return (

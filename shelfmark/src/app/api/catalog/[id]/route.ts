@@ -53,6 +53,33 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       return json({ item });
     }
 
+    if (body.qty_on_hand !== undefined) {
+      const wanted = intOrNull(body.qty_on_hand);
+      if (wanted === null || wanted < 0) return json({ error: "Quantity on hand must be zero or more." }, 400);
+      const delta = wanted - current.qty_on_hand;
+      if (delta !== 0) {
+        const next = await adjustQuantity(session.store.id, id, delta);
+        if (next === null) return json({ error: "Quantity cannot go below zero." }, 400);
+        await writeLedger({
+          storeId: session.store.id,
+          itemId: id,
+          delta,
+          after: next,
+          reason: "ADJUSTMENT",
+          actor: session.identity.sub,
+          notes: "Edited quantity on hand",
+        });
+      }
+    }
+    if (body.reorder_point !== undefined) {
+      const reorder = intOrNull(body.reorder_point);
+      if (reorder === null || reorder < 0) return json({ error: "Reorder point must be zero or more." }, 400);
+      await sql(
+        `update catalog_items set reorder_point = $3, updated_at = now() where store_id = $1 and id = $2`,
+        [session.store.id, id, reorder],
+      );
+    }
+
     const grade = text(body.condition_grade);
     if (grade) {
       if (!GRADES.has(grade)) return json({ error: "Unknown condition grade." }, 400);

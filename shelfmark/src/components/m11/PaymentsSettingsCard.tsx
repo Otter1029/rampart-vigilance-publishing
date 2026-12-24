@@ -33,14 +33,17 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-export function PaymentsSettingsCard({ storeQuery, role, onError }: { storeQuery: string; role: string; onError: (value: string) => void }) {
+export function PaymentsSettingsCard({ storeQuery, storeId, role, onError }: { storeQuery: string; storeId: string; role: string; onError: (value: string) => void }) {
   const canManage = role === "OWNER" || role === "CO_OWNER_MANAGER";
   const [providers, setProviders] = useState<Provider[]>([]);
+  const [squareBadge, setSquareBadge] = useState("Sandbox");
   const [notice, setNotice] = useState("");
 
   async function load() {
     const data = await api<{ providers: Provider[] }>(`/api/v1/staff/payments/providers?${storeQuery}`);
     setProviders(data.providers);
+    const health = await api<{ square: { environment: string } }>(`/api/v1/staff/integrations?${storeQuery}`);
+    setSquareBadge(health.square.environment === "PRODUCTION" ? "Production" : "Sandbox");
   }
 
   useEffect(() => {
@@ -86,7 +89,7 @@ export function PaymentsSettingsCard({ storeQuery, role, onError }: { storeQuery
       <div className="provider-grid">
         {providers.map((provider) => (
           <article key={provider.provider} className={`card provider-card${provider.is_default ? " is-default" : ""}`}>
-            <p className="eyebrow">{provider.mode}</p>
+            <p className="eyebrow">{provider.provider === "SQUARE" ? squareBadge : provider.mode === "LIVE" ? "Live" : "Sandbox"}</p>
             <h3>{LABELS[provider.provider].title}</h3>
             <p className="muted">{LABELS[provider.provider].copy}</p>
             {provider.provider === "STRIPE_CONNECT" ? (
@@ -117,6 +120,21 @@ export function PaymentsSettingsCard({ storeQuery, role, onError }: { storeQuery
                   api(`/api/v1/staff/payments/stripe/connection-token?${storeQuery}`, { method: "POST", body: "{}" })
                     .then(() => setNotice("Stripe Terminal sandbox connection token issued."))
                     .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not test Stripe Terminal."));
+                  return;
+                }
+                if (provider.provider === "SQUARE") {
+                  csrfFetch(`/api/v1/square/connection/test`, {
+                    method: "POST",
+                    headers: { "content-type": "application/json", "x-store-id": storeId, "idempotency-key": crypto.randomUUID() },
+                    body: JSON.stringify({ environment: "SANDBOX" }),
+                  }).then(async (response) => {
+                    const payload = await response.json().catch(() => ({})) as { error?: { message?: string } | string; data?: { status?: string } };
+                    if (!response.ok) {
+                      const message = typeof payload.error === "string" ? payload.error : payload.error?.message;
+                      throw new Error(message || "Square connection check failed.");
+                    }
+                    setNotice(payload.data?.status === "FAILED" ? "Square connection check failed. CSV export is still available." : "Square connection check finished. No live charge was sent.");
+                  }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not test the Square connection."));
                   return;
                 }
                 setNotice(`${LABELS[provider.provider].title} sandbox connection is ready. No live charge was sent.`);

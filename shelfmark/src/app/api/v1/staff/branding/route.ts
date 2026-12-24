@@ -87,7 +87,7 @@ export async function PUT(request: Request) {
       const branding = await loadBranding(session.storeId);
       return json({ ok: true, branding, contrast });
     } catch (error) {
-      return json({ error: error instanceof Error ? error.message : "Those colors do not meet WCAG 2.1 AA contrast." }, 400);
+      return json({ error: error instanceof Error ? error.message : "Those colors are not high-contrast and readable." }, 400);
     }
   });
 }

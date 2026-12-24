@@ -32,10 +32,12 @@ export function CustomerDrawer({ open, storeQuery, onClose, onError, onOpened }:
   const [quick, setQuick] = useState({ name: "", contact: "" });
   const [busy, setBusy] = useState(false);
   const intent = useRef("");
+  const opened = useRef(onOpened);
+  opened.current = onOpened;
 
   useEffect(() => {
-    if (open) onOpened?.();
-  }, [open, onOpened]);
+    if (open) opened.current?.();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

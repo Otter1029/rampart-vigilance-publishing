@@ -1,7 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { authorizePublicKey, requestOrigin } from "./chat-engine";
+import { authorizePublicKey, requestOrigin, widgetOriginAllowed } from "./chat-engine";
 import { BRAND } from "./brand";
 import { sqlOne } from "./db";
+import { embedOrigin } from "./embed-origin";
 import { allowPublicRequest, clientIp } from "./rate-limit";
 import { ensureStoreReady } from "./seed";
 
@@ -21,15 +22,23 @@ function parseOrigin(value: string): string | null {
   }
 }
 
-/** Trust only the browser Origin or Referer. The embed header is advisory and must match. */
+/** Trust the browser Origin or Referer. Same-origin widget GETs may omit both. */
 export function embedRequestOrigin(request: Request): string | null {
   const fromRequest = requestOrigin(request);
-  if (!fromRequest) return null;
   const page = request.headers.get(EMBED_ORIGIN_HEADER)?.trim() ?? "";
-  if (!page) return fromRequest;
-  const claimed = parseOrigin(page);
-  if (!claimed || claimed !== fromRequest) return null;
-  return fromRequest;
+  if (fromRequest) {
+    if (!page) return fromRequest;
+    const claimed = parseOrigin(page);
+    if (!claimed || claimed !== fromRequest) return null;
+    return fromRequest;
+  }
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return null;
+  const selfOrigin = embedOrigin(request);
+  const claimed = page ? parseOrigin(page) : null;
+  if (claimed && (claimed === selfOrigin || widgetOriginAllowed(claimed, []))) return claimed;
+  if (site === "same-origin") return selfOrigin;
+  return null;
 }
 
 export function embedCorsHeaders(origin: string | null, allowed: boolean): HeadersInit {
@@ -56,7 +65,7 @@ export async function originAllowedForStore(storeSlug: string, origin: string | 
       order by k.created_at desc limit 1`,
     [storeSlug],
   );
-  return Boolean(row?.allowed_origins.includes(origin));
+  return Boolean(row && widgetOriginAllowed(origin, row.allowed_origins));
 }
 
 export async function embedPreflight(request: Request, storeSlug: string): Promise<Response> {

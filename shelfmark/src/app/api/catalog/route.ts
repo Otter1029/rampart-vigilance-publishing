@@ -69,15 +69,33 @@ export async function POST(request: Request) {
     }
 
     const qty = Math.max(0, intOrNull(body.qty_on_hand) ?? 1);
-    if (itemType !== "book_used") {
-      const existing = await sqlOne<{ id: string; qty_on_hand: number }>(
-        `select id, qty_on_hand from catalog_items
-         where store_id = $1 and archived_at is null and item_type <> 'book_used'
-           and (sku = $2 or ($3::text is not null and isbn_13 = $3))
-         limit 1`,
-        [session.store.id, sku, isbn13],
+    const upc = text(body.upc) || scan?.upc || null;
+    const separateCopy = body.separate_copy === true;
+    if (separateCopy && (itemType === "book_used" || !sku || sku === isbn13 || sku === upc)) {
+      sku = await allocateCode(
+        session.store.id,
+        `copy-${yyyymm()}`,
+        (n) => `TPP-COPY-${yyyymm()}-${String(n).padStart(4, "0")}`,
+        `select id from catalog_items where store_id = $1 and sku = $2`,
       );
-      if (existing) {
+    }
+    if (!separateCopy) {
+      const existing = await sqlOne<{ id: string; qty_on_hand: number; title: string; sku: string }>(
+        `select id, qty_on_hand, title, sku from catalog_items
+         where store_id = $1 and archived_at is null
+           and (sku = $2 or ($3::text is not null and isbn_13 = $3) or ($4::text is not null and upc = $4))
+         order by qty_on_hand desc, created_at desc
+         limit 1`,
+        [session.store.id, sku, isbn13, upc],
+      );
+      if (existing && body.confirm_add_stock !== true) {
+        return json({
+          error: "Already in inventory — Edit or add stock (+1).",
+          code: "ALREADY_IN_INVENTORY",
+          item: existing,
+        }, 409);
+      }
+      if (existing && body.confirm_add_stock === true) {
         const next = await adjustQuantity(session.store.id, existing.id, qty || 1);
         if (next === null) return json({ error: "Could not add to the existing item." }, 400);
         await writeLedger({
@@ -87,7 +105,7 @@ export async function POST(request: Request) {
           after: next,
           reason: "ADJUSTMENT",
           actor: session.identity.sub,
-          notes: "Duplicate scan +1",
+          notes: "Added stock to the existing item",
         });
         const item = await sqlOne(`select * from catalog_items where store_id = $1 and id = $2`, [session.store.id, existing.id]);
         return json({ item, incremented: true });
