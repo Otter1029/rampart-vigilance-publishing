@@ -1,10 +1,10 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertWritable, withSession } from "@/lib/auth";
-import { sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { provisionNewStore } from "@/lib/tenant-provision";
 import { setTenantContext } from "@/lib/tenant-context";
 import { resolveStoreWebAddress } from "@/lib/store-web-address";
+import { storeWebAddressTaken } from "@/lib/onboarding-flagship";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     const resolved = await resolveStoreWebAddress({
       displayName: display,
       requested: text(body.slug),
-      isTaken: async (slug) => Boolean(await sqlOne(`select id from stores where slug = $1`, [slug])),
+      isTaken: storeWebAddressTaken,
     });
     if ("error" in resolved) return json({ error: resolved.error }, resolved.status);
     try {

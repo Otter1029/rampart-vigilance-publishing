@@ -2,6 +2,7 @@
 import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { canIdentityClaimFlagship, signedInEmail } from "./flagship-owners";
+import { flagshipIsOpen, flagshipStoreStatus } from "./onboarding-flagship";
 import { ensureStoreReady } from "./seed";
 import { runWithTenant } from "./tenant-context";
 
@@ -61,16 +62,10 @@ export async function requireSession(request: Request, storeSlug?: string | null
           viewerName,
         });
       }
-      const flagship = await sqlOne<{ id: string; members: string }>(
-        `select s.id, count(m.id)::text as members
-         from stores s
-         left join store_memberships m on m.store_id = s.id
-         where s.is_flagship = true
-         group by s.id`,
-      );
+      const flagship = await flagshipStoreStatus();
       return jsonError("No store membership. Create a store to continue.", 403, {
         onboarding: true,
-        flagshipOpen: Number(flagship?.members ?? 0) === 0,
+        flagshipOpen: flagshipIsOpen(flagship),
         canClaimFlagship: canIdentityClaimFlagship(identity),
         viewerEmail,
         viewerName,
