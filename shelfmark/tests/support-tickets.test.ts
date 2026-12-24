@@ -152,6 +152,51 @@ describe("support tickets", () => {
     expect(await tooBig.json()).toMatchObject({ error: expect.stringMatching(/5 MB/) });
   });
 
+  it("filters tickets by the status saved after triage, fix, and verify", async () => {
+    await restoreDevOwner();
+    const { POST, GET } = await import("../src/app/api/support-tickets/route");
+    const created = await POST(new Request("http://127.0.0.1:43123/api/support-tickets?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        title: "Status filter check",
+        description: "This ticket moves through each support status.",
+        severity: "MAJOR",
+        area: "Something Else",
+      }),
+    }));
+    const ticket = (await created.json() as { ticket: { id: string; ticket_number: string } }).ticket;
+    expect(created.status).toBe(200);
+    const { PATCH } = await import("../src/app/api/support-tickets/[id]/route");
+
+    async function idsFor(status: string) {
+      const listed = await GET(new Request(`http://127.0.0.1:43123/api/support-tickets?store=the-printed-page-ingram&status=${status}`, {
+        headers: headers(),
+      }));
+      const body = await listed.json() as { tickets: Array<{ id: string; status: string }> };
+      expect(listed.status).toBe(200);
+      return body.tickets;
+    }
+
+    for (const status of ["TRIAGED", "FIXED", "VERIFIED"] as const) {
+      const patched = await PATCH(new Request(`http://127.0.0.1:43123/api/support-tickets/${ticket.id}?store=the-printed-page-ingram`, {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify({ status }),
+      }), { params: Promise.resolve({ id: ticket.id }) });
+      expect(patched.status).toBe(200);
+      const matching = await idsFor(status);
+      expect(matching.some((row) => row.id === ticket.id && row.status === status)).toBe(true);
+      expect(matching.every((row) => row.status === status)).toBe(true);
+      for (const other of ["OPEN", "TRIAGED", "FIXED", "VERIFIED"].filter((value) => value !== status)) {
+        const rows = await idsFor(other);
+        expect(rows.some((row) => row.id === ticket.id)).toBe(false);
+      }
+      const titled = await idsFor(status[0] + status.slice(1).toLowerCase());
+      expect(titled.some((row) => row.id === ticket.id)).toBe(true);
+    }
+  });
+
   it("lets clerks confirm a fix and keeps status notes with owners and managers", async () => {
     await restoreDevOwner();
     const flagship = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
@@ -260,6 +305,13 @@ describe("support tickets", () => {
     expect(modal).toContain("csrfFetch(`/api/support-tickets?");
     expect(modal).toContain("Send Support Ticket");
     expect(modal).toContain("Report a Problem or Ask for Help");
+    expect(modal).toContain("Please never paste passwords, API keys, or credit card numbers.");
+    const wizard = await readFile(path.join(SRC, "components/m3/SquareSyncWizard.tsx"), "utf8");
+    const payments = await readFile(path.join(SRC, "components/m11/PaymentsSettingsCard.tsx"), "utf8");
+    expect(wizard).toContain("squareEnvironment");
+    expect(wizard).not.toContain('useState("SANDBOX")');
+    expect(payments).toContain("squareEnvironmentLabel");
+    expect(payments).not.toContain("Sandbox · live charges off");
     expect(screen).toContain("csrfFetch");
     expect(screen).toContain("Confirm Fixed");
     expect(screen).toContain("Support & Fix Notes");

@@ -389,6 +389,7 @@ footer {
 .support-urgency legend { font-weight: 700; margin-bottom: 6px; }
 .support-urgency .pill { display: flex; gap: 8px; align-items: flex-start; text-align: left; white-space: normal; }
 .support-urgency .pill.active { background: #173B2D; color: white; border-color: #173B2D; }
+.support-secret-reminder { margin: 8px 0 12px; font-weight: 700; }
 .support-context { background: #F6F2E8; border: 1px solid #e2d8c8; border-radius: 12px; padding: 10px 12px; margin: 12px 0; }
 .support-context p { margin: 4px 0; }
 .support-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
@@ -423,12 +424,20 @@ footer {
     left: 0;
     right: 0;
     bottom: calc(68px + env(safe-area-inset-bottom));
-    z-index: 29;
+    z-index: 45;
     padding: 6px 12px;
     background: #F6F2E8;
     border-top: 1px solid var(--line);
+    pointer-events: auto;
   }
-  .support-dock .btn { min-height: 44px; }
+  .support-dock .btn {
+    min-height: 44px;
+    min-width: 44px;
+    pointer-events: auto;
+    touch-action: manipulation;
+    position: relative;
+    z-index: 46;
+  }
   main { padding-bottom: calc(188px + env(safe-area-inset-bottom)); }
 }
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

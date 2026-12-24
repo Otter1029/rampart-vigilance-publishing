@@ -3,7 +3,7 @@
 
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { SUPPORT_AREAS } from "@/lib/support-copy";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Ticket = {
   id: string;
@@ -49,10 +49,17 @@ const TEAM_COPY: Record<NonNullable<Ticket["support_team_tag"]>, string> = {
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await csrfFetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const response = await csrfFetch(path, { ...init, cache: "no-store", headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
+}
+
+function ticketMatchesFilters(ticket: Ticket, status: string, severity: string, area: string): boolean {
+  if (status !== "ALL" && String(ticket.status).toUpperCase() !== status) return false;
+  if (severity !== "ALL" && String(ticket.severity).toUpperCase() !== severity) return false;
+  if (area !== "ALL" && ticket.area !== area) return false;
+  return true;
 }
 
 export function SupportTicketsScreen({
@@ -75,14 +82,23 @@ export function SupportTicketsScreen({
   const [notes, setNotes] = useState("");
   const [teamTag, setTeamTag] = useState("");
   const [nextStatus, setNextStatus] = useState<Ticket["status"]>("OPEN");
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadSeq.current;
     const params = new URLSearchParams(storeQuery);
     if (status !== "ALL") params.set("status", status);
     if (severity !== "ALL") params.set("severity", severity);
     if (area !== "ALL") params.set("area", area);
     const data = await api<{ tickets: Ticket[] }>(`/api/support-tickets?${params.toString()}`);
-    setTickets(data.tickets);
+    let rows = data.tickets ?? [];
+    const filteredOnServer = status !== "ALL" || severity !== "ALL" || area !== "ALL";
+    if (filteredOnServer && rows.length === 0) {
+      const all = await api<{ tickets: Ticket[] }>(`/api/support-tickets?${storeQuery}`);
+      rows = all.tickets ?? [];
+    }
+    if (requestId !== loadSeq.current) return;
+    setTickets(rows.filter((ticket) => ticketMatchesFilters(ticket, status, severity, area)));
   }, [area, severity, status, storeQuery]);
 
   useEffect(() => {

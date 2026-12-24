@@ -5,7 +5,7 @@ import { csrfFetch } from "@/lib/csrf-fetch";
 import { listPendingScans, pendingCount } from "@/lib/device-adapters/offline-queue";
 import { APP_VERSION, SUPPORT_AREAS, screenLabel, suggestedAreaForScreen } from "@/lib/support-copy";
 import { supportSecretWarning } from "@/lib/support-pii";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED = new Set(["image/png", "image/jpeg", "application/pdf"]);
@@ -47,10 +47,12 @@ export function SupportTicketModal({
   const [viewport, setViewport] = useState("");
   const [stamp, setStamp] = useState("");
   const [saving, setSaving] = useState(false);
+  const openedAt = useRef(0);
   const warning = useMemo(() => supportSecretWarning(title, description), [title, description]);
 
   useEffect(() => {
     if (!open) return;
+    openedAt.current = Date.now();
     setArea(suggestedAreaForScreen(screen));
     setViewport(`${window.innerWidth} × ${window.innerHeight}`);
     setStamp(new Date().toLocaleString("en-US", { timeZone: timezone || "America/Chicago" }));
@@ -129,10 +131,11 @@ export function SupportTicketModal({
   }
 
   return (
-    <div className="drawer-backdrop support-modal" onClick={onClose}>
+    <div className="drawer-backdrop support-modal" onClick={() => { if (Date.now() - openedAt.current < 450) return; onClose(); }}>
       <aside className="drawer support-drawer" role="dialog" aria-labelledby="support-modal-title" onClick={(event) => event.stopPropagation()}>
         <h2 id="support-modal-title">Report a Problem or Ask for Help</h2>
         <p className="muted">{"Tell us what got in your way. We'll automatically note which page you're on so you don't have to type it."}</p>
+        <p className="support-secret-reminder">Please never paste passwords, API keys, or credit card numbers.</p>
         <div className="fields">
           <label className="field span">Short summary
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Example: Scanner beeped but didn't add the book" maxLength={160} />

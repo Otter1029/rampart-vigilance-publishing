@@ -35,9 +35,14 @@ async function v1<T>(path: string, storeId: string, init?: RequestInit): Promise
   return payload.data as T;
 }
 
-export function SquareSyncWizard({ storeId, onError }: { storeId: string; onError: (value: string) => void }) {
+function squareEnvironmentLabel(value: string | undefined): "Sandbox" | "Production" {
+  return (value || "").trim().toLowerCase() === "sandbox" ? "Sandbox" : "Production";
+}
+
+export function SquareSyncWizard({ storeId, environment, onError }: { storeId: string; environment?: string; onError: (value: string) => void }) {
   const [step, setStep] = useState(1);
-  const [environment] = useState("SANDBOX");
+  const squareEnvironment = squareEnvironmentLabel(environment);
+  const squareEnvironmentCode = squareEnvironment === "Sandbox" ? "SANDBOX" : "PRODUCTION";
   const [connection, setConnection] = useState("");
   const [locationId, setLocationId] = useState("");
   const [bookTax, setBookTax] = useState("");
@@ -60,13 +65,13 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
   return (
     <section className="card">
       <h2>Square live sync wizard</h2>
-      <p className="muted">Sandbox is the default. Nothing writes to Square until you approve a preview. Sample rows stay in the store.</p>
-      <p><span className="pill pill-approved">{environment}</span> Step {step} of 4</p>
+      <p className="muted">{squareEnvironment} is the Square environment saved in Store and Square settings. Nothing writes to Square until you approve a preview. Sample rows stay in the store.</p>
+      <p><span className="pill pill-approved">{squareEnvironment}</span> Step {step} of 4</p>
       {step === 1 ? (
         <div>
           <p>Test the Square connection on the server. The access token is never shown back.</p>
           <button className="btn primary" type="button" onClick={() => {
-            v1<{ status: string; checks: Array<{ detail: string }> }>(`/api/v1/square/connection/test`, storeId, { method: "POST", body: JSON.stringify({ environment: "SANDBOX" }) })
+            v1<{ status: string; checks: Array<{ detail: string }> }>(`/api/v1/square/connection/test`, storeId, { method: "POST", body: JSON.stringify({ environment: squareEnvironmentCode }) })
               .then((data) => { setConnection(data.checks?.[0]?.detail || data.status); setStep(2); })
               .catch((error: unknown) => {
                 setConnection(error instanceof Error ? error.message : "Connection test failed.");
@@ -99,7 +104,7 @@ export function SquareSyncWizard({ storeId, onError }: { storeId: string; onErro
       {step === 3 ? (
         <div>
           <button className="btn primary" type="button" onClick={() => {
-            v1<Preview>(`/api/v1/square/sync/dry-run`, storeId, { method: "POST", body: JSON.stringify({ environment: "SANDBOX" }) })
+            v1<Preview>(`/api/v1/square/sync/dry-run`, storeId, { method: "POST", body: JSON.stringify({ environment: squareEnvironmentCode }) })
               .then(setPreview)
               .catch((error: unknown) => onError(error instanceof Error ? error.message : "Preview failed."));
           }}>Preview changes first</button>

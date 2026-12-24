@@ -63,6 +63,19 @@ function asStatus(value: unknown): SupportStatus {
   throw httpError("Choose a ticket status: Open, Triaged, Fixed, or Verified.", 400);
 }
 
+export function normalizeSupportStatusFilter(value: unknown): string {
+  const next = text(value).toUpperCase();
+  if (!next || next === "ALL") return "";
+  if (next === "OPEN" || next === "TRIAGED" || next === "FIXED" || next === "VERIFIED") return next;
+  return next;
+}
+
+export function normalizeSupportSeverityFilter(value: unknown): string {
+  const next = text(value).toUpperCase();
+  if (!next || next === "ALL") return "";
+  return next;
+}
+
 function asArea(value: unknown): string {
   const next = text(value);
   if (!next) return "Something Else";
@@ -221,23 +234,29 @@ export async function listSupportTickets(storeId: string, filters: {
   severity?: string;
   area?: string;
 }): Promise<SupportTicketListItem[]> {
-  const status = text(filters.status).toUpperCase();
-  const severity = text(filters.severity).toUpperCase();
+  const status = normalizeSupportStatusFilter(filters.status);
+  const severity = normalizeSupportSeverityFilter(filters.severity);
   const area = text(filters.area);
-  return sql<SupportTicketListItem>(
+  const rows = await sql<SupportTicketListItem>(
     `select id, store_id, ticket_seq, ticket_number, title, description, severity, area, status,
             triage_notes, support_team_tag, attachment_name, attachment_mime,
             context_store_name, context_route, context_role, context_viewport, context_app_version, context_offline_queue,
             created_by_sub, created_by_name, created_at, updated_at
        from support_tickets
       where store_id = $1
-        and ($2 = '' or status = $2)
-        and ($3 = '' or severity = $3)
+        and ($2 = '' or upper(status) = $2)
+        and ($3 = '' or upper(severity) = $3)
         and ($4 = '' or area = $4)
       order by created_at desc
       limit 200`,
-    [storeId, status === "ALL" ? "" : status, severity === "ALL" ? "" : severity, area === "ALL" ? "" : area],
+    [storeId, status, severity, area === "ALL" ? "" : area],
   );
+  return rows.filter((ticket) => {
+    if (status && String(ticket.status).toUpperCase() !== status) return false;
+    if (severity && String(ticket.severity).toUpperCase() !== severity) return false;
+    if (area && area !== "ALL" && ticket.area !== area) return false;
+    return true;
+  });
 }
 
 export async function getSupportTicket(storeId: string, id: string): Promise<SupportTicket | null> {
@@ -295,8 +314,12 @@ export async function updateSupportTicket(input: {
 }
 
 export function publicTicket(ticket: SupportTicket, includeAttachment: boolean) {
+  const status = String(ticket.status || "").toUpperCase();
+  const severity = String(ticket.severity || "").toUpperCase();
   return {
     ...ticket,
+    status: (status === "OPEN" || status === "TRIAGED" || status === "FIXED" || status === "VERIFIED" ? status : ticket.status) as SupportTicket["status"],
+    severity: (severity === "BLOCKER" || severity === "MAJOR" || severity === "MINOR" ? severity : ticket.severity) as SupportTicket["severity"],
     ticket_label: displayTicketNumber(ticket.ticket_number),
     attachment_data: includeAttachment ? ticket.attachment_data : null,
   };

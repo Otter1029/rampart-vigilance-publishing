@@ -568,7 +568,20 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       ) : null}
       {boot ? (
         <div className="support-dock">
-          <button className="btn" type="button" onClick={() => setSupportOpen(true)}>Report a Bug / Support</button>
+          <button
+            className="btn"
+            type="button"
+            onPointerUp={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setSupportOpen(true);
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setSupportOpen(true);
+            }}
+          >Report a Bug / Support</button>
         </div>
       ) : null}
       {boot ? (
@@ -1257,7 +1270,7 @@ function SellScreen({ storeQuery, boot, onError, onPreview, onSold }: { storeQue
       </section>
       <CatalogImportExportCard storeQuery={storeQuery} onError={onError} onChanged={() => undefined} />
       <div onClick={onPreview}>
-        <SquareSyncWizard storeId={boot.store.id} onError={onError} />
+        <SquareSyncWizard storeId={boot.store.id} environment={boot.square.environment} onError={onError} />
         <details>
           <summary>Advanced setup</summary>
           <p className="muted">Automatic Square updates. Count differences stay in the reconciliation queue until a manager resolves them.</p>
@@ -1444,7 +1457,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
       </div>
       {tab === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={onError} /> : null}
       {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} onError={onError} /> : null}
-      {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} storeId={boot.store.id} role={boot.role} onError={onError} /> : null}
+      {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} storeId={boot.store.id} role={boot.role} squareEnvironment={boot.square.environment} onError={onError} /> : null}
       {tab === "accounting" ? <AccountingExportScreen storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
       {tab === "store" ? (
     <div className="grid-2">

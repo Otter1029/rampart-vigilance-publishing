@@ -33,17 +33,21 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-export function PaymentsSettingsCard({ storeQuery, storeId, role, onError }: { storeQuery: string; storeId: string; role: string; onError: (value: string) => void }) {
+function squareEnvironmentLabel(value: string | undefined): "Sandbox" | "Production" {
+  return (value || "").trim().toLowerCase() === "sandbox" ? "Sandbox" : "Production";
+}
+
+export function PaymentsSettingsCard({ storeQuery, storeId, role, squareEnvironment, onError }: { storeQuery: string; storeId: string; role: string; squareEnvironment?: string; onError: (value: string) => void }) {
   const canManage = role === "OWNER" || role === "CO_OWNER_MANAGER";
   const [providers, setProviders] = useState<Provider[]>([]);
-  const [squareBadge, setSquareBadge] = useState("Sandbox");
+  const [squareBadge, setSquareBadge] = useState<"Sandbox" | "Production">(squareEnvironmentLabel(squareEnvironment));
   const [notice, setNotice] = useState("");
 
   async function load() {
     const data = await api<{ providers: Provider[] }>(`/api/v1/staff/payments/providers?${storeQuery}`);
     setProviders(data.providers);
-    const health = await api<{ square: { environment: string } }>(`/api/v1/staff/integrations?${storeQuery}`);
-    setSquareBadge(health.square.environment === "PRODUCTION" ? "Production" : "Sandbox");
+    const settings = await api<{ square?: { environment?: string } }>(`/api/settings?${storeQuery}`);
+    setSquareBadge(squareEnvironmentLabel(settings.square?.environment || squareEnvironment));
   }
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export function PaymentsSettingsCard({ storeQuery, storeId, role, onError }: { s
     void load().catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load payment providers."));
     // load closes over storeQuery; rerun when the store or role changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManage, onError, storeQuery]);
+  }, [canManage, onError, squareEnvironment, storeQuery]);
 
   async function save(provider: Provider, patch: Partial<Provider> & { is_default?: boolean }) {
     try {
@@ -79,11 +83,11 @@ export function PaymentsSettingsCard({ storeQuery, storeId, role, onError }: { s
     <section className="payments-screen">
       <div className="insights-head">
         <div>
-          <p className="eyebrow">Sandbox checkout</p>
+          <p className="eyebrow">{squareBadge} checkout</p>
           <h2>Payments</h2>
-          <p className="muted">Choose Square, Stripe Connect Terminal, Clover REST Pay Display, or an existing external reader. Live keys stay off until go-live approval.</p>
+          <p className="muted">Choose Square, Stripe Connect Terminal, Clover REST Pay Display, or an existing external reader. Square follows the {squareBadge} environment saved in Store and Square settings.</p>
         </div>
-        <span className="sandbox-banner">Sandbox · live charges off</span>
+        <span className="sandbox-banner">{squareBadge}{squareBadge === "Sandbox" ? " · live charges off" : ""}</span>
       </div>
       {notice ? <p className="muted">{notice}</p> : null}
       <div className="provider-grid">
@@ -126,7 +130,7 @@ export function PaymentsSettingsCard({ storeQuery, storeId, role, onError }: { s
                   csrfFetch(`/api/v1/square/connection/test`, {
                     method: "POST",
                     headers: { "content-type": "application/json", "x-store-id": storeId, "idempotency-key": crypto.randomUUID() },
-                    body: JSON.stringify({ environment: "SANDBOX" }),
+                    body: JSON.stringify({ environment: squareBadge === "Production" ? "PRODUCTION" : "SANDBOX" }),
                   }).then(async (response) => {
                     const payload = await response.json().catch(() => ({})) as { error?: { message?: string } | string; data?: { status?: string } };
                     if (!response.ok) {
