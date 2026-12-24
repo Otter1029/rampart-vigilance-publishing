@@ -34,6 +34,7 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
   const [externalTender, setExternalTender] = useState("9.49");
   const [authCode, setAuthCode] = useState("A1B2");
   const [receipt, setReceipt] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
   const [cloverActive, setCloverActive] = useState(false);
   const [useClover, setUseClover] = useState(false);
   const nativeTap = isNativeShell();
@@ -75,8 +76,12 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
     const taxCents = Math.round(Number(tax) * 100);
     const giftCents = Math.round(Number(giftTender) * 100);
     const externalCents = Math.round(Number(externalTender) * 100);
+    const cloverTender = useClover && cloverActive;
+    setCheckoutError("");
+    setReceipt("");
+    onError("");
     try {
-      if (nativeTap && externalCents > 0 && !(useClover && cloverActive)) {
+      if (nativeTap && externalCents > 0 && !cloverTender) {
         const tap = await mobileHardwareBridge.collectTapToPayPayment({
           amountCents: externalCents,
           connectionToken: "",
@@ -92,11 +97,18 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
           tax_cents: taxCents,
           tenders: [
             ...(giftCents > 0 ? [{ provider: "GIFT_CARD", amount_cents: giftCents, gift_card_code: lookupCode }] : []),
-            ...(externalCents > 0 ? [{ provider: useClover && cloverActive ? "CLOVER_REST_PAY" : nativeTap ? "STRIPE_CONNECT" : "EXTERNAL_TERMINAL", amount_cents: externalCents, external_auth_code: authCode }] : []),
+            ...(externalCents > 0 ? [{ provider: cloverTender ? "CLOVER_REST_PAY" : nativeTap ? "STRIPE_CONNECT" : "EXTERNAL_TERMINAL", amount_cents: externalCents, external_auth_code: cloverTender ? undefined : authCode }] : []),
           ],
         }),
       });
-      setReceipt(`Sale ${data.order_ref} captured. Gift card and ${useClover && cloverActive ? "Clover Terminal" : "external terminal"} tenders recorded.`);
+      const recorded = [
+        giftCents > 0 ? "gift card" : "",
+        externalCents > 0 ? (cloverTender ? "Clover Terminal" : "external terminal") : "",
+      ].filter(Boolean);
+      const tenderCopy = recorded.length === 2
+        ? `${recorded[0]} and ${recorded[1]} tenders recorded.`
+        : `${recorded[0] || "sale"} tender recorded.`;
+      setReceipt(`Sale ${data.order_ref} captured. ${tenderCopy.charAt(0).toUpperCase()}${tenderCopy.slice(1)}`);
       if (nativeTap) {
         await mobileHardwareBridge.printReceipt({
           storeName: "The Printed Page",
@@ -108,7 +120,7 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
       }
       if (lookupCode) await lookup();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Checkout failed.");
+      setCheckoutError(err instanceof Error ? err.message : "Checkout failed.");
     }
   }
 
@@ -125,7 +137,7 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
           <label className="field">Gift card amount<input value={giftTender} onChange={(event) => setGiftTender(event.target.value)} /></label>
           <label className="field">Gift card code<input value={lookupCode} onChange={(event) => setLookupCode(event.target.value)} placeholder="CB-XXXX-XXXX-XXXX" /></label>
           <label className="field">{useClover && cloverActive ? "Clover Terminal amount" : "External terminal amount"}<input value={externalTender} onChange={(event) => setExternalTender(event.target.value)} /></label>
-          <label className="field">Approval code<input value={authCode} onChange={(event) => setAuthCode(event.target.value)} /></label>
+          {useClover && cloverActive ? null : <label className="field">Approval code<input value={authCode} onChange={(event) => setAuthCode(event.target.value)} /></label>}
           {cloverActive ? (
             <label className="field span">
               <span>
@@ -134,6 +146,7 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
             </label>
           ) : null}
         </div>
+        {checkoutError ? <div className="banner">{checkoutError}</div> : null}
         <div className="toolbar">
           <button className="btn primary" type="button" onClick={() => void checkout()}>Capture sale</button>
           <button className="btn" type="button" onClick={() => setDrawerOpen(true)}>Gift Cards</button>

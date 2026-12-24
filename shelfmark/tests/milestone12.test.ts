@@ -344,9 +344,11 @@ describe("milestone 12 mobile companion, Clover, and staff PINs", () => {
     const checkout = await readFile("src/components/m11/CounterCheckout.tsx", "utf8");
     expect(checkout).toContain("Clover Terminal");
     expect(checkout).toContain("Tap to Pay (Mobile)");
-    const ui = `${hardware}\n${clover}\n${clerk}\n${checkout}`;
+    const ui = `${hardware}\n${clover}\n${clerk}\n${checkout}\n${billing}`;
     expect(ui).not.toMatch(/\bslug\b/);
     expect(ui).not.toMatch(/\bOIDC\b/);
     expect(ui).not.toMatch(/\bRLS\b/);
+    expect(checkout).toContain("tender recorded");
+    expect(billing).toContain("Store isolation");
   });
 });

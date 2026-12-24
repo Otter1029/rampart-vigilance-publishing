@@ -103,7 +103,7 @@ export function PlanBillingScreen({
               <li key={step.step_key}>{step.completed ? "Done" : "Open"} · {STEP_LABEL[step.step_key] || step.step_key}</li>
             ))}
             <li>Seat usage {data.entitlements.seatsUsed} of {data.entitlements.seatLimit}</li>
-            <li>RLS canary {data.rls_canary.ok ? "FORCE RLS on all billing tables" : "needs attention"}</li>
+            <li>Store isolation {data.rls_canary.ok ? "is on for every billing table" : "needs attention"}</li>
             <li>Webhook health {data.webhook.mode} · {data.webhook.processed} processed · {data.webhook.failed} failed</li>
             <li>Buyback rules loaded: {data.buyback_rules}</li>
           </ul>
