@@ -17,7 +17,7 @@ export function suggestedAreaForScreen(screen: string): SupportArea {
   if (screen === "floor") return "Floor Scanning & Offline Queue";
   if (screen === "trade") return "Trade-In & Store Credit";
   if (screen === "sell") return "Square Sync & Exports";
-  if (screen === "orders" || screen === "inbox" || screen === "chat") return "Customer Portal & Holds";
+  if (screen === "orders" || screen === "inbox" || screen === "chat" || screen === "newsletter") return "Customer Portal & Holds";
   if (screen === "settings" || screen === "billing" || screen === "embeds" || screen === "share") return "Setup, Billing & Accounts";
   return "Something Else";
 }
@@ -37,6 +37,7 @@ export function screenLabel(screen: string): string {
     billing: "Plan & Billing",
     settings: "Store settings",
     support: "Support Tickets",
+    newsletter: "Newsletter",
   };
   return labels[screen] || "CypressBound";
 }

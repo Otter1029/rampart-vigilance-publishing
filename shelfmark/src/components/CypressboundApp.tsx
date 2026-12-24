@@ -38,10 +38,11 @@ import { ClerkSwitchModal } from "./m12/ClerkSwitchModal";
 import { MobileHardwareSettingsCard } from "./m12/MobileHardwareSettingsCard";
 import { SupportTicketModal } from "./support/SupportTicketModal";
 import { SupportTicketsScreen } from "./support/SupportTicketsScreen";
+import { NewsletterScreen } from "./newsletter/NewsletterScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
-type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "billing" | "settings" | "support";
+type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "billing" | "settings" | "support" | "newsletter";
 
 type Store = {
   id: string;
@@ -498,6 +499,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           ["embeds", "Embeds"],
           ["share", "Share"],
           ["settings", "Store settings"],
+          ["newsletter", "Newsletter"],
           ["support", "Support Tickets"],
         ] as Array<[Screen, string]>).map(([id, label]) => (
           <button key={id} className={screen === id ? "active" : ""} type="button" onClick={() => openScreen(id)}>{label}</button>
@@ -562,6 +564,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "support" ? <SupportTicketsScreen storeQuery={storeQuery} role={boot.role} refreshKey={supportTick} onError={setError} /> : null}
+        {boot && screen === "newsletter" ? <NewsletterScreen storeQuery={storeQuery} role={boot.role} storeName={boot.branding?.display_name || boot.store.display_name} address={boot.store.address} branding={boot.branding} onError={setError} /> : null}
       </main>
       {boot ? (
         <button className="support-fab" type="button" onClick={() => setSupportOpen(true)}>Report a Bug / Support</button>
@@ -626,6 +629,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             <button className="btn" type="button" onClick={() => { setLinksOpen(true); setMoreOpen(false); }}>Quick-Launch Links</button>
             <button className="btn" type="button" onClick={() => { setChecklistOpen(true); setSheetOpen(true); setMoreOpen(false); }}>? Quick Start / Cheat Sheet</button>
             <button className="btn" type="button" onClick={() => { setSupportOpen(true); setMoreOpen(false); }}>Report a Bug / Support</button>
+            <button className="btn" type="button" onClick={() => { openScreen("newsletter"); setMoreOpen(false); }}>Newsletter</button>
             <button className="btn" type="button" onClick={() => { openScreen("support"); setMoreOpen(false); }}>Support Tickets</button>
           </aside>
         </div>
