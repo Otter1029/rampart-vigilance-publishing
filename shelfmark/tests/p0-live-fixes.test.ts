@@ -115,6 +115,63 @@ describe("P0 live fixes", () => {
     expect(crossSite).toBe(false);
 
     delete process.env.CURSOR_APP_ID;
+    delete process.env.TRUST_PROXY;
+    const edgeAllowed = await mutationGuard(new Request("http://127.0.0.1:3000/api/onboarding", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://cypressbound.apps.grok.bot",
+        host: "127.0.0.1:3000",
+        referer: "https://cypressbound.apps.grok.bot/",
+        "sec-fetch-site": "same-origin",
+        "x-cypressbound-csrf": "cypressbound",
+      },
+      body: "{}",
+    }));
+    expect(edgeAllowed).toBeNull();
+
+    const edgeForwarded = await mutationGuard(new Request("http://127.0.0.1:3000/api/onboarding", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://cypressbound.apps.grok.bot",
+        host: "127.0.0.1:3000",
+        "x-forwarded-host": "cypressbound.apps.grok.bot",
+        "sec-fetch-site": "same-origin",
+        "x-cypressbound-csrf": "cypressbound",
+      },
+      body: "{}",
+    }));
+    expect(edgeForwarded).toBeNull();
+
+    const edgeEvil = await mutationGuard(new Request("http://127.0.0.1:3000/api/onboarding", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://evil.com",
+        host: "127.0.0.1:3000",
+        "x-forwarded-host": "evil.com",
+        "sec-fetch-site": "same-origin",
+        "x-cypressbound-csrf": "cypressbound",
+      },
+      body: "{}",
+    }));
+    expect(edgeEvil?.status).toBe(403);
+    expect(await edgeEvil!.json()).toMatchObject({ code: "CSRF_FAILED" });
+
+    const edgeMissingHeader = await mutationGuard(new Request("http://127.0.0.1:3000/api/onboarding", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://cypressbound.apps.grok.bot",
+        host: "127.0.0.1:3000",
+        "sec-fetch-site": "same-origin",
+      },
+      body: "{}",
+    }));
+    expect(edgeMissingHeader?.status).toBe(403);
+    expect(await edgeMissingHeader!.json()).toMatchObject({ code: "CSRF_FAILED", reason: "csrf-header absent" });
+
     const spoofedLocal = await requireSameOrigin(new Request("http://127.0.0.1:43123/api/catalog", {
       method: "POST",
       headers: {

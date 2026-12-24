@@ -40,12 +40,43 @@ function configuredAllowedOrigins(): string[] {
     .filter(Boolean);
 }
 
+const FIRST_PARTY_HOSTS = new Set([
+  "cypressbound.apps.grok.bot",
+  "cypressbound.com",
+  "www.cypressbound.com",
+]);
+
+const FIRST_PARTY_ORIGINS = new Set([
+  "https://cypressbound.apps.grok.bot",
+  "https://cypressbound.com",
+  "https://www.cypressbound.com",
+]);
+
+function hostnameOf(host: string): string {
+  const trimmed = host.trim().toLowerCase();
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    return end === -1 ? trimmed : trimmed.slice(0, end + 1);
+  }
+  return trimmed.split(":")[0] ?? "";
+}
+
+function isLoopbackHost(host: string): boolean {
+  const hostname = hostnameOf(host);
+  return hostname === "localhost"
+    || hostname === "127.0.0.1"
+    || hostname === "0.0.0.0"
+    || hostname === "[::1]"
+    || hostname === "::1";
+}
+
 function originAllowed(request: Request, origin: string): boolean {
   if (!origin || origin === "null") return false;
   const self = requestSelfOrigin(request);
   if (self && origin === self) return true;
   if (configuredAllowedOrigins().includes(origin)) return true;
   if (corsOriginAllowed(origin)) return true;
+  if (FIRST_PARTY_ORIGINS.has(origin)) return true;
   const url = new URL(request.url);
   const hostHeader = firstHeader(request, "host") || url.host;
   const site = request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
@@ -56,6 +87,18 @@ function originAllowed(request: Request, origin: string): boolean {
       && hostHeader
       && originUrl.host === hostHeader
       && origin === `https://${hostHeader}`
+    ) {
+      return true;
+    }
+    const forwardedHost = firstHeader(request, "x-forwarded-host").toLowerCase();
+    if (
+      site === "same-origin"
+      && isLoopbackHost(hostHeader)
+      && forwardedHost
+      && FIRST_PARTY_HOSTS.has(hostnameOf(forwardedHost))
+      && originUrl.protocol === "https:"
+      && originUrl.host === forwardedHost
+      && origin === `https://${forwardedHost}`
     ) {
       return true;
     }
