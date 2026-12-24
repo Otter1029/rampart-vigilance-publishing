@@ -3,7 +3,7 @@ import { publicGiftCardView, voidGiftCard } from "@/lib/gift-cards";
 import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { errorStatus, requireOwnerManager } from "@/lib/staff-roles";
-import { requireStaffStore } from "@/lib/staff-store";
+import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
 
@@ -11,21 +11,20 @@ export async function POST(request: Request) {
   if (!(await requireSameOrigin(request))) {
     return json({ error: "This request did not come from the CypressBound app.", code: "CSRF_FAILED" }, 403);
   }
-  const session = await requireStaffStore(request, true);
-  if (session instanceof Response) return session;
-  const blocked = requireOwnerManager(session);
-  if (blocked) return blocked;
-  const body = await readJson(request);
-  try {
-    const card = await voidGiftCard({
-      storeId: session.storeId,
-      code: text(body.code),
-      actor: session.userSub,
-      idempotencyKey: text(body.idempotency_key) || crypto.randomUUID(),
-    });
-    return json({ gift_card: publicGiftCardView(card) });
-  } catch (error) {
-    return json({ error: error instanceof Error ? error.message : "Could not void the gift card." }, errorStatus(error, 400));
-  }
+  return withStaffStore(request, true, async (session) => {
+    const blocked = requireOwnerManager(session);
+    if (blocked) return blocked;
+    const body = await readJson(request);
+    try {
+      const card = await voidGiftCard({
+        storeId: session.storeId,
+        code: text(body.code),
+        actor: session.userSub,
+        idempotencyKey: text(body.idempotency_key) || crypto.randomUUID(),
+      });
+      return json({ gift_card: publicGiftCardView(card) });
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Could not void the gift card." }, errorStatus(error, 400));
+    }
+  });
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

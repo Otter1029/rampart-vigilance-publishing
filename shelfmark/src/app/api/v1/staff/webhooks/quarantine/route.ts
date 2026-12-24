@@ -2,21 +2,30 @@
 import { canApprove } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { isUuid, json, readJson, text } from "@/lib/http";
-import { requireStaffStore } from "@/lib/staff-store";
+import { requireStaffStore, type StaffStoreSession } from "@/lib/staff-store";
+import { runWithTenant } from "@/lib/tenant-context";
 import { listOpenQuarantine, loadQuarantine, quarantineVisibleToStore } from "@/lib/webhook-quarantine";
 
 export const dynamic = "force-dynamic";
 
-async function requireManagerStore(request: Request, mutation = false) {
+async function requireManagerStore(request: Request, mutation = false): Promise<StaffStoreSession | Response> {
   const session = await requireStaffStore(request, mutation);
   if (session instanceof Response) return session;
   if (!canApprove(session.role)) return json({ error: "Only an owner or manager can review quarantined webhooks." }, 403);
   return session;
 }
 
+function withManagerTenant(session: StaffStoreSession, handler: () => Promise<Response>): Promise<Response> {
+  return runWithTenant(
+    { userSub: session.userSub, storeId: session.storeId, role: session.role },
+    handler,
+  );
+}
+
 export async function GET(request: Request) {
   const session = await requireManagerStore(request);
   if (session instanceof Response) return session;
+  return withManagerTenant(session, async () => {
   const events = await listOpenQuarantine(session.storeId);
   return json({
     events: events.map((event) => ({
@@ -29,11 +38,13 @@ export async function GET(request: Request) {
       received_at: event.received_at,
     })),
   });
+  });
 }
 
 export async function POST(request: Request) {
   const session = await requireManagerStore(request, true);
   if (session instanceof Response) return session;
+  return withManagerTenant(session, async () => {
   const body = await readJson(request);
   const id = text(body.id);
   if (!isUuid(id)) return json({ error: "Choose a quarantined webhook event." }, 400);
@@ -111,5 +122,6 @@ export async function POST(request: Request) {
     [session.storeId, event.square_event_id, event.event_type, event.square_location_id, JSON.stringify(event.payload ?? {})],
   );
   return json({ ok: true, status: "MAPPED", store_id: session.storeId });
+  });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

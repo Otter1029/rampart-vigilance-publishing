@@ -17,6 +17,24 @@ export type StorePaymentProvider = {
 
 const PROVIDERS: PaymentProviderName[] = ["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL"];
 
+const PROVIDER_SELECT = `id, store_id, provider, is_default, is_enabled, mode, connected_account_id, terminal_location_id,
+            platform_fee_bps, platform_fee_fixed_cts`;
+
+export function memoryPaymentProvider(storeId: string, provider: PaymentProviderName): StorePaymentProvider {
+  return {
+    id: "00000000-0000-4000-8000-000000000000",
+    store_id: storeId,
+    provider,
+    is_default: provider === "SQUARE",
+    is_enabled: true,
+    mode: "SANDBOX",
+    connected_account_id: null,
+    terminal_location_id: null,
+    platform_fee_bps: 0,
+    platform_fee_fixed_cts: 0,
+  };
+}
+
 export async function ensurePaymentProviders(storeId: string): Promise<StorePaymentProvider[]> {
   for (const provider of PROVIDERS) {
     await sql(
@@ -35,8 +53,7 @@ export async function ensurePaymentProviders(storeId: string): Promise<StorePaym
 
 export async function listPaymentProviders(storeId: string): Promise<StorePaymentProvider[]> {
   return sql<StorePaymentProvider>(
-    `select id, store_id, provider, is_default, is_enabled, mode, connected_account_id, terminal_location_id,
-            platform_fee_bps, platform_fee_fixed_cts
+    `select ${PROVIDER_SELECT}
        from store_payment_providers
       where store_id = $1
       order by provider`,
@@ -44,16 +61,31 @@ export async function listPaymentProviders(storeId: string): Promise<StorePaymen
   );
 }
 
+export async function paymentProviderFor(
+  storeId: string,
+  provider: PaymentProviderName,
+): Promise<StorePaymentProvider> {
+  const row = await sqlOne<StorePaymentProvider>(
+    `select ${PROVIDER_SELECT}
+       from store_payment_providers
+      where store_id = $1 and provider = $2
+      limit 1`,
+    [storeId, provider],
+  );
+  return row ?? memoryPaymentProvider(storeId, provider);
+}
+
 export async function defaultPaymentProvider(storeId: string): Promise<StorePaymentProvider | null> {
-  await ensurePaymentProviders(storeId);
-  return sqlOne<StorePaymentProvider>(
-    `select id, store_id, provider, is_default, is_enabled, mode, connected_account_id, terminal_location_id,
-            platform_fee_bps, platform_fee_fixed_cts
+  const row = await sqlOne<StorePaymentProvider>(
+    `select ${PROVIDER_SELECT}
        from store_payment_providers
       where store_id = $1 and is_default = true
       limit 1`,
     [storeId],
   );
+  if (row) return row;
+  const listed = await listPaymentProviders(storeId);
+  return listed[0] ?? memoryPaymentProvider(storeId, "SQUARE");
 }
 
 export async function savePaymentProvider(input: {
@@ -97,4 +129,3 @@ export async function savePaymentProvider(input: {
   );
   return listPaymentProviders(input.storeId);
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

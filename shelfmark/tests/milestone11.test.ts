@@ -31,6 +31,7 @@ const MIGRATIONS = [
   "018_m10_mobile_pwa_multi_location.sql",
   "019_m10_organization_stores_write_tighten.sql",
   "020_m11_payments_accounting.sql",
+  "021_m11_audit_webhook_target.sql",
 ];
 
 async function migratedDb() {

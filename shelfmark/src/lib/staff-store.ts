@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertWritable, requireSession, type Session } from "./auth";
 import { requireApiSession, type ApiSession } from "./api-session";
+import { runWithTenant } from "./tenant-context";
 
 export type StaffStoreSession = {
   storeId: string;
@@ -26,6 +27,19 @@ export async function requireStaffStore(request: Request, mutation = false): Pro
   return fromCookie(session);
 }
 
+export async function withStaffStore(
+  request: Request,
+  mutation: boolean,
+  handler: (session: StaffStoreSession) => Promise<Response>,
+): Promise<Response> {
+  const session = await requireStaffStore(request, mutation);
+  if (session instanceof Response) return session;
+  return runWithTenant(
+    { userSub: session.userSub, storeId: session.storeId, role: session.role },
+    () => handler(session),
+  );
+}
+
 function fromApi(session: ApiSession): StaffStoreSession {
   return {
     storeId: session.store.id,
@@ -47,4 +61,3 @@ function fromCookie(session: Session): StaffStoreSession {
     address: session.store.address,
   };
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

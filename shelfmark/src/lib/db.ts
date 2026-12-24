@@ -4,12 +4,35 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { currentTenant } from "./tenant-context";
 
+let appRoleExists: boolean | undefined;
+
+async function cypressboundAppRoleExists(
+  query: (text: string, params?: unknown[]) => Promise<unknown>,
+): Promise<boolean> {
+  if (appRoleExists !== undefined) return appRoleExists;
+  try {
+    const rows = (await query(`select 1 as ok from pg_roles where rolname = 'cypressbound_app'`)) as unknown;
+    const list = Array.isArray(rows)
+      ? rows
+      : rows && typeof rows === "object" && "rows" in rows
+        ? ((rows as { rows: unknown[] }).rows ?? [])
+        : [];
+    appRoleExists = list.length > 0;
+  } catch {
+    appRoleExists = false;
+  }
+  return appRoleExists;
+}
+
 async function applyTenantContext(query: (text: string, params?: unknown[]) => Promise<unknown>): Promise<void> {
   const tenant = currentTenant();
-  if (!tenant) return;
+  if (!tenant?.userSub) return;
   await query(`select set_config('app.current_user_sub', $1, true)`, [tenant.userSub]);
   await query(`select set_config('app.current_store_id', $1, true)`, [tenant.storeId ?? ""]);
-  await query("set local role cypressbound_app");
+  await query(`select set_config('app.current_role', $1, true)`, [tenant.role ?? ""]);
+  if (tenant.storeId && tenant.role && (await cypressboundAppRoleExists(query))) {
+    await query("set local role cypressbound_app");
+  }
 }
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
@@ -20,7 +43,7 @@ export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
-  if (currentTenant()) {
+  if (currentTenant()?.userSub) {
     return withTransaction(async (query) => query<T>(text, params));
   }
   if (databaseUrl !== "") {
@@ -119,4 +142,3 @@ async function startLocal(): Promise<PGlite> {
     throw error;
   }
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

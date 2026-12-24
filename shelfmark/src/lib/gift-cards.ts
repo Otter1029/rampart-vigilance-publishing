@@ -149,41 +149,66 @@ export async function redeemGiftCard(input: {
     throw Object.assign(new Error("Redeem amount must be at least 1 cent."), { status: 400 });
   }
   const codeHash = hashGiftCardCode(input.storeId, input.code);
-  return withTransaction(async (query) => {
-    const prior = await query<{ gift_card_id: string }>(
-      `select gift_card_id from gift_card_ledger where store_id = $1 and idempotency_key = $2`,
-      [input.storeId, input.idempotencyKey],
-    );
-    if (prior[0]) {
+  try {
+    return await withTransaction(async (query) => {
       const card = await lockCard(query, input.storeId, codeHash);
       if (!card) throw Object.assign(new Error("Gift card not found."), { status: 404 });
-      return { card, replayed: true };
-    }
-    const card = await lockCard(query, input.storeId, codeHash);
-    if (!card) throw Object.assign(new Error("Gift card not found."), { status: 404 });
-    if (card.status !== "ACTIVE") throw Object.assign(new Error("This gift card cannot be redeemed."), { status: 409 });
-    if (card.current_balance_cents < input.amountCents) {
-      throw Object.assign(new Error("Gift card balance is too low for that amount."), { status: 409 });
-    }
-    const next = card.current_balance_cents - input.amountCents;
-    const status = next === 0 ? "DEPLETED" : "ACTIVE";
-    const updated = await query<GiftCardRow>(
-      `update gift_cards
-          set current_balance_cents = $3, status = $4, updated_at = now()
-        where store_id = $1 and id = $2 and current_balance_cents = $5 and status = 'ACTIVE'
-        returning id, store_id, card_type, code_hash, code_last4, initial_balance_cents, current_balance_cents,
-                  recipient_name, recipient_email, status`,
-      [input.storeId, card.id, next, status, card.current_balance_cents],
+      const prior = await query<{ gift_card_id: string }>(
+        `select gift_card_id from gift_card_ledger where store_id = $1 and idempotency_key = $2`,
+        [input.storeId, input.idempotencyKey],
+      );
+      if (prior[0]) {
+        const replayed = await query<GiftCardRow>(
+          `select id, store_id, card_type, code_hash, code_last4, initial_balance_cents, current_balance_cents,
+                  recipient_name, recipient_email, status
+             from gift_cards
+            where store_id = $1 and id = $2`,
+          [input.storeId, prior[0].gift_card_id],
+        );
+        return { card: replayed[0] ?? card, replayed: true };
+      }
+      if (card.status !== "ACTIVE") throw Object.assign(new Error("This gift card cannot be redeemed."), { status: 409 });
+      if (card.current_balance_cents < input.amountCents) {
+        throw Object.assign(new Error("Gift card balance is too low for that amount."), { status: 409 });
+      }
+      const next = card.current_balance_cents - input.amountCents;
+      const status = next === 0 ? "DEPLETED" : "ACTIVE";
+      const updated = await query<GiftCardRow>(
+        `update gift_cards
+            set current_balance_cents = $3, status = $4, updated_at = now()
+          where store_id = $1 and id = $2 and current_balance_cents = $5 and status = 'ACTIVE'
+          returning id, store_id, card_type, code_hash, code_last4, initial_balance_cents, current_balance_cents,
+                    recipient_name, recipient_email, status`,
+        [input.storeId, card.id, next, status, card.current_balance_cents],
+      );
+      if (!updated[0]) throw Object.assign(new Error("Gift card balance changed. Try again."), { status: 409 });
+      await query(
+        `insert into gift_card_ledger (
+           store_id, gift_card_id, event_type, delta_cents, balance_after_cents, payment_tx_id, idempotency_key, actor_sub, note
+         ) values ($1,$2,'REDEEM',$3,$4,$5,$6,$7,$8)`,
+        [input.storeId, card.id, -input.amountCents, next, input.paymentTxId ?? null, input.idempotencyKey, input.actor, "Gift card redeemed"],
+      );
+      return { card: updated[0], replayed: false };
+    });
+  } catch (error) {
+    if (!isIdempotencyConflict(error)) throw error;
+    const replayed = await sqlOne<GiftCardRow>(
+      `select g.id, g.store_id, g.card_type, g.code_hash, g.code_last4, g.initial_balance_cents, g.current_balance_cents,
+              g.recipient_name, g.recipient_email, g.status
+         from gift_card_ledger l
+         join gift_cards g on g.id = l.gift_card_id
+        where l.store_id = $1 and l.idempotency_key = $2`,
+      [input.storeId, input.idempotencyKey],
     );
-    if (!updated[0]) throw Object.assign(new Error("Gift card balance changed. Try again."), { status: 409 });
-    await query(
-      `insert into gift_card_ledger (
-         store_id, gift_card_id, event_type, delta_cents, balance_after_cents, payment_tx_id, idempotency_key, actor_sub, note
-       ) values ($1,$2,'REDEEM',$3,$4,$5,$6,$7,$8)`,
-      [input.storeId, card.id, -input.amountCents, next, input.paymentTxId ?? null, input.idempotencyKey, input.actor, "Gift card redeemed"],
-    );
-    return { card: updated[0], replayed: false };
-  });
+    if (replayed) return { card: replayed, replayed: true };
+    throw Object.assign(new Error("Could not redeem the gift card."), { status: 409 });
+  }
+}
+
+function isIdempotencyConflict(error: unknown): boolean {
+  const code = error && typeof error === "object" && "code" in error ? String((error as { code: unknown }).code) : "";
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return code === "23505" || /duplicate key|idempotency_key/i.test(message);
 }
 
 export async function reloadGiftCard(input: {

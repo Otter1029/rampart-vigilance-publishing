@@ -4,23 +4,23 @@ import { ensurePaymentProviders, savePaymentProvider } from "@/lib/payment-provi
 import type { PaymentProviderName } from "@/lib/payments";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { requireOwnerManager } from "@/lib/staff-roles";
-import { requireStaffStore } from "@/lib/staff-store";
+import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
 
 const PROVIDERS = new Set(["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL"]);
 
 export async function GET(request: Request) {
-  const session = await requireStaffStore(request);
-  if (session instanceof Response) return session;
-  const blocked = requireOwnerManager(session);
-  if (blocked) return blocked;
-  const providers = await ensurePaymentProviders(session.storeId);
-  return json({
-    providers: providers.map((row) => ({ ...row, encrypted_config: undefined })),
-    sandbox: true,
-    live_charges: false,
-    live_gated: true,
+  return withStaffStore(request, false, async (session) => {
+    const blocked = requireOwnerManager(session);
+    if (blocked) return blocked;
+    const providers = await ensurePaymentProviders(session.storeId);
+    return json({
+      providers: providers.map((row) => ({ ...row, encrypted_config: undefined })),
+      sandbox: true,
+      live_charges: false,
+      live_gated: true,
+    });
   });
 }
 
@@ -28,8 +28,7 @@ export async function PUT(request: Request) {
   if (!(await requireSameOrigin(request))) {
     return json({ error: "This request did not come from the CypressBound app.", code: "CSRF_FAILED" }, 403);
   }
-  const session = await requireStaffStore(request, true);
-  if (session instanceof Response) return session;
+  return withStaffStore(request, true, async (session) => {
   const blocked = requireOwnerManager(session);
   if (blocked) return blocked;
   const body = await readJson(request);
@@ -58,5 +57,6 @@ export async function PUT(request: Request) {
     actor: session.userSub,
   });
   return json({ providers, sandbox: true, live_charges: false });
+  });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

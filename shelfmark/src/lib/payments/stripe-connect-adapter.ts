@@ -1,19 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "../db";
+import { runWithTenant } from "../tenant-context";
 import { signStripePayload, verifyStripeSignature } from "../billing-webhook";
-import {
-  platformFeeCents,
-  sandboxPaymentId,
-  type CollectInPersonInput,
-  type CreatePaymentInput,
-  type DailySettlementSummary,
-  type PaymentCaptureResult,
-  type PaymentIntentResult,
-  type PaymentProviderAdapter,
-  type RefundInput,
-  type RefundResult,
-  type WebhookOutcome,
-} from "./adapter";
+import { platformFeeCents, sandboxPaymentId, type CollectInPersonInput, type CreatePaymentInput, type DailySettlementSummary, type PaymentCaptureResult, type PaymentIntentResult, type PaymentProviderAdapter, type RefundInput, type RefundResult, type WebhookOutcome } from "./adapter";
 
 function feeFor(input: CreatePaymentInput): number {
   return platformFeeCents(input.amountCents, input.platformFeeBps ?? 0, input.platformFeeFixedCts ?? 0);
@@ -106,28 +95,36 @@ export class StripeConnectTerminalAdapter implements PaymentProviderAdapter {
     }
     if (typeof payload.id !== "string" || !payload.id) return { ok: false, status: 400, error: "Missing event id" };
     const eventKey = `connect:${payload.id}`;
-    const existing = await sqlOne<{ stripe_event_id: string }>(
-      `select stripe_event_id from billing_webhook_events where stripe_event_id = $1`,
-      [eventKey],
-    );
-    if (existing) return { ok: true, alreadyProcessed: true, eventId: payload.id, status: 200 };
-    const objectId = typeof payload.data?.object?.id === "string" ? payload.data.object.id : "";
-    if (objectId) {
-      await sql(
-        `update payment_transactions
-            set status = case when status = 'PENDING' then 'CAPTURED' else status end,
-                settled_at = coalesce(settled_at, now()),
-                updated_at = now()
-          where provider = 'STRIPE_CONNECT' and provider_payment_id = $1`,
-        [objectId],
-      );
-    }
-    await sql(
+    const claimed = await sqlOne<{ stripe_event_id: string }>(
       `insert into billing_webhook_events (stripe_event_id, event_type, status, payload_summary, processed_at)
        values ($1,$2,'PROCESSED',$3, now())
-       on conflict (stripe_event_id) do nothing`,
+       on conflict (stripe_event_id) do nothing
+       returning stripe_event_id`,
       [eventKey, typeof payload.type === "string" ? payload.type : "unknown", `connect ${payload.id}`.slice(0, 240)],
     );
+    if (!claimed) return { ok: true, alreadyProcessed: true, eventId: payload.id, status: 200 };
+    const objectId = typeof payload.data?.object?.id === "string" ? payload.data.object.id : "";
+    if (objectId) {
+      const target = await sqlOne<{ store_id: string; member_sub: string }>(
+        `select store_id, member_sub from app_private.stripe_connect_payment_target($1)`,
+        [objectId],
+      );
+      if (target) {
+        await runWithTenant(
+          { userSub: target.member_sub, storeId: target.store_id, role: "CLERK" },
+          async () => {
+            await sql(
+              `update payment_transactions
+                  set status = case when status = 'PENDING' then 'CAPTURED' else status end,
+                      settled_at = coalesce(settled_at, now()),
+                      updated_at = now()
+                where store_id = $1 and provider = 'STRIPE_CONNECT' and provider_payment_id = $2`,
+              [target.store_id, objectId],
+            );
+          },
+        );
+      }
+    }
     return { ok: true, alreadyProcessed: false, eventId: payload.id, status: 200 };
   }
 }

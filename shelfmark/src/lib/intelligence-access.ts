@@ -2,10 +2,18 @@
 import { canApprove } from "./auth";
 import { json } from "./http";
 import { takeRateLimit } from "./rate-limit";
-import { requireStaffStore, type StaffStoreSession } from "./staff-store";
+import { requireStaffStore, withStaffStore, type StaffStoreSession } from "./staff-store";
 
 export async function requireIntelligenceSession(request: Request, mutation = false): Promise<StaffStoreSession | Response> {
   return requireStaffStore(request, mutation);
+}
+
+export async function withIntelligenceSession(
+  request: Request,
+  mutation: boolean,
+  handler: (session: StaffStoreSession) => Promise<Response>,
+): Promise<Response> {
+  return withStaffStore(request, mutation, handler);
 }
 
 export function requireIntelligenceManager(session: StaffStoreSession): Response | null {

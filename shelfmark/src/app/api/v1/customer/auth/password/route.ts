@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sqlOne } from "@/lib/db";
 import { readJson, text } from "@/lib/http";
-import { customerCookie, hashPassword, issueCustomerSession, normalizeEmail, requireCustomer, verifyPassword } from "@/lib/customer-auth";
+import { customerCookie, hashPassword, issueCustomerSession, normalizeEmail, verifyPassword, withCustomer } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
 import { clientIp, takePersistedRateLimit } from "@/lib/rate-limit";
 import { ensureStoreReady } from "@/lib/seed";
@@ -20,13 +20,13 @@ export async function POST(request: Request) {
   const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1`, [slug]);
   if (!store || password.length < 8) return Response.json({ error: "Email and a password of at least 8 characters are required." }, { status: 400 });
   if (body.mode === "set") {
-    const claims = await requireCustomer(request);
-    if (claims instanceof Response) return claims;
-    await sql(
-      `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null`,
-      [claims.store_id, claims.sub, await hashPassword(password)],
-    );
-    return Response.json({ ok: true });
+    return withCustomer(request, async (claims) => {
+      await sql(
+        `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null`,
+        [claims.store_id, claims.sub, await hashPassword(password)],
+      );
+      return Response.json({ ok: true });
+    });
   }
   const account = await sqlOne<{ id: string; password_hash: string | null }>(
     `select id, password_hash from customer_accounts where store_id = $1 and email_normalized = $2 and deleted_at is null`,

@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { sql, sqlOne } from "./db";
 import { customerJwtSecret } from "./api-auth";
 import { deriveSigningKey } from "./secrets";
-import { setTenantContext } from "./tenant-context";
+import { runWithTenant } from "./tenant-context";
 
 const scrypt = promisify(scryptCb);
 const ACCESS_TTL = 900;
@@ -109,13 +109,29 @@ export async function requireCustomer(request: Request): Promise<CustomerClaims 
   if (!claims) {
     return Response.json({ error: "Sign in to your customer account." }, { status: 401, headers: { "cache-control": "private, no-store" } });
   }
-  setTenantContext({ userSub: `customer:${claims.sub}`, storeId: claims.store_id });
-  const account = await sqlOne<{ id: string }>(
-    `select id from customer_accounts where store_id = $1 and id = $2 and deleted_at is null`,
-    [claims.store_id, claims.sub],
+  return runWithTenant(
+    { userSub: `customer:${claims.sub}`, storeId: claims.store_id, role: "CUSTOMER" },
+    async () => {
+      const account = await sqlOne<{ id: string }>(
+        `select id from customer_accounts where store_id = $1 and id = $2 and deleted_at is null`,
+        [claims.store_id, claims.sub],
+      );
+      if (!account) return Response.json({ error: "Sign in to your customer account." }, { status: 401 });
+      return claims;
+    },
   );
-  if (!account) return Response.json({ error: "Sign in to your customer account." }, { status: 401 });
-  return claims;
+}
+
+export async function withCustomer(
+  request: Request,
+  handler: (claims: CustomerClaims) => Promise<Response>,
+): Promise<Response> {
+  const claims = await requireCustomer(request);
+  if (claims instanceof Response) return claims;
+  return runWithTenant(
+    { userSub: `customer:${claims.sub}`, storeId: claims.store_id, role: "CUSTOMER" },
+    () => handler(claims),
+  );
 }
 
 export async function createMagicLink(storeId: string, accountId: string): Promise<string> {

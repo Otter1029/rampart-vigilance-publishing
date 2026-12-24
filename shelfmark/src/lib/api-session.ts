@@ -3,7 +3,7 @@ import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { ensureStoreReady } from "./seed";
 import { apiFail, csrfOk, jsonContentType } from "./api-v1";
-import { setTenantContext } from "./tenant-context";
+import { runWithTenant } from "./tenant-context";
 import { verifyAccessToken } from "./api-auth";
 import { isUuid } from "./http";
 import type { StoreRow } from "./auth";
@@ -66,40 +66,53 @@ export async function requireApiSession(
   if (options.mutation && stage === "preview") {
     return apiFail(request, 403, "PREVIEW_READ_ONLY", "Preview is read-only.");
   }
-  setTenantContext({ userSub: sub, storeId: null });
 
-  if (options.storeRequired === false) {
-    return {
-      identity: { sub, name, stage, simulated },
-      store: { id: "", slug: "", display_name: "", legal_entity_name: "", square_location_id: null, square_location_name: "", tax_rate_bps: 0, square_tax_name: "", address: "", timezone: "", is_flagship: false },
-      role: "",
-      via,
-    };
-  }
+  return runWithTenant({ userSub: sub, storeId: null, role: null }, async () => {
+    if (options.storeRequired === false) {
+      return {
+        identity: { sub, name, stage, simulated },
+        store: { id: "", slug: "", display_name: "", legal_entity_name: "", square_location_id: null, square_location_name: "", tax_rate_bps: 0, square_tax_name: "", address: "", timezone: "", is_flagship: false },
+        role: "",
+        via,
+      };
+    }
 
-  const storeId = request.headers.get("x-store-id")?.trim() || "";
-  if (!isUuid(storeId)) return apiFail(request, 400, "STORE_ID_REQUIRED", "Send a valid X-Store-Id for this store.");
+    const storeId = request.headers.get("x-store-id")?.trim() || "";
+    if (!isUuid(storeId)) return apiFail(request, 400, "STORE_ID_REQUIRED", "Send a valid X-Store-Id for this store.");
 
-  const membership = await sqlOne<{ role: string }>(
-    `select role from store_memberships where user_sub = $1 and store_id = $2`,
-    [sub, storeId],
+    const membership = await sqlOne<{ role: string }>(
+      `select role from store_memberships where user_sub = $1 and store_id = $2`,
+      [sub, storeId],
+    );
+    if (!membership) return apiFail(request, 403, "STORE_MEMBERSHIP_REQUIRED", "That store is not available to this account.", storeId);
+
+    const store = await sqlOne<StoreRow>(`select ${STORE_SELECT} from stores s where s.id = $1`, [storeId]);
+    if (!store) return apiFail(request, 404, "NOT_FOUND", "That store was not found.");
+
+    if (options.roles && !options.roles.includes(membership.role)) {
+      return apiFail(request, 403, "FORBIDDEN_ROLE", "This action needs an owner or manager.", store.id);
+    }
+
+    const bodyStore = new URL(request.url).searchParams.get("store_id");
+    if (bodyStore && bodyStore !== store.id) {
+      return apiFail(request, 409, "STORE_ID_MISMATCH", "The store in the request does not match X-Store-Id.", store.id);
+    }
+
+    return { identity: { sub, name, stage, simulated }, store, role: membership.role, via };
+  });
+}
+
+export async function withApiSession(
+  request: Request,
+  options: { storeRequired?: boolean; roles?: string[]; mutation?: boolean },
+  handler: (session: ApiSession) => Promise<Response>,
+): Promise<Response> {
+  const session = await requireApiSession(request, options);
+  if (session instanceof Response) return session;
+  return runWithTenant(
+    { userSub: session.identity.sub, storeId: session.store.id || null, role: session.role || null },
+    () => handler(session),
   );
-  if (!membership) return apiFail(request, 403, "STORE_MEMBERSHIP_REQUIRED", "That store is not available to this account.", storeId);
-
-  const store = await sqlOne<StoreRow>(`select ${STORE_SELECT} from stores s where s.id = $1`, [storeId]);
-  if (!store) return apiFail(request, 404, "NOT_FOUND", "That store was not found.");
-
-  if (options.roles && !options.roles.includes(membership.role)) {
-    return apiFail(request, 403, "FORBIDDEN_ROLE", "This action needs an owner or manager.", store.id);
-  }
-
-  const bodyStore = new URL(request.url).searchParams.get("store_id");
-  if (bodyStore && bodyStore !== store.id) {
-    return apiFail(request, 409, "STORE_ID_MISMATCH", "The store in the request does not match X-Store-Id.", store.id);
-  }
-
-  setTenantContext({ userSub: sub, storeId: store.id });
-  return { identity: { sub, name, stage, simulated }, store, role: membership.role, via };
 }
 
 export async function assertBodyStore(request: Request, session: ApiSession, body: Record<string, unknown>): Promise<Response | null> {

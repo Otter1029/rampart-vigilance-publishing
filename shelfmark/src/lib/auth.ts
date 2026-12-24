@@ -3,7 +3,7 @@ import { requireIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne } from "./db";
 import { canClaimFlagship } from "./flagship-owners";
 import { ensureStoreReady } from "./seed";
-import { setTenantContext } from "./tenant-context";
+import { runWithTenant } from "./tenant-context";
 
 export type StoreRow = {
   id: string;
@@ -40,42 +40,55 @@ export async function requireSession(request: Request, storeSlug?: string | null
     return jsonError("Sign in with a verified store account.", 401);
   }
   await ensureStoreReady();
-  setTenantContext({ userSub: identity.sub, storeId: null });
 
-  const stores = await sql<StoreRow>(
-    `select ${STORE_SELECT}
-     from stores s
-     join store_memberships m on m.store_id = s.id
-     where m.user_sub = $1
-     order by s.is_flagship desc, s.display_name`,
-    [identity.sub],
-  );
-
-  if (stores.length === 0) {
-    const flagship = await sqlOne<{ id: string; members: string }>(
-      `select s.id, count(m.id)::text as members
+  return runWithTenant({ userSub: identity.sub, storeId: null, role: null }, async () => {
+    const stores = await sql<StoreRow>(
+      `select ${STORE_SELECT}
        from stores s
-       left join store_memberships m on m.store_id = s.id
-       where s.is_flagship = true
-       group by s.id`,
+       join store_memberships m on m.store_id = s.id
+       where m.user_sub = $1
+       order by s.is_flagship desc, s.display_name`,
+      [identity.sub],
     );
-    return jsonError("No store membership. Create a store to continue.", 403, {
-      onboarding: true,
-      flagshipOpen: Number(flagship?.members ?? 0) === 0,
-      canClaimFlagship: canClaimFlagship(identity.email),
-    });
-  }
 
-  const requested = storeSlug || new URL(request.url).searchParams.get("store");
-  const store = requested ? stores.find((row) => row.slug === requested) : stores[0];
-  if (!store) return jsonError("That store is not available to this account.", 403);
-  const roleRow = await sqlOne<{ role: string }>(
-    `select role from store_memberships where user_sub = $1 and store_id = $2`,
-    [identity.sub, store.id],
+    if (stores.length === 0) {
+      const flagship = await sqlOne<{ id: string; members: string }>(
+        `select s.id, count(m.id)::text as members
+         from stores s
+         left join store_memberships m on m.store_id = s.id
+         where s.is_flagship = true
+         group by s.id`,
+      );
+      return jsonError("No store membership. Create a store to continue.", 403, {
+        onboarding: true,
+        flagshipOpen: Number(flagship?.members ?? 0) === 0,
+        canClaimFlagship: canClaimFlagship(identity.email),
+      });
+    }
+
+    const requested = storeSlug || new URL(request.url).searchParams.get("store");
+    const store = requested ? stores.find((row) => row.slug === requested) : stores[0];
+    if (!store) return jsonError("That store is not available to this account.", 403);
+    const roleRow = await sqlOne<{ role: string }>(
+      `select role from store_memberships where user_sub = $1 and store_id = $2`,
+      [identity.sub, store.id],
+    );
+    if (!roleRow) return jsonError("That store is not available to this account.", 403);
+    return { identity, store, role: roleRow.role, stores };
+  });
+}
+
+export async function withSession(
+  request: Request,
+  handler: (session: Session) => Promise<Response>,
+  storeSlug?: string | null,
+): Promise<Response> {
+  const session = await requireSession(request, storeSlug);
+  if (session instanceof Response) return session;
+  return runWithTenant(
+    { userSub: session.identity.sub, storeId: session.store.id, role: session.role },
+    () => handler(session),
   );
-  if (!roleRow) return jsonError("That store is not available to this account.", 403);
-  setTenantContext({ userSub: identity.sub, storeId: store.id });
-  return { identity, store, role: roleRow.role, stores };
 }
 
 function localDevIdentity(): boolean {

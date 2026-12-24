@@ -4,7 +4,7 @@ import { redeemCredit } from "./crm";
 import { sql, sqlOne, withTransaction } from "./db";
 import { redeemGiftCard, restoreGiftCard } from "./gift-cards";
 import { adjustQuantity } from "./inventory";
-import { defaultPaymentProvider } from "./payment-providers";
+import { paymentProviderFor } from "./payment-providers";
 import { paymentAdapter, type TenderProvider } from "./payments";
 
 export type CheckoutTender = {
@@ -69,7 +69,7 @@ export async function checkoutSale(input: {
   }
 
   const orderRef = (input.orderRef || `SALE-${randomUUID().slice(0, 8)}`).slice(0, 80);
-  const stripeConfig = await defaultPaymentProvider(input.storeId);
+  const stripeConfig = await paymentProviderFor(input.storeId, "STRIPE_CONNECT");
   const created: PaymentTx[] = [];
   let allocatedTax = 0;
 
@@ -104,8 +104,8 @@ export async function checkoutSale(input: {
         orderRef,
         amountCents: amount,
         idempotencyKey: key,
-        platformFeeBps: tender.provider === "STRIPE_CONNECT" ? stripeConfig?.platform_fee_bps ?? 0 : 0,
-        platformFeeFixedCts: tender.provider === "STRIPE_CONNECT" ? stripeConfig?.platform_fee_fixed_cts ?? 0 : 0,
+        platformFeeBps: tender.provider === "STRIPE_CONNECT" ? stripeConfig.platform_fee_bps : 0,
+        platformFeeFixedCts: tender.provider === "STRIPE_CONNECT" ? stripeConfig.platform_fee_fixed_cts : 0,
         externalAuthCode: auth,
       });
       providerPaymentId = captured.providerPaymentId;

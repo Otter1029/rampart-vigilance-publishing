@@ -1,8 +1,15 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { assertWritable, canApprove, requireSession, type Session } from "./auth";
+import { assertWritable, canApprove, requireSession, withSession, type Session } from "./auth";
 
 export async function requireStaff(request: Request): Promise<Session | Response> {
   return requireSession(request);
+}
+
+export async function withStaff(
+  request: Request,
+  handler: (session: Session) => Promise<Response>,
+): Promise<Response> {
+  return withSession(request, handler);
 }
 
 export function requireWriter(session: Session): Response | null {
