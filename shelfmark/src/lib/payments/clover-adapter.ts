@@ -67,6 +67,25 @@ async function cloverFetch(
   });
 }
 
+async function cloverRequest(
+  environment: "SANDBOX" | "PRODUCTION",
+  token: string,
+  deviceSerial: string,
+  path: string,
+  init: RequestInit,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await cloverFetch(environment, token, deviceSerial, path, init);
+  } catch {
+    throw Object.assign(new Error("Clover could not complete that request."), { status: 502 });
+  }
+  if (!response.ok) {
+    throw Object.assign(new Error("Clover could not complete that request."), { status: 502 });
+  }
+  return response;
+}
+
 export class CloverRestPayAdapter implements PaymentProviderAdapter {
   readonly provider = "CLOVER_REST_PAY" as const;
 
@@ -88,11 +107,11 @@ export class CloverRestPayAdapter implements PaymentProviderAdapter {
       throw Object.assign(new Error("Live Clover charges stay gated until store-owner onboarding and go-live approval."), { status: 409 });
     }
     if (cloverNetworkAllowed() && device.token) {
-      await cloverFetch(device.environment, device.token, device.device_serial, "/connect/v1/payments", {
+      await cloverRequest(device.environment, device.token, device.device_serial, "/connect/v1/payments", {
         method: "POST",
         headers: { "idempotency-key": input.idempotencyKey },
         body: JSON.stringify({ amount: input.amountCents, externalPaymentId: input.orderRef }),
-      }).catch(() => undefined);
+      });
     }
     return {
       provider: "CLOVER_REST_PAY",
@@ -123,11 +142,11 @@ export class CloverRestPayAdapter implements PaymentProviderAdapter {
   async voidOrRefund(input: RefundInput): Promise<RefundResult> {
     const device = await activeCloverDevice(input.storeId);
     if (cloverNetworkAllowed() && device?.token) {
-      await cloverFetch(device.environment, device.token, device.device_serial, `/connect/v1/payments/${encodeURIComponent(input.providerPaymentId)}/refunds`, {
+      await cloverRequest(device.environment, device.token, device.device_serial, `/connect/v1/payments/${encodeURIComponent(input.providerPaymentId)}/refunds`, {
         method: "POST",
         headers: { "idempotency-key": input.idempotencyKey },
         body: JSON.stringify({ amount: input.amountCents }),
-      }).catch(() => undefined);
+      });
     }
     return {
       provider: "CLOVER_REST_PAY",
@@ -144,10 +163,10 @@ export class CloverRestPayAdapter implements PaymentProviderAdapter {
       throw Object.assign(new Error("No active Clover REST Pay Display is paired for this store."), { status: 409 });
     }
     if (cloverNetworkAllowed() && device.token) {
-      await cloverFetch(device.environment, device.token, device.device_serial, "/connect/v1/device/ping", {
+      await cloverRequest(device.environment, device.token, device.device_serial, "/connect/v1/device/ping", {
         method: "POST",
         body: "{}",
-      }).catch(() => undefined);
+      });
     }
     await markCloverPing(storeId, device.id);
     return {
@@ -201,20 +220,20 @@ export class CloverRestPayAdapter implements PaymentProviderAdapter {
       return { ok: false, status: 400, error: "Invalid JSON" };
     }
     if (typeof payload.id !== "string" || !payload.id) return { ok: false, status: 400, error: "Missing event id" };
-    const merchantId = typeof payload.merchantId === "string" ? payload.merchantId : "";
-    const target = merchantId
-      ? await sqlOne<{ store_id: string; member_sub: string }>(
-          `select store_id, member_sub from app_private.clover_webhook_target($1)`,
-          [merchantId],
-        )
-      : null;
+    const merchantId = typeof payload.merchantId === "string" ? payload.merchantId.trim() : "";
+    if (!merchantId) return { ok: false, status: 400, error: "Missing merchant id" };
+    const target = await sqlOne<{ store_id: string; member_sub: string }>(
+      `select store_id, member_sub from app_private.clover_webhook_target($1)`,
+      [merchantId],
+    );
+    if (!target?.store_id) return { ok: false, status: 404, error: "Clover merchant is not registered" };
     const claimed = await sqlOne<{ claimed: boolean }>(
       `select app_private.claim_clover_webhook_event($1, $2, $3, $4::jsonb) as claimed`,
-      [payload.id, target?.store_id ?? null, typeof payload.type === "string" ? payload.type : "unknown", rawBody],
+      [payload.id, target.store_id, typeof payload.type === "string" ? payload.type : "unknown", rawBody],
     );
     if (!claimed?.claimed) return { ok: true, alreadyProcessed: true, eventId: payload.id, status: 200 };
     const objectId = typeof payload.objectId === "string" ? payload.objectId : "";
-    if (target && objectId) {
+    if (objectId) {
       await runWithTenant(
         { userSub: target.member_sub, storeId: target.store_id, role: "CLERK" },
         async () => {

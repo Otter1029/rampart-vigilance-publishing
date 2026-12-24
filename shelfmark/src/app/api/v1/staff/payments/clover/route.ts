@@ -83,6 +83,23 @@ export async function POST(request: Request) {
         await disconnectCloverDevice(session.storeId, text(body.id));
         return json({ ok: true, devices: publicDevices(await listCloverDevices(session.storeId)) });
       }
+      if (text(body.merchant_id) || text(body.device_serial) || text(body.action) === "save") {
+        const environment = text(body.environment).toUpperCase() === "PRODUCTION" ? "PRODUCTION" : "SANDBOX";
+        if (environment === "PRODUCTION") {
+          return json({ error: "Live Clover charges stay gated until store-owner onboarding and go-live approval.", code: "LIVE_PAYMENTS_GATED" }, 409);
+        }
+        const device = await saveCloverDevice({
+          storeId: session.storeId,
+          deviceLabel: text(body.device_label) || "Counter display",
+          merchantId: text(body.merchant_id),
+          deviceSerial: text(body.device_serial),
+          environment,
+          apiToken: text(body.api_token) || undefined,
+        });
+        const payload = { device, sandbox: true, live_charges: false };
+        if (cloverResponseLeaksSecret(payload)) return json({ error: "Could not save the Clover device." }, 500);
+        return json(payload);
+      }
       const ping = await new CloverRestPayAdapter().pingDevice(session.storeId);
       return json({ ...ping, devices: publicDevices(await listCloverDevices(session.storeId)) });
     } catch (error) {

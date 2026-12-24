@@ -46,6 +46,19 @@ export async function activeCloverDevice(storeId: string): Promise<CloverDeviceS
   return { ...row, token: decryptSecret(row.token_ciphertext) };
 }
 
+async function claimCloverMerchant(storeId: string, merchantId: string): Promise<void> {
+  const claimed = await sqlOne<{ result: string }>(
+    `select app_private.claim_clover_merchant($1, $2) as result`,
+    [storeId, merchantId],
+  );
+  if (claimed?.result === "taken") {
+    throw Object.assign(new Error("That Clover merchant is already paired to another store."), { status: 409 });
+  }
+  if (claimed?.result !== "ok") {
+    throw Object.assign(new Error("Enter the Clover merchant ID and device serial."), { status: 400 });
+  }
+}
+
 export async function saveCloverDevice(input: {
   storeId: string;
   deviceLabel: string;
@@ -54,6 +67,9 @@ export async function saveCloverDevice(input: {
   environment: "SANDBOX" | "PRODUCTION";
   apiToken?: string;
 }): Promise<CloverDevicePublic> {
+  if (!input.merchantId || !input.deviceSerial) {
+    throw Object.assign(new Error("Enter the Clover merchant ID and device serial."), { status: 400 });
+  }
   const existing = await sqlOne<{ id: string; token_ciphertext: string; token_hint: string }>(
     `select id, token_ciphertext, token_hint from store_clover_devices where store_id = $1 and device_serial = $2`,
     [input.storeId, input.deviceSerial],
@@ -62,6 +78,7 @@ export async function saveCloverDevice(input: {
   if (!existing && !token) {
     throw Object.assign(new Error("Paste the Clover API token to pair this device."), { status: 400 });
   }
+  await claimCloverMerchant(input.storeId, input.merchantId);
   const ciphertext = token ? encryptSecret(token) : existing!.token_ciphertext;
   const hint = token ? hintFor(token) : existing!.token_hint;
   const row = await sqlOne<CloverDevicePublic>(
@@ -80,6 +97,7 @@ export async function saveCloverDevice(input: {
     [input.storeId, input.deviceLabel, input.merchantId, input.deviceSerial, input.environment, ciphertext, hint],
   );
   if (!row) throw new Error("Could not save the Clover device.");
+  await sql(`select app_private.release_unused_clover_merchants($1)`, [input.storeId]);
   return row;
 }
 

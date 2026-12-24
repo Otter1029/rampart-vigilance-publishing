@@ -60,6 +60,7 @@ afterEach(async () => {
   await sql(`update store_memberships set role = 'OWNER' where user_sub = 'user:dev' and store_id = $1`, [flagship.id]);
   await sql(`delete from store_staff_pins where store_id = $1`, [flagship.id]);
   await sql(`delete from store_clover_devices where store_id = $1`, [flagship.id]);
+  await sql(`delete from store_clover_merchants where store_id = $1`, [flagship.id]);
   delete process.env.CLOVER_WEBHOOK_SECRET;
 });
 
