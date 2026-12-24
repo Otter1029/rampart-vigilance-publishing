@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useMemo, useState } from "react";
 import { evaluateThemeContrast } from "@/lib/theme-contrast";
 
@@ -20,7 +21,7 @@ type Branding = {
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = init?.body instanceof FormData ? (init.headers ?? {}) : { "content-type": "application/json", ...(init?.headers ?? {}) };
-  const response = await fetch(path, { ...init, headers });
+  const response = await csrfFetch(path, { ...init, headers });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string; code?: string };
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;

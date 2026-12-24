@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { INQUIRY_CATEGORY, INQUIRY_CHANNEL, INQUIRY_STATUS } from "@/lib/ui-labels";
 
@@ -20,7 +21,7 @@ type Inquiry = {
 type Message = { id: string; sender_type: string; body: string; visibility: string; created_at: string };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const response = await csrfFetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || "Request failed");
   return data;

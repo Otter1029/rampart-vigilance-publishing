@@ -10,6 +10,7 @@ function originHeaders(extra: Record<string, string> = {}) {
     "content-type": "application/json",
     origin: "http://127.0.0.1:43123",
     host: "127.0.0.1:43123",
+    "x-cypressbound-csrf": "cypressbound",
     ...extra,
   };
 }

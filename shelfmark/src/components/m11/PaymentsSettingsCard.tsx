@@ -1,10 +1,12 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
+import { CloverPayDisplayCard } from "../m12/CloverPayDisplayCard";
 
 type Provider = {
-  provider: "SQUARE" | "STRIPE_CONNECT" | "EXTERNAL_TERMINAL";
+  provider: "SQUARE" | "STRIPE_CONNECT" | "EXTERNAL_TERMINAL" | "CLOVER_REST_PAY";
   is_default: boolean;
   is_enabled: boolean;
   mode: string;
@@ -17,11 +19,12 @@ type Provider = {
 const LABELS: Record<Provider["provider"], { title: string; copy: string }> = {
   SQUARE: { title: "Square", copy: "Keep The Printed Page on the existing Square register and catalog sync." },
   STRIPE_CONNECT: { title: "Stripe Connect & Terminal", copy: "Sandbox Terminal readers such as WisePOS E. Live charges stay gated." },
-  EXTERNAL_TERMINAL: { title: "External Terminal (BYOP)", copy: "Ring the sale on Clover, Helcim, or a bank terminal, then record the approval code here." },
+  EXTERNAL_TERMINAL: { title: "External Terminal (BYOP)", copy: "Ring the sale on a bank terminal, then record the approval code here." },
+  CLOVER_REST_PAY: { title: "Clover REST Pay Display", copy: "Send the sale to the paired Clover counter display. Live charges stay gated." },
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await csrfFetch(path, {
     ...init,
     headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
   });
@@ -75,7 +78,7 @@ export function PaymentsSettingsCard({ storeQuery, role, onError }: { storeQuery
         <div>
           <p className="eyebrow">Sandbox checkout</p>
           <h2>Payments</h2>
-          <p className="muted">Choose Square, Stripe Connect Terminal, or an existing external reader. Live keys stay off until go-live approval.</p>
+          <p className="muted">Choose Square, Stripe Connect Terminal, Clover REST Pay Display, or an existing external reader. Live keys stay off until go-live approval.</p>
         </div>
         <span className="sandbox-banner">Sandbox · live charges off</span>
       </div>
@@ -122,6 +125,7 @@ export function PaymentsSettingsCard({ storeQuery, role, onError }: { storeQuery
           </article>
         ))}
       </div>
+      <CloverPayDisplayCard storeQuery={storeQuery} role={role} onError={onError} />
     </section>
   );
 }

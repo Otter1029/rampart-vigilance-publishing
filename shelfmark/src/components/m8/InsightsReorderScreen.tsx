@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useCallback, useEffect, useState } from "react";
 import { formatMoney } from "@/lib/money";
 
@@ -62,9 +63,9 @@ export function InsightsReorderScreen({
 
   const load = useCallback(async () => {
     const [pricingRes, reorderRes, markdownRes] = await Promise.all([
-      fetch(`/api/v1/staff/intelligence/pricing?${storeQuery}`),
-      fetch(`/api/v1/staff/intelligence/reorders?${storeQuery}`),
-      fetch(`/api/v1/staff/intelligence/markdowns?${storeQuery}`),
+      csrfFetch(`/api/v1/staff/intelligence/pricing?${storeQuery}`),
+      csrfFetch(`/api/v1/staff/intelligence/reorders?${storeQuery}`),
+      csrfFetch(`/api/v1/staff/intelligence/markdowns?${storeQuery}`),
     ]);
     const pricingBody = await pricingRes.json() as { recommendations?: PricingRow[]; error?: string };
     const reorderBody = await reorderRes.json() as { suggestions?: ReorderRow[]; error?: string };
@@ -84,7 +85,7 @@ export function InsightsReorderScreen({
   async function refresh() {
     setBusy(true);
     try {
-      const response = await fetch(`/api/v1/staff/intelligence/refresh?${storeQuery}`, {
+      const response = await csrfFetch(`/api/v1/staff/intelligence/refresh?${storeQuery}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({}),
@@ -101,7 +102,7 @@ export function InsightsReorderScreen({
 
   async function decide(id: string, status: "ACCEPTED" | "OVERRIDDEN" | "DISMISSED") {
     const cents = status === "OVERRIDDEN" ? Math.round(Number(override[id]) * 100) : undefined;
-    const response = await fetch(`/api/v1/staff/intelligence/pricing/${id}?${storeQuery}`, {
+    const response = await csrfFetch(`/api/v1/staff/intelligence/pricing/${id}?${storeQuery}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ status, override_cents: cents }),
@@ -182,7 +183,7 @@ export function InsightsReorderScreen({
               <p className="why"><strong>Why?</strong> {row.rationale}</p>
               {canWriteReorder ? <div className="toolbar">
                 <button className="btn primary" type="button" onClick={() => {
-                  fetch(`/api/v1/staff/intelligence/reorders/${row.id}?${storeQuery}`, {
+                  csrfFetch(`/api/v1/staff/intelligence/reorders/${row.id}?${storeQuery}`, {
                     method: "PATCH",
                     headers: { "content-type": "application/json" },
                     body: JSON.stringify({ status: "ORDERED" }),
@@ -193,7 +194,7 @@ export function InsightsReorderScreen({
                   }).catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not mark that reorder ordered."));
                 }}>Mark ordered</button>
                 <button className="btn" type="button" onClick={() => {
-                  fetch(`/api/v1/staff/intelligence/reorders/${row.id}?${storeQuery}`, {
+                  csrfFetch(`/api/v1/staff/intelligence/reorders/${row.id}?${storeQuery}`, {
                     method: "PATCH",
                     headers: { "content-type": "application/json" },
                     body: JSON.stringify({ status: "DISMISSED" }),
@@ -245,7 +246,7 @@ export function InsightsReorderScreen({
                 ) : null}
                 {canManage && batch.status === "DRAFT" ? (
                   <button className="btn primary" type="button" onClick={() => {
-                    fetch(`/api/v1/staff/intelligence/markdowns/${batch.id}/apply?${storeQuery}`, {
+                    csrfFetch(`/api/v1/staff/intelligence/markdowns/${batch.id}/apply?${storeQuery}`, {
                       method: "POST",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({}),
@@ -260,7 +261,7 @@ export function InsightsReorderScreen({
                 ) : null}
                 {canManage && batch.status === "APPLIED" ? (
                   <button className="btn" type="button" onClick={() => {
-                    fetch(`/api/v1/staff/intelligence/markdowns/${batch.id}/revert?${storeQuery}`, {
+                    csrfFetch(`/api/v1/staff/intelligence/markdowns/${batch.id}/revert?${storeQuery}`, {
                       method: "POST",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({}),

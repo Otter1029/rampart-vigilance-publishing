@@ -1,0 +1,39 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { json, readJson, text } from "@/lib/http";
+import { requireSameOrigin } from "@/lib/request-guard";
+import { errorStatus, requireOwnerManager } from "@/lib/staff-roles";
+import { withStaffStore } from "@/lib/staff-store";
+import { listStaffPins, saveStaffPin } from "@/lib/staff-pins";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  return withStaffStore(request, false, async (session) => {
+    const blocked = requireOwnerManager(session);
+    if (blocked) return blocked;
+    return json({ pins: await listStaffPins(session.storeId) });
+  });
+}
+
+export async function PUT(request: Request) {
+  if (!(await requireSameOrigin(request))) {
+    return json({ error: "This request did not come from the CypressBound app.", code: "CSRF_FAILED" }, 403);
+  }
+  return withStaffStore(request, true, async (session) => {
+    const blocked = requireOwnerManager(session);
+    if (blocked) return blocked;
+    const body = await readJson(request);
+    try {
+      const pin = await saveStaffPin({
+        storeId: session.storeId,
+        userSub: text(body.user_sub) || session.userSub,
+        displayName: text(body.display_name) || "Staff",
+        role: session.role,
+        pin: text(body.pin),
+      });
+      return json({ pin });
+    } catch (error) {
+      return json({ error: error instanceof Error ? error.message : "Could not save the staff PIN." }, errorStatus(error, 400));
+    }
+  });
+}

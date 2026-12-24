@@ -39,7 +39,7 @@ function add(lines: JournalLine[], account: string, debit: number, credit: numbe
 function clearingAccount(map: AccountMap, provider: string): string {
   if (provider === "SQUARE") return map.clearing_square_acct;
   if (provider === "STRIPE_CONNECT") return map.clearing_stripe_acct;
-  if (provider === "EXTERNAL_TERMINAL") return map.clearing_external_acct;
+  if (provider === "EXTERNAL_TERMINAL" || provider === "CLOVER_REST_PAY") return map.clearing_external_acct;
   if (provider === "CASH") return map.clearing_cash_acct;
   if (provider === "GIFT_CARD") return map.gift_card_liability_acct;
   if (provider === "STORE_CREDIT") return map.store_credit_liability_acct;

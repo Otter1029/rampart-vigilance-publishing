@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useRef, useState } from "react";
 import { defaultCaption, type ShareKind } from "@/lib/social-share";
 
@@ -109,11 +110,11 @@ export function ShareStudioScreen({
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    fetch(`/api/catalog?${storeQuery}`)
+    csrfFetch(`/api/catalog?${storeQuery}`)
       .then((res) => res.json())
       .then((data: { items?: Item[] }) => setItems((data.items ?? []).slice(0, 40)))
       .catch(() => onError("Could not load floor titles for sharing."));
-    fetch(`/api/announcements?${storeQuery}`)
+    csrfFetch(`/api/announcements?${storeQuery}`)
       .then((res) => res.json())
       .then((data: { announcements?: Note[] }) => setNotes(data.announcements ?? []))
       .catch(() => undefined);
@@ -156,7 +157,7 @@ export function ShareStudioScreen({
 
   async function handoff(target: "META" | "FACEBOOK" | "X") {
     try {
-      const response = await fetch(`/api/social/drafts?${storeQuery}`, {
+      const response = await csrfFetch(`/api/social/drafts?${storeQuery}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

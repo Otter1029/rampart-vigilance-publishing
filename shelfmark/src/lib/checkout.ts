@@ -32,7 +32,7 @@ export type PaymentTx = {
   external_auth_code: string | null;
 };
 
-const TENDERS = new Set<TenderProvider>(["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL", "CASH", "GIFT_CARD", "STORE_CREDIT"]);
+const TENDERS = new Set<TenderProvider>(["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL", "CLOVER_REST_PAY", "CASH", "GIFT_CARD", "STORE_CREDIT"]);
 
 function httpError(message: string, status: number): Error {
   return Object.assign(new Error(message), { status });
@@ -195,7 +195,7 @@ export async function refundPayment(input: {
     }
     const nextRefunded = current.refunded_cents + amount;
     if (nextRefunded > current.total_cents) throw httpError("Refund exceeds the captured amount.", 409);
-    if (current.provider === "SQUARE" || current.provider === "STRIPE_CONNECT" || current.provider === "EXTERNAL_TERMINAL") {
+    if (current.provider === "SQUARE" || current.provider === "STRIPE_CONNECT" || current.provider === "EXTERNAL_TERMINAL" || current.provider === "CLOVER_REST_PAY") {
       await paymentAdapter(current.provider).refund({
         storeId: input.storeId,
         providerPaymentId: current.provider_payment_id || current.id,

@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { OnboardingWizard } from "@/components/m9/OnboardingWizard";
 import { SignInGate } from "@/components/SignInGate";
@@ -16,7 +17,7 @@ export default function OnboardingPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/onboarding")
+    csrfFetch("/api/onboarding")
       .then(async (response) => {
         const data = await response.json() as {
           flagshipOpen?: boolean;

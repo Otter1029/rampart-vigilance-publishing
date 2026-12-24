@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { snippetForOrigin } from "@/lib/embed-origin";
@@ -14,7 +15,7 @@ export function ChatPreviewScreen({ storeQuery, storeSlug, onError }: { storeQue
   const [mode, setMode] = useState("deterministic");
 
   useEffect(() => {
-    fetch(`/api/widget-embed?${storeQuery}`)
+    csrfFetch(`/api/widget-embed?${storeQuery}`)
       .then((res) => res.json())
       .then((data: { snippet?: string; publicKey?: string }) => {
         setSnippet(snippetForOrigin(data.snippet ?? "", window.location.origin));
@@ -35,14 +36,14 @@ export function ChatPreviewScreen({ storeQuery, storeSlug, onError }: { storeQue
   }, [publicKey, storeSlug]);
 
   const ask = () => {
-    fetch(`/api/public/${storeSlug}/chat/sessions`, {
+    csrfFetch(`/api/public/${storeSlug}/chat/sessions`, {
       method: "POST",
       headers: { "content-type": "application/json", [BRAND.publicKeyHeader]: publicKey },
     })
       .then((res) => res.json())
       .then((session: { session_id: string; session_token: string; mode: string }) => {
         setMode(session.mode);
-        return fetch(`/api/public/${storeSlug}/chat/sessions/${session.session_id}/messages`, {
+        return csrfFetch(`/api/public/${storeSlug}/chat/sessions/${session.session_id}/messages`, {
           method: "POST",
           headers: { "content-type": "application/json", [BRAND.publicKeyHeader]: publicKey, "x-chat-session": session.session_token },
           body: JSON.stringify({ text: question }),

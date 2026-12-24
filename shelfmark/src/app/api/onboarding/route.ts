@@ -10,6 +10,7 @@ import { clearTenantContext, runWithTenant } from "@/lib/tenant-context";
 import { resolveStoreWebAddress } from "@/lib/store-web-address";
 import { localDevIdentity } from "@/lib/auth";
 import { claimFlagshipStore, flagshipIsOpen, flagshipStoreStatus, storeWebAddressTaken } from "@/lib/onboarding-flagship";
+import { mutationGuard } from "@/lib/request-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,8 @@ export async function POST(request: Request) {
   if (identity.simulated && !localDevIdentity()) {
     return json({ error: "Sign in with a verified store account." }, 401);
   }
+  const blocked = await mutationGuard(request);
+  if (blocked) return blocked;
   await ensureStoreReady();
   if (identity.stage === "preview") return json({ error: "Preview is read-only." }, 403);
   const viewerEmail = signedInEmail(identity.email);

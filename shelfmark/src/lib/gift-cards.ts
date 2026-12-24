@@ -137,6 +137,20 @@ export async function publicGiftCardBalance(storeId: string, code: string) {
   return row ? publicGiftCardView(row) : null;
 }
 
+export async function publicGiftCardBalanceByWebAddress(storeWebAddress: string, code: string) {
+  const storeId = await sqlOne<{ id: string | null }>(
+    `select app_private.store_id_for_public_web_address($1) as id`,
+    [storeWebAddress],
+  );
+  if (!storeId?.id) return null;
+  const row = await sqlOne<{ status: string; current_balance_cents: number }>(
+    `select status, current_balance_cents
+       from app_private.public_gift_card_balance($1, $2)`,
+    [storeWebAddress, hashGiftCardCode(storeId.id, code)],
+  );
+  return row ? { status: row.status, current_balance_cents: row.current_balance_cents } : null;
+}
+
 export async function redeemGiftCard(input: {
   storeId: string;
   code: string;

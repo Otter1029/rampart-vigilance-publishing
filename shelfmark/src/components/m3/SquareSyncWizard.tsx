@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useState } from "react";
 
 type Preview = {
@@ -17,7 +18,7 @@ type Preview = {
 };
 
 async function v1<T>(path: string, storeId: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await csrfFetch(path, {
     ...init,
     headers: {
       "content-type": "application/json",

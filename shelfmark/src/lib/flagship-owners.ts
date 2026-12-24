@@ -12,6 +12,7 @@ const DEFAULT_FLAGSHIP_OWNER_EMAILS = [
   "kerri@rampartvigilancepublishing.com",
   "kerriannepeacock@gmail.com",
   "info@theprintedpage-ingram.com",
+  "thursday7854@aol.com",
 ];
 
 export type FlagshipClaimIdentity = {

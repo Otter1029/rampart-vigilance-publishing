@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CameraScan } from "./CameraScan";
 import { BRAND } from "@/lib/brand";
@@ -33,6 +34,8 @@ import { MultiLocationScreen } from "./m10/MultiLocationScreen";
 import { AccountingExportScreen } from "./m11/AccountingExportScreen";
 import { CounterCheckout } from "./m11/CounterCheckout";
 import { PaymentsSettingsCard } from "./m11/PaymentsSettingsCard";
+import { ClerkSwitchModal } from "./m12/ClerkSwitchModal";
+import { MobileHardwareSettingsCard } from "./m12/MobileHardwareSettingsCard";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
@@ -180,7 +183,7 @@ const REQUEST_LABEL: Record<string, string> = {
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const response = await csrfFetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const data = (await response.json().catch(() => ({}))) as T & {
     error?: string;
     onboarding?: boolean;
@@ -234,6 +237,8 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   const [moreOpen, setMoreOpen] = useState(false);
   const [offlineBanner, setOfflineBanner] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
+  const [clerkSwitchOpen, setClerkSwitchOpen] = useState(false);
+  const [counterClerk, setCounterClerk] = useState("");
   const [sharePreset, setSharePreset] = useState<{ kind: ShareKind; item?: { id: string; title: string; author: string | null } } | null>(null);
 
   const reload = useCallback(async (slug?: string) => {
@@ -363,7 +368,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
 
   useEffect(() => {
     if (!boot) return;
-    fetch(`/api/inquiries?${storeQuery}`)
+    csrfFetch(`/api/inquiries?${storeQuery}`)
       .then((res) => res.json())
       .then((data: { openCount?: number }) => setInboxCount(data.openCount ?? 0))
       .catch(() => undefined);
@@ -414,8 +419,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           <span>{boot ? `${boot.branding?.display_name || boot.store.display_name} · ${boot.store.address}` : "Loading flagship store…"}</span>
         </div>
         <div className="topbar-actions">
-          <div className="viewer-meta">{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}</div>
+          <div className="viewer-meta">{boot?.viewer.name ?? ""}{boot?.viewer.simulated ? " · local preview" : ""}{counterClerk ? ` · clerk ${counterClerk}` : ""}</div>
           <div className="muted viewer-meta" style={{ color: "#d5e4db" }}>{boot ? `${boot.role.replaceAll("_", " ")} · Square ${boot.square.connected ? "connected" : "CSV ready"}` : ""}</div>
+          <button className="btn customers-pin" type="button" onClick={() => setClerkSwitchOpen(true)}>Switch clerk</button>
           <button className="btn customers-pin" type="button" onClick={() => setCustomerOpen(true)}>Customers</button>
           <button className="btn customers-pin" type="button" onClick={() => setLinksOpen(true)}>Links</button>
           {boot?.viewer.simulated ? <span className="sandbox-pill">SANDBOX</span> : null}
@@ -515,6 +521,13 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
       </main>
       <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} onOpened={() => markChecklist({ inbox_customer: true })} />
+      <ClerkSwitchModal
+        storeQuery={storeQuery}
+        open={clerkSwitchOpen}
+        onClose={() => setClerkSwitchOpen(false)}
+        onSwitched={(clerk) => setCounterClerk(clerk.display_name)}
+        onError={setError}
+      />
       <QuickLaunchDrawer open={linksOpen} storeQuery={storeQuery} onClose={() => setLinksOpen(false)} onError={setError} />
       <KerriCounterCheatSheet open={sheetOpen} onClose={() => setSheetOpen(false)} storeName={boot?.branding?.display_name || boot?.store.display_name} address={boot?.store.address} logoUrl={boot?.branding?.logo_url} receiptFooter={boot?.branding?.receipt_footer} />
       {moreOpen ? (
@@ -1251,6 +1264,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
       {tab === "store" ? (
     <div className="grid-2">
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
+      <MobileHardwareSettingsCard storeQuery={storeQuery} role={boot.role} storeId={boot.store.id} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
       <IntegrationsCutoverCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <section className="card">
@@ -1279,7 +1293,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
         <p className="muted">Billing stays on the web. The phone layout is a companion for floor work.</p>
         <hr className="settings-divider" />
         <button className="btn" type="button" onClick={() => {
-          fetch(`/api/v1/account/deletion`, {
+          csrfFetch(`/api/v1/account/deletion`, {
             method: "POST",
             headers: { "content-type": "application/json", "x-store-id": boot.store.id, "idempotency-key": crypto.randomUUID() },
             body: JSON.stringify({ confirm: true }),

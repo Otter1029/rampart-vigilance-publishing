@@ -48,6 +48,7 @@ function originHeaders(extra: Record<string, string> = {}) {
     "content-type": "application/json",
     origin: "http://127.0.0.1:43123",
     host: "127.0.0.1:43123",
+    "x-cypressbound-csrf": "cypressbound",
     ...extra,
   };
 }
@@ -311,7 +312,7 @@ describe("milestone 11 payments, gift cards, and accounting", () => {
     const payload = JSON.stringify({ id: "evt_connect_1", type: "payment_intent.succeeded", data: { object: { id: stripeBody.transactions[0]?.provider_payment_id } } });
     const unsigned = await connectWebhook(new Request("http://127.0.0.1:43123/api/v1/webhooks/stripe-connect", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: payload,
     }));
     expect(unsigned.status).toBe(403);

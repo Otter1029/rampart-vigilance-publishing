@@ -15,7 +15,7 @@ export type StorePaymentProvider = {
   platform_fee_fixed_cts: number;
 };
 
-const PROVIDERS: PaymentProviderName[] = ["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL"];
+const PROVIDERS: PaymentProviderName[] = ["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL", "CLOVER_REST_PAY"];
 
 const PROVIDER_SELECT = `id, store_id, provider, is_default, is_enabled, mode, connected_account_id, terminal_location_id,
             platform_fee_bps, platform_fee_fixed_cts`;

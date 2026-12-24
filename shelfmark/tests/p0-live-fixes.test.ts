@@ -61,6 +61,7 @@ describe("P0 live fixes", () => {
         host: "localhost:3000",
         "x-forwarded-proto": "https",
         "x-forwarded-host": "cypressbound.apps.grok.bot",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(allowed).toBe(true);
@@ -73,6 +74,7 @@ describe("P0 live fixes", () => {
         host: "localhost:3000",
         "x-forwarded-proto": "https",
         "x-forwarded-host": "cypressbound.apps.grok.bot",
+        "x-cypressbound-csrf": "cypressbound",
       },
       body: "{}",
     }));
@@ -85,6 +87,7 @@ describe("P0 live fixes", () => {
         origin: "https://cypressbound.apps.grok.bot",
         host: "cypressbound.apps.grok.bot",
         "sec-fetch-site": "same-origin",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(tlsTerminated).toBe(true);
@@ -95,6 +98,7 @@ describe("P0 live fixes", () => {
         origin: "null",
         host: "cypressbound.apps.grok.bot",
         "sec-fetch-site": "same-origin",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(nullOrigin).toBe(false);
@@ -105,6 +109,7 @@ describe("P0 live fixes", () => {
         origin: "https://evil.example",
         host: "cypressbound.apps.grok.bot",
         "sec-fetch-site": "cross-site",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(crossSite).toBe(false);
@@ -117,6 +122,7 @@ describe("P0 live fixes", () => {
         host: "127.0.0.1:43123",
         "x-forwarded-host": "evil.example",
         "x-forwarded-proto": "https",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(spoofedLocal).toBe(false);
@@ -135,6 +141,7 @@ describe("P0 live fixes", () => {
       "kerri@rampartvigilancepublishing.com",
       "kerriannepeacock@gmail.com",
       "info@theprintedpage-ingram.com",
+      "thursday7854@aol.com",
     ]) {
       expect(canClaimFlagship(email)).toBe(true);
       expect(canIdentityClaimFlagship({ email, kind: "person", appVisibility: "team", teamRole: "member" })).toBe(true);
@@ -188,7 +195,7 @@ describe("P0 live fixes", () => {
 
     const claimed = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ action: "claim-flagship" }),
     }));
     expect(claimed.status).toBe(200);
@@ -206,7 +213,7 @@ describe("P0 live fixes", () => {
     const { POST } = await import("../src/app/api/onboarding/route");
     const created = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({
         action: "provision",
         display_name: "Hill Country Books",
@@ -222,7 +229,7 @@ describe("P0 live fixes", () => {
     await sql(`delete from store_memberships where user_sub = $1`, ["user:dev"]);
     const duplicate = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({
         action: "provision",
         display_name: "Hill Country Books",

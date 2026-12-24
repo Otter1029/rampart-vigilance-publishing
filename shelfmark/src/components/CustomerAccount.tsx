@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useMemo, useState } from "react";
 import { ChannelPills, type ChannelPill } from "./m5/ChannelPills";
 import { PoweredByPill } from "./m6/PoweredByPill";
@@ -59,29 +60,29 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
 
   async function load(access = token) {
     const headers = { "content-type": "application/json", ...(access ? { authorization: `Bearer ${access}` } : {}) };
-    const response = await fetch("/api/v1/customer/me", { headers, credentials: "include" });
+    const response = await csrfFetch("/api/v1/customer/me", { headers, credentials: "include" });
     if (!response.ok) return;
     const data = await response.json() as Profile;
     setProfile(data);
     setGenres(asList(data.account.reading_genres));
     setFormats(asList(data.account.format_prefs));
-    const pickResponse = await fetch("/api/v1/customer/picks", { headers, credentials: "include" });
+    const pickResponse = await csrfFetch("/api/v1/customer/picks", { headers, credentials: "include" });
     if (pickResponse.ok) {
       const pickData = await pickResponse.json() as { picks: typeof picks };
       setPicks(pickData.picks ?? []);
     }
     if (data.account.avatar_key) {
-      const photo = await fetch("/api/v1/customer/avatar", { headers: access ? { authorization: `Bearer ${access}` } : {}, credentials: "include" });
+      const photo = await csrfFetch("/api/v1/customer/avatar", { headers: access ? { authorization: `Bearer ${access}` } : {}, credentials: "include" });
       if (photo.ok) setAvatarUrl(URL.createObjectURL(await photo.blob()));
     }
   }
 
   useEffect(() => {
-    fetch(`/api/public/${encodeURIComponent(storeSlug)}/channels`)
+    csrfFetch(`/api/public/${encodeURIComponent(storeSlug)}/channels`)
       .then((response) => response.json())
       .then((data: { channels?: ChannelPill[] }) => setChannels(data.channels ?? []))
       .catch(() => undefined);
-    fetch(`/api/public/${encodeURIComponent(storeSlug)}/branding`)
+    csrfFetch(`/api/public/${encodeURIComponent(storeSlug)}/branding`)
       .then((response) => response.json())
       .then((data: { displayName?: string; address?: string; email?: string | null; logoUrl?: string | null; showPoweredBy?: boolean; poweredByUrl?: string; primary?: string; accent?: string; surface?: string; ink?: string }) => {
         setBrand({
@@ -103,7 +104,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
     const params = new URLSearchParams(window.location.search);
     const magic = params.get("token");
     if (magic) {
-      fetch("/api/v1/customer/auth/magic-link/consume", {
+      csrfFetch("/api/v1/customer/auth/magic-link/consume", {
         method: "POST",
         headers: { "content-type": "application/json" },
         credentials: "include",
@@ -139,7 +140,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         {notice ? <p className="banner">{notice}</p> : null}
         <label className="field">Email<input value={email} onChange={(event) => setEmail(event.target.value)} /></label>
         <button className="btn primary" type="button" onClick={() => {
-          fetch("/api/v1/customer/auth/magic-link", {
+          csrfFetch("/api/v1/customer/auth/magic-link", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ email, store_slug: storeSlug }),
@@ -154,7 +155,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         <label className="field">Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         <ChannelPills channels={channels} />
         <button className="btn" type="button" onClick={() => {
-          fetch("/api/v1/customer/auth/password", {
+          csrfFetch("/api/v1/customer/auth/password", {
             method: "POST",
             headers: { "content-type": "application/json" },
             credentials: "include",
@@ -170,7 +171,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           <h2>Gift card balance</h2>
           <label className="field">Gift card code<input value={giftCode} onChange={(event) => setGiftCode(event.target.value)} /></label>
           <button className="btn" type="button" onClick={() => {
-            fetch(`/api/v1/public/${encodeURIComponent(storeSlug)}/gift-cards/balance`, {
+            csrfFetch(`/api/v1/public/${encodeURIComponent(storeSlug)}/gift-cards/balance`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ code: giftCode }),
@@ -220,7 +221,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
             if (!file) return;
             const body = new FormData();
             body.set("photo", file);
-            fetch("/api/v1/customer/avatar", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, credentials: "include", body })
+            csrfFetch("/api/v1/customer/avatar", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, credentials: "include", body })
               .then(async (response) => {
                 if (!response.ok) throw new Error("Use a JPEG, PNG, or WebP photo under 2 MB.");
                 await load();
@@ -233,7 +234,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         <h2>Gift card balance</h2>
         <label className="field">Gift card code<input value={giftCode} onChange={(event) => setGiftCode(event.target.value)} /></label>
         <button className="btn" type="button" onClick={() => {
-          fetch(`/api/v1/public/${encodeURIComponent(storeSlug)}/gift-cards/balance`, {
+          csrfFetch(`/api/v1/public/${encodeURIComponent(storeSlug)}/gift-cards/balance`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ code: giftCode }),
@@ -287,7 +288,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           ))}
         </div>
         <button className="btn primary" type="button" onClick={() => {
-          fetch("/api/v1/customer/me", { method: "PATCH", headers: authHeaders, credentials: "include", body: JSON.stringify({ reading_genres: genres, format_prefs: formats }) })
+          csrfFetch("/api/v1/customer/me", { method: "PATCH", headers: authHeaders, credentials: "include", body: JSON.stringify({ reading_genres: genres, format_prefs: formats }) })
             .then(() => load())
             .catch(() => setNotice("Could not save reading interests."));
         }}>Save interests</button>
@@ -299,7 +300,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           <div key={pick.id} className="toolbar">
             <span>{pick.title}{pick.author ? ` · ${pick.author}` : ""} · {pick.retail_price_cents == null ? "—" : money(pick.retail_price_cents)}</span>
             <button className="btn" type="button" onClick={() => {
-              fetch("/api/v1/customer/holds", { method: "POST", headers: authHeaders, credentials: "include", body: JSON.stringify({ catalog_item_id: pick.id }) })
+              csrfFetch("/api/v1/customer/holds", { method: "POST", headers: authHeaders, credentials: "include", body: JSON.stringify({ catalog_item_id: pick.id }) })
                 .then(async (response) => {
                   const data = await response.json() as { request_id?: string; error?: string };
                   if (!response.ok) throw new Error(data.error || "Could not request the hold.");
@@ -314,7 +315,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
       <section className="card">
         <h2>Newsletter</h2>
         <button className="btn" type="button" onClick={() => {
-          fetch("/api/v1/customer/newsletter", { method: "POST", headers: authHeaders, credentials: "include", body: JSON.stringify({ opt_in: !profile.account.newsletter_opt_in }) })
+          csrfFetch("/api/v1/customer/newsletter", { method: "POST", headers: authHeaders, credentials: "include", body: JSON.stringify({ opt_in: !profile.account.newsletter_opt_in }) })
             .then(() => load())
             .catch(() => setNotice("Could not update the newsletter."));
         }}>{profile.account.newsletter_opt_in ? "Unsubscribe" : "Opt in to the newsletter"}</button>
@@ -327,7 +328,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         </section>
       ) : null}
       <button className="btn danger-hover" type="button" onClick={() => {
-        fetch("/api/v1/customer/me", { method: "DELETE", headers: authHeaders, credentials: "include" })
+        csrfFetch("/api/v1/customer/me", { method: "DELETE", headers: authHeaders, credentials: "include" })
           .then(() => { setProfile(null); setToken(""); setNotice("Your account was deleted."); })
           .catch(() => setNotice("Could not delete the account."));
       }}>Delete my account</button>

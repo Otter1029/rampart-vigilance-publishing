@@ -1,12 +1,15 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
-import { useState } from "react";
+import { csrfFetch } from "@/lib/csrf-fetch";
+import { useEffect, useState } from "react";
+import { mobileHardwareBridge } from "@/lib/mobile-bridge";
+import { isNativeShell } from "@/lib/native-shell";
 
 type GiftView = { status: string; code_last4: string; current_balance_cents: number };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await csrfFetch(path, {
     ...init,
     headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
   });
@@ -31,6 +34,15 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
   const [externalTender, setExternalTender] = useState("9.49");
   const [authCode, setAuthCode] = useState("A1B2");
   const [receipt, setReceipt] = useState("");
+  const [cloverActive, setCloverActive] = useState(false);
+  const [useClover, setUseClover] = useState(false);
+  const nativeTap = isNativeShell();
+
+  useEffect(() => {
+    api<{ active: boolean }>(`/api/v1/staff/payments/clover/status?${storeQuery}`)
+      .then((data) => setCloverActive(data.active))
+      .catch(() => setCloverActive(false));
+  }, [storeQuery]);
 
   async function issue(cardType: "PHYSICAL" | "DIGITAL") {
     try {
@@ -64,6 +76,14 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
     const giftCents = Math.round(Number(giftTender) * 100);
     const externalCents = Math.round(Number(externalTender) * 100);
     try {
+      if (nativeTap && externalCents > 0 && !(useClover && cloverActive)) {
+        const tap = await mobileHardwareBridge.collectTapToPayPayment({
+          amountCents: externalCents,
+          connectionToken: "",
+          storeQuery,
+        });
+        if (!tap.ok) throw new Error(tap.error || "Tap to Pay failed.");
+      }
       const data = await api<{ order_ref: string }>(`/api/v1/staff/payments/checkout?${storeQuery}`, {
         method: "POST",
         body: JSON.stringify({
@@ -72,11 +92,20 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
           tax_cents: taxCents,
           tenders: [
             ...(giftCents > 0 ? [{ provider: "GIFT_CARD", amount_cents: giftCents, gift_card_code: lookupCode }] : []),
-            ...(externalCents > 0 ? [{ provider: "EXTERNAL_TERMINAL", amount_cents: externalCents, external_auth_code: authCode }] : []),
+            ...(externalCents > 0 ? [{ provider: useClover && cloverActive ? "CLOVER_REST_PAY" : nativeTap ? "STRIPE_CONNECT" : "EXTERNAL_TERMINAL", amount_cents: externalCents, external_auth_code: authCode }] : []),
           ],
         }),
       });
-      setReceipt(`Sale ${data.order_ref} captured. Gift card and external terminal tenders recorded.`);
+      setReceipt(`Sale ${data.order_ref} captured. Gift card and ${useClover && cloverActive ? "Clover Terminal" : "external terminal"} tenders recorded.`);
+      if (nativeTap) {
+        await mobileHardwareBridge.printReceipt({
+          storeName: "The Printed Page",
+          address: "610 Highway 39, Unit B, Ingram, TX 78025",
+          orderRef: data.order_ref,
+          lines: [{ text: "Thank you for shopping with us." }],
+          totalLabel: money(subtotal + taxCents),
+        });
+      }
       if (lookupCode) await lookup();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Checkout failed.");
@@ -88,14 +117,22 @@ export function CounterCheckout({ storeQuery, onError }: { storeQuery: string; o
       <section className="card counter-checkout">
         <p className="eyebrow">Counter checkout</p>
         <h2>Split-tender sale</h2>
-        <p className="muted">Take a gift card, then finish the rest on the external terminal, Square, or Stripe sandbox. Totals must match to the cent.</p>
+        {nativeTap ? <span className="pill pill-received">Tap to Pay (Mobile)</span> : null}
+        <p className="muted">Take a gift card, then finish the rest on the external terminal, Clover Terminal, Square, or Stripe sandbox. Totals must match to the cent.</p>
         <div className="fields">
           <label className="field">Subtotal<input value={sale} onChange={(event) => setSale(event.target.value)} /></label>
           <label className="field">Tax<input value={tax} onChange={(event) => setTax(event.target.value)} /></label>
           <label className="field">Gift card amount<input value={giftTender} onChange={(event) => setGiftTender(event.target.value)} /></label>
           <label className="field">Gift card code<input value={lookupCode} onChange={(event) => setLookupCode(event.target.value)} placeholder="CB-XXXX-XXXX-XXXX" /></label>
-          <label className="field">External terminal amount<input value={externalTender} onChange={(event) => setExternalTender(event.target.value)} /></label>
+          <label className="field">{useClover && cloverActive ? "Clover Terminal amount" : "External terminal amount"}<input value={externalTender} onChange={(event) => setExternalTender(event.target.value)} /></label>
           <label className="field">Approval code<input value={authCode} onChange={(event) => setAuthCode(event.target.value)} /></label>
+          {cloverActive ? (
+            <label className="field span">
+              <span>
+                <input type="checkbox" checked={useClover} onChange={(event) => setUseClover(event.target.checked)} /> Clover Terminal
+              </span>
+            </label>
+          ) : null}
         </div>
         <div className="toolbar">
           <button className="btn primary" type="button" onClick={() => void checkout()}>Capture sale</button>

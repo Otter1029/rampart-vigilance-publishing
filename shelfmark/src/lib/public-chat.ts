@@ -6,7 +6,7 @@ import { ensureStoreReady } from "./seed";
 export function corsHeaders(origin: string | null): HeadersInit {
   return {
     "access-control-allow-origin": origin || "null",
-    "access-control-allow-headers": "content-type, x-cypressbound-public-key, x-chat-session",
+    "access-control-allow-headers": "content-type, x-cypressbound-public-key, x-chat-session, x-cypressbound-csrf",
     "access-control-allow-methods": "GET, POST, OPTIONS",
     "cache-control": "private, no-store",
   };

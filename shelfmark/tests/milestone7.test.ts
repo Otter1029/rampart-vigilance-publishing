@@ -188,6 +188,7 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        "x-cypressbound-csrf": "cypressbound",
         host: "127.0.0.1:43123",
         origin: "http://127.0.0.1:43123",
         "x-store-id": store!.id,
@@ -291,13 +292,13 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
 
     const mapped = await reviewQuarantine(new Request(`http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=${storeBSlug!.slug}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ id: mapTarget!.id, action: "map" }),
     }));
     expect([403, 404]).toContain(mapped.status);
     const dismissed = await reviewQuarantine(new Request(`http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=${storeBSlug!.slug}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ id: dismissTarget!.id, action: "dismiss" }),
     }));
     expect([403, 404]).toContain(dismissed.status);
@@ -378,7 +379,7 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
     const { PUT } = await import("../src/app/api/v1/staff/branding/route");
     const upgrade = await PUT(new Request("http://127.0.0.1:43123/api/v1/staff/branding?store=the-printed-page-ingram", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ white_label_tier: "PRO" }),
     }));
     expect(upgrade.status).toBe(403);
@@ -394,7 +395,7 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
     const { POST } = await import("../src/app/api/v1/staff/catalog/import/route");
     const dry = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/catalog/import?store=the-printed-page-ingram", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({
         dry_run: true,
         csv: "title,isbn_13,item_type,qty_on_hand,retail_price\nDry Run Book,9780143127741,book_new,1,12.00",
@@ -419,7 +420,7 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
     expect(open).toBeTruthy();
     const mapped = await reviewQuarantine(new Request("http://127.0.0.1:43123/api/v1/staff/webhooks/quarantine?store=the-printed-page-ingram", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ id: open!.id, action: "map" }),
     }));
     expect(mapped.status).toBe(200);
@@ -435,7 +436,7 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
 
     const commit = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/catalog/import?store=the-printed-page-ingram", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({
         dry_run: false,
         csv: "sku,title,isbn_13,item_type,qty_on_hand,retail_price,buyer_condition_note\nM7-IMPORT-1,Import Book,9780143127741,book_new,1,12.00,Clean copy",
@@ -444,7 +445,7 @@ describe("milestone 7 cutover, exports, and floor readiness", () => {
     expect(commit.status).toBe(200);
     const again = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/catalog/import?store=the-printed-page-ingram", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({
         dry_run: false,
         csv: "sku,title,isbn_13,item_type,qty_on_hand,retail_price,buyer_condition_note\nM7-IMPORT-1,Import Book,9780143127741,book_new,1,12.00,Clean copy",

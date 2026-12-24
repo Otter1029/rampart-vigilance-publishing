@@ -8,7 +8,7 @@ import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
 
-const PROVIDERS = new Set(["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL"]);
+const PROVIDERS = new Set(["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL", "CLOVER_REST_PAY"]);
 
 export async function GET(request: Request) {
   return withStaffStore(request, false, async (session) => {
@@ -33,7 +33,7 @@ export async function PUT(request: Request) {
   if (blocked) return blocked;
   const body = await readJson(request);
   const provider = text(body.provider).toUpperCase();
-  if (!PROVIDERS.has(provider)) return json({ error: "Choose Square, Stripe Connect, or External Terminal." }, 400);
+  if (!PROVIDERS.has(provider)) return json({ error: "Choose Square, Stripe Connect, Clover REST Pay Display, or External Terminal." }, 400);
   if (text(body.mode).toUpperCase() === "LIVE") {
     return json({ error: "Live card charges stay gated until store-owner onboarding and go-live approval.", code: "LIVE_PAYMENTS_GATED" }, 409);
   }

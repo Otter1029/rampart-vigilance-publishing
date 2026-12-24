@@ -26,7 +26,7 @@ afterEach(async () => {
 function claimRequest() {
   return new Request("http://127.0.0.1:43123/api/onboarding", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
     body: JSON.stringify({ action: "claim-flagship" }),
   });
 }
@@ -38,6 +38,7 @@ describe("flagship owner claim lock", () => {
     expect(canClaimFlagship("Info@ThePrintedPage-Ingram.com")).toBe(true);
     expect(canClaimFlagship("Kerri@RampartVigilance.com")).toBe(true);
     expect(canClaimFlagship("AaronTapley86@gmail.com")).toBe(true);
+    expect(canClaimFlagship("Thursday7854@aol.com")).toBe(true);
     expect(canClaimFlagship("dev@example.com")).toBe(false);
     expect(canClaimFlagship("teammate@example.com")).toBe(false);
     expect(canClaimFlagship("")).toBe(false);

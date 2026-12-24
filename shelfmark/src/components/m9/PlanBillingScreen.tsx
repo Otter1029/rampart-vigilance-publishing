@@ -1,7 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
+import { isNativeShell, NATIVE_BILLING_NOTICE } from "@/lib/native-shell";
 
 type BillingPayload = {
   sandbox_label: string;
@@ -24,7 +26,7 @@ type BillingPayload = {
 };
 
 async function api<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await csrfFetch(path);
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
   return data;
@@ -62,6 +64,7 @@ export function PlanBillingScreen({
         <p className="sandbox-banner">{data.sandbox_label}</p>
         <h1>Plan & Billing</h1>
         <p className="muted">Live card charges stay held. This ledger is sandbox-only until launch.</p>
+        {isNativeShell() ? <p className="muted">{NATIVE_BILLING_NOTICE}</p> : null}
         <div className="insights-tabs" role="tablist" aria-label="Billing sections">
           <button className={tab === "billing" ? "active" : ""} type="button" role="tab" aria-selected={tab === "billing"} onClick={() => setTab("billing")}>Plan & Billing</button>
           <button className={tab === "readiness" ? "active" : ""} type="button" role="tab" aria-selected={tab === "readiness"} onClick={() => setTab("readiness")}>Tenant Readiness</button>

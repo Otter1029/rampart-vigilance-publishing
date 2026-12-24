@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { ChannelPills, type ChannelPill } from "./ChannelPills";
 
@@ -19,7 +20,7 @@ export function QuickLaunchDrawer({
 
   useEffect(() => {
     if (!open) return;
-    fetch(`/api/channels?${storeQuery}`)
+    csrfFetch(`/api/channels?${storeQuery}`)
       .then((res) => res.json())
       .then((data: { channels?: Array<ChannelPill & { is_enabled: boolean; is_public: boolean }> }) => {
         setChannels((data.channels ?? []).filter((channel) => channel.is_enabled).map((channel) => ({ label: channel.label, url: channel.url })));

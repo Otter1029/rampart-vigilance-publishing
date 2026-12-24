@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 
 type Studio = {
@@ -17,7 +18,7 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
   const [platform, setPlatform] = useState<"wix" | "squarespace" | "wordpress" | "html">("wix");
 
   useEffect(() => {
-    fetch(`/api/embed-studio?${storeQuery}`)
+    csrfFetch(`/api/embed-studio?${storeQuery}`)
       .then((res) => res.json())
       .then((data: Studio) => {
         const live = window.location.origin;

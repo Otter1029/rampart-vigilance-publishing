@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useRef, useState } from "react";
 import { money } from "@/lib/ui-labels";
 
@@ -17,7 +18,7 @@ type Milestone = { id: string; title: string; threshold_cents: number; unlocked_
 type Reward = { code: string; amountCents: number; label: string; coffeeCreditCents: number };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const response = await csrfFetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(data.error || "Request failed");
   return data;
@@ -112,7 +113,7 @@ export function FundraiserCounterStrip({ storeQuery, onOpenCustomer }: { storeQu
   const [busy, setBusy] = useState(false);
   const roundKey = useRef("");
   const load = () => {
-    fetch(`/api/fundraisers?${storeQuery}`).then((res) => res.json()).then((data: { campaigns?: Campaign[] }) => {
+    csrfFetch(`/api/fundraisers?${storeQuery}`).then((res) => res.json()).then((data: { campaigns?: Campaign[] }) => {
       const active = data.campaigns?.find((row) => row.status === "ACTIVE");
       if (!active) return;
       setCampaignId(active.id);
@@ -131,7 +132,7 @@ export function FundraiserCounterStrip({ storeQuery, onOpenCustomer }: { storeQu
             if (busy) return;
             if (!roundKey.current) roundKey.current = crypto.randomUUID();
             setBusy(true);
-            fetch(`/api/fundraisers/${campaignId}/round-up?${storeQuery}`, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": roundKey.current }, body: JSON.stringify({ round_up_cents: 100 }) })
+            csrfFetch(`/api/fundraisers/${campaignId}/round-up?${storeQuery}`, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": roundKey.current }, body: JSON.stringify({ round_up_cents: 100 }) })
               .then((response) => { if (response.ok) roundKey.current = ""; load(); })
               .finally(() => setBusy(false));
           }}>{busy ? "Saving…" : "Round up $1"}</button>

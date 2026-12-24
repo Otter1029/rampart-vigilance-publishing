@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useState } from "react";
 
 type Preview = {
@@ -32,7 +33,7 @@ export function CatalogImportExportCard({
 
   async function runImport(dryRun: boolean) {
     try {
-      const response = await fetch(`/api/v1/staff/catalog/import?${storeQuery}`, {
+      const response = await csrfFetch(`/api/v1/staff/catalog/import?${storeQuery}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ csv, dry_run: dryRun }),
@@ -48,7 +49,7 @@ export function CatalogImportExportCard({
 
   async function loadReport(kind: string) {
     try {
-      const response = await fetch(`/api/v1/staff/exports/${kind}?${storeQuery}&preview=1`);
+      const response = await csrfFetch(`/api/v1/staff/exports/${kind}?${storeQuery}&preview=1`);
       const data = await response.json() as Report & { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not validate that export.");
       setReport(data);
@@ -59,7 +60,7 @@ export function CatalogImportExportCard({
 
   async function download(kind: string) {
     try {
-      const response = await fetch(`/api/v1/staff/exports/${kind}?${storeQuery}`);
+      const response = await csrfFetch(`/api/v1/staff/exports/${kind}?${storeQuery}`);
       if (!response.ok) {
         const data = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(data.error || "Could not download that export.");

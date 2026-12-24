@@ -205,6 +205,7 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
           "content-type": "application/json",
           origin: "https://evil.example",
           host: "127.0.0.1:43123",
+          "x-cypressbound-csrf": "cypressbound",
         },
         body: "{}",
       }));
@@ -216,6 +217,7 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
         "content-type": "application/json",
         origin: "http://127.0.0.1:43123",
         host: "127.0.0.1:43123",
+        "x-cypressbound-csrf": "cypressbound",
       },
       body: "{}",
     }));
@@ -289,7 +291,7 @@ describe("milestone 8 pricing, reorder, and dead-stock intelligence", () => {
     const response = await PATCH(
       new Request(`http://127.0.0.1:43123/api/v1/staff/intelligence/pricing/${low!.id}?store=the-printed-page-ingram`, {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({ status: "OVERRIDDEN", override_cents: 400 }),
       }),
       { params: Promise.resolve({ id: low!.id }) },

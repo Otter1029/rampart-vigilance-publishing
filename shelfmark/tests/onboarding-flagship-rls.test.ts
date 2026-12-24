@@ -73,7 +73,7 @@ describe("onboarding under cypressbound_app FORCE RLS", () => {
 
       const claimed = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({ action: "claim-flagship" }),
       }));
       expect(claimed.status).toBe(200);
@@ -96,7 +96,7 @@ describe("onboarding under cypressbound_app FORCE RLS", () => {
     await asAppRole(async () => {
       const second = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({ action: "claim-flagship" }),
       }));
       expect(second.status).toBe(403);
@@ -110,7 +110,7 @@ describe("onboarding under cypressbound_app FORCE RLS", () => {
     await asAppRole(async () => {
       const created = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({
           display_name: "RLS Force Books",
           address: "12 Main Street, Kerrville, TX 78028",

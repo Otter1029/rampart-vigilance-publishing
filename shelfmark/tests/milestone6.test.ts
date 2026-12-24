@@ -206,14 +206,14 @@ describe("milestone 6 white-label branding", () => {
     const { PUT } = await import("../src/app/api/v1/staff/branding/route");
     const upgrade = await PUT(new Request("http://127.0.0.1:43123/api/v1/staff/branding?store=the-printed-page-ingram", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ white_label_tier: "PRO" }),
     }));
     expect(upgrade.status).toBe(403);
     expect(await upgrade.json()).toMatchObject({ code: "PLAN_TIER_READ_ONLY" });
     const planUpgrade = await PUT(new Request("http://127.0.0.1:43123/api/v1/staff/branding?store=the-printed-page-ingram", {
       method: "PUT",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ plan_tier: "PRO" }),
     }));
     expect(planUpgrade.status).toBe(403);
@@ -228,19 +228,19 @@ describe("milestone 6 white-label branding", () => {
       const { DELETE, POST } = await import("../src/app/api/v1/staff/domains/route");
       const malformed = await DELETE(new Request("http://127.0.0.1:43123/api/v1/staff/domains?store=the-printed-page-ingram", {
         method: "DELETE",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({ id: "not-a-uuid" }),
       }));
       expect(malformed.status).toBe(400);
       const ipHost = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/domains?store=the-printed-page-ingram", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({ hostname: "127.0.0.1" }),
       }));
       expect(ipHost.status).toBe(400);
       const loopback = await POST(new Request("http://127.0.0.1:43123/api/v1/staff/domains?store=the-printed-page-ingram", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
         body: JSON.stringify({ hostname: "::1" }),
       }));
       expect(loopback.status).toBe(400);

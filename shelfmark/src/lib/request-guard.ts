@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { corsOriginAllowed } from "./api-cors";
+import { csrfHeaderOk } from "./csrf-fetch";
 import { verifiedStaffBearer } from "./jwt-csrf";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -78,19 +79,12 @@ export async function verifiedBearer(request: Request): Promise<boolean> {
 
 export async function requireSameOrigin(request: Request): Promise<boolean> {
   if (await verifiedBearer(request)) return true;
+  if (!csrfHeaderOk(request)) return false;
   const origin = request.headers.get("origin")?.trim() ?? "";
   if (origin) return originAllowed(request, origin);
-  const site = request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
-  if (site === "same-origin" || site === "none") return true;
-  if (site) return false;
-  const referer = request.headers.get("referer");
-  if (!referer) return false;
-  try {
-    const self = requestSelfOrigin(request);
-    return Boolean(self && new URL(referer).origin === self);
-  } catch {
-    return false;
-  }
+  // The published proxy can strip Origin, Referer, and Sec-Fetch-Site.
+  // A same-app CSRF header cannot be set by a cross-site form post.
+  return true;
 }
 
 function jsonContentType(request: Request): boolean {
@@ -120,6 +114,13 @@ export async function mutationGuard(request: Request): Promise<Response | null> 
     if (!type) {
       return Response.json({ error: "Send application/json.", code: "UNSUPPORTED_MEDIA_TYPE" }, { status: 415 });
     }
+  }
+  if (!(await verifiedBearer(request)) && !csrfHeaderOk(request)) {
+    return Response.json({
+      error: "This request did not come from the CypressBound app.",
+      code: "CSRF_FAILED",
+      reason: "csrf-header absent",
+    }, { status: 403 });
   }
   if (!(await requireSameOrigin(request))) {
     return Response.json({ error: "This request did not come from the CypressBound app.", code: "CSRF_FAILED" }, { status: 403 });

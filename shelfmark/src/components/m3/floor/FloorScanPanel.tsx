@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createCameraScannerAdapter, type ScannerAdapter } from "@/lib/device-adapters/scanner";
 import { confirmScanFeedback } from "@/lib/device-adapters/haptics";
@@ -83,7 +84,7 @@ export function FloorScanPanel({
     if (pending.length === 0) return;
     for (const row of pending) await updatePendingScan({ ...row, sync_status: "SYNCING" });
     try {
-      const response = await fetch(`/api/v1/inventory/scans/batch?${storeQuery}`, {
+      const response = await csrfFetch(`/api/v1/inventory/scans/batch?${storeQuery}`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -362,7 +363,7 @@ export function FloorScanPanel({
       return;
     }
     try {
-      const response = await fetch(`/api/catalog?${storeQuery}`, {
+      const response = await csrfFetch(`/api/catalog?${storeQuery}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

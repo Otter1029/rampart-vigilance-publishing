@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useMemo, useState } from "react";
 
 type Line = { account: string; debit_cents: number; credit_cents: number; description: string };
@@ -27,7 +28,7 @@ export function AccountingExportScreen({ storeQuery, role, onError }: { storeQue
 
   async function preview() {
     try {
-      const response = await fetch(`/api/v1/staff/accounting/export?${query}&preview=1`);
+      const response = await csrfFetch(`/api/v1/staff/accounting/export?${query}&preview=1`);
       const data = await response.json() as { error?: string; lines?: Line[]; total_debits_cents?: number; total_credits_cents?: number };
       if (!response.ok) throw new Error(data.error || "Could not preview the journal.");
       setLines(data.lines ?? []);

@@ -24,7 +24,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   if (!corsOriginAllowed(origin)) return {};
   const headers: Record<string, string> = {
     "access-control-allow-origin": origin as string,
-    "access-control-allow-headers": "Authorization, Content-Type, Idempotency-Key, X-Store-Id, X-Request-Id",
+    "access-control-allow-headers": "Authorization, Content-Type, Idempotency-Key, X-Store-Id, X-Request-Id, X-CypressBound-CSRF",
     "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "access-control-expose-headers": "X-Request-Id, Retry-After, Idempotent-Replayed",
     vary: "Origin",

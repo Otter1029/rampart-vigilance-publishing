@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { barcodeSvg, labelSheetHtml, type LabelItem } from "@/lib/barcode-svg";
 
@@ -15,7 +16,7 @@ export function BarcodeLabelCard({
   const [mode, setMode] = useState<"avery5160" | "thermal">("avery5160");
 
   useEffect(() => {
-    fetch(`/api/catalog?${storeQuery}`)
+    csrfFetch(`/api/catalog?${storeQuery}`)
       .then((response) => response.json())
       .then((data: { items?: Array<LabelItem & { is_sample?: boolean }> }) => {
         const rows = data.items ?? [];

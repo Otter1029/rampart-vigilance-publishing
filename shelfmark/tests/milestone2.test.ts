@@ -253,7 +253,7 @@ describe("loyalty, credit buckets, and fundraiser math", () => {
     const slug = `perk-cap-${Date.now()}`;
     const created = await POST(new Request("http://127.0.0.1:43123/api/stores", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ display_name: "Perk Cap Store", slug, address: "100 Main Street" }),
     }));
     expect(created.status).toBe(200);
@@ -271,6 +271,7 @@ describe("loyalty, credit buckets, and fundraiser math", () => {
           method: "POST",
           headers: {
             "content-type": "application/json",
+            "x-cypressbound-csrf": "cypressbound",
             "idempotency-key": crypto.randomUUID(),
           },
           body: JSON.stringify({
@@ -290,6 +291,7 @@ describe("loyalty, credit buckets, and fundraiser math", () => {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          "x-cypressbound-csrf": "cypressbound",
           "idempotency-key": crypto.randomUUID(),
         },
         body: JSON.stringify({
@@ -308,6 +310,7 @@ describe("loyalty, credit buckets, and fundraiser math", () => {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          "x-cypressbound-csrf": "cypressbound",
           "idempotency-key": crypto.randomUUID(),
         },
         body: JSON.stringify({
@@ -455,7 +458,7 @@ describe("idempotency, rate limits, and store seeding", () => {
     const slug = `store-two-${Date.now()}`;
     const response = await POST(new Request("http://127.0.0.1:43123/api/stores", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body: JSON.stringify({ display_name: "Store Two", slug, address: "100 Main Street" }),
     }));
     expect(response.status).toBe(200);

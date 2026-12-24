@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 
-export type PaymentProviderName = "SQUARE" | "STRIPE_CONNECT" | "EXTERNAL_TERMINAL";
+export type PaymentProviderName = "SQUARE" | "STRIPE_CONNECT" | "EXTERNAL_TERMINAL" | "CLOVER_REST_PAY";
 export type TenderProvider = PaymentProviderName | "CASH" | "GIFT_CARD" | "STORE_CREDIT";
 
 export type CreatePaymentInput = {

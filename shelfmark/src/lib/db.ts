@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
@@ -39,10 +40,16 @@ const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
 const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<PGlite> };
 
+export type SqlQuery = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
+
+const activeQuery = new AsyncLocalStorage<SqlQuery>();
+
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  const nested = activeQuery.getStore();
+  if (nested) return nested<T>(text, params);
   if (currentTenant()?.userSub) {
     return withTransaction(async (query) => query<T>(text, params));
   }
@@ -70,8 +77,6 @@ export async function sqlOne<T = Record<string, unknown>>(
   return rows[0] ?? null;
 }
 
-export type SqlQuery = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
-
 export async function queryOne<T = Record<string, unknown>>(
   query: SqlQuery,
   text: string,
@@ -82,6 +87,8 @@ export async function queryOne<T = Record<string, unknown>>(
 }
 
 export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): Promise<T> {
+  const nested = activeQuery.getStore();
+  if (nested) return fn(nested);
   if (databaseUrl !== "") {
     cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     const client = await cache.dbPool.connect();
@@ -89,7 +96,7 @@ export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): P
     try {
       await client.query("begin");
       await applyTenantContext((text, params = []) => client.query(text, params));
-      const result = await fn(query);
+      const result = await activeQuery.run(query, () => fn(query));
       await client.query("commit");
       return result;
     } catch (error) {
@@ -112,7 +119,7 @@ export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): P
   return db.transaction(async (tx) => {
     const query: SqlQuery = async (text, params = []) => (await tx.query(text, params)).rows as never;
     await applyTenantContext((text, params = []) => tx.query(text, params));
-    return fn(query);
+    return activeQuery.run(query, () => fn(query));
   });
 }
 

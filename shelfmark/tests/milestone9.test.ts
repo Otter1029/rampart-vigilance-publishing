@@ -286,7 +286,7 @@ describe("milestone 9 saas onboarding and billing", () => {
     });
     const response = await POST(new Request("http://127.0.0.1:43123/api/v1/webhooks/stripe", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
       body,
     }));
     expect(response.status).toBe(503);
@@ -332,6 +332,7 @@ describe("milestone 9 saas onboarding and billing", () => {
         host: "127.0.0.1:43123",
         "x-forwarded-host": "evil.example",
         "x-forwarded-proto": "https",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(spoofed).toBe(false);
@@ -342,6 +343,7 @@ describe("milestone 9 saas onboarding and billing", () => {
         "content-type": "application/json",
         origin: "https://evil.example",
         host: "127.0.0.1:43123",
+        "x-cypressbound-csrf": "cypressbound",
         authorization: "Bearer not-a-real-token",
         cookie: "session=staff",
       },
@@ -364,6 +366,7 @@ describe("milestone 9 saas onboarding and billing", () => {
         host: "127.0.0.1:43123",
         "x-forwarded-host": "books.example",
         "x-forwarded-proto": "https",
+        "x-cypressbound-csrf": "cypressbound",
       },
     }));
     expect(trusted).toBe(true);

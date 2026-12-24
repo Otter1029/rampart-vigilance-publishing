@@ -38,7 +38,7 @@ export function embedCorsHeaders(origin: string | null, allowed: boolean): Heade
   }
   return {
     "access-control-allow-origin": origin,
-    "access-control-allow-headers": `content-type, ${BRAND.publicKeyHeader}, ${EMBED_ORIGIN_HEADER}`,
+    "access-control-allow-headers": `content-type, ${BRAND.publicKeyHeader}, ${EMBED_ORIGIN_HEADER}, x-cypressbound-csrf`,
     "access-control-allow-methods": "GET, POST, OPTIONS",
     "cache-control": "private, no-store",
     vary: "Origin",

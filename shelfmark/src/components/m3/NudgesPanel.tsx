@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 "use client";
 
+import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 
 type Nudge = { id: string; kind: string; title: string; detail: string; catalog_item_id?: string; channel?: string; sku?: string; shelf_bin?: string | null };
@@ -8,7 +9,7 @@ type Nudge = { id: string; kind: string; title: string; detail: string; catalog_
 export function NudgesPanel({ storeQuery, onError }: { storeQuery: string; onError: (value: string) => void }) {
   const [nudges, setNudges] = useState<Nudge[]>([]);
   useEffect(() => {
-    fetch(`/api/nudges?${storeQuery}`)
+    csrfFetch(`/api/nudges?${storeQuery}`)
       .then((response) => response.json())
       .then((data: { nudges?: Nudge[] }) => setNudges(data.nudges ?? []))
       .catch((error: unknown) => onError(error instanceof Error ? error.message : "Could not load nudges."));
@@ -25,7 +26,7 @@ export function NudgesPanel({ storeQuery, onError }: { storeQuery: string; onErr
           <div className="muted">{nudge.detail}</div>
           {nudge.kind === "LOW_STOCK" && nudge.catalog_item_id ? (
             <button className="btn" type="button" onClick={() => {
-              fetch(`/api/nudges/draft-po?${storeQuery}`, {
+              csrfFetch(`/api/nudges/draft-po?${storeQuery}`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ catalog_item_id: nudge.catalog_item_id }),
