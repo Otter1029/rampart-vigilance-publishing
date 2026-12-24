@@ -41,6 +41,7 @@ import { SupportTicketsScreen } from "./support/SupportTicketsScreen";
 import { WholesaleReceivingPanel } from "./orders/WholesaleReceivingPanel";
 import { SpecialOrdersPanel } from "./orders/SpecialOrdersPanel";
 import { PartnerLinksCard } from "./m13/PartnerLinksCard";
+import { purchaseOrderStatusLabel } from "@/lib/order-labels";
 import { NewsletterScreen } from "./newsletter/NewsletterScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
@@ -1289,6 +1290,7 @@ function SellScreen({ storeQuery, boot, onError, onPreview, onSold }: { storeQue
 
 function OrdersScreen({ storeQuery, role, onChanged, onError }: { storeQuery: string; role: string; onChanged: () => void; onError: (value: string) => void }) {
   const [specialTick, setSpecialTick] = useState(0);
+  const [ordersLoading, setOrdersLoading] = useState(true);
   const [orders, setOrders] = useState<Array<{ id: string; po_number: string; status: string; vendor_name: string; distributor_channel: string }>>([]);
   const [lines, setLines] = useState<Array<{ id: string; purchase_order_id: string; description: string; isbn_13: string | null; qty_ordered: number; qty_received: number; backorder_since: string | null }>>([]);
   const [vendors, setVendors] = useState<Array<{ id: string; vendor_name: string }>>([]);
@@ -1304,6 +1306,7 @@ function OrdersScreen({ storeQuery, role, onChanged, onError }: { storeQuery: st
   const [returnForm, setReturnForm] = useState({ vendor_id: "", isbn_13: "", qty: "1", reason: "SLOW_SELLER_60_90" });
 
   const load = useCallback(async () => {
+    setOrdersLoading(true);
     const data = await api<{ orders: typeof orders; lines: typeof lines; vendors: typeof vendors; returns: typeof returns }>(`/api/orders?${storeQuery}`);
     setOrders(data.orders);
     setLines(data.lines);
@@ -1314,9 +1317,15 @@ function OrdersScreen({ storeQuery, role, onChanged, onError }: { storeQuery: st
     setReturnForm((current) => ({ ...current, vendor_id: current.vendor_id || data.vendors[0]?.id || "" }));
     const wishes = await api<{ requests: typeof requests }>(`/api/wishlists?${storeQuery}`);
     setRequests(wishes.requests.filter((row) => row.customer_name !== "Browser Walkthrough" && row.customer_name !== "Browser Tester"));
+    setOrdersLoading(false);
   }, [storeQuery]);
 
-  useEffect(() => { load().catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load orders.")); }, [load, onError]);
+  useEffect(() => {
+    load().catch((err: unknown) => {
+      setOrdersLoading(false);
+      onError(err instanceof Error ? err.message : "Could not load orders.");
+    });
+  }, [load, onError]);
 
   const selectedLines = lines.filter((line) => line.purchase_order_id === selected);
 
@@ -1353,18 +1362,20 @@ function OrdersScreen({ storeQuery, role, onChanged, onError }: { storeQuery: st
             </select>
             <button className="btn primary" type="button" onClick={() => void run({ action: "create", vendor_id: vendorId })}>New PO</button>
           </div>
-          {orders.length === 0 ? <p className="muted">No purchase orders yet. Create one for Ingram or another vendor.</p> : null}
+          {ordersLoading ? <p className="muted" role="status">Loading wholesale orders…</p> : null}
+          {!ordersLoading && orders.length === 0 ? <p className="muted">No purchase orders yet. Create one for Ingram or another vendor.</p> : null}
           <ul className="po-list">
             {orders.map((order) => (
               <li key={order.id} className={selected === order.id ? "po-row selected" : "po-row"}>
                 <button className="btn" type="button" onClick={() => setSelected(order.id)}>{order.po_number}</button>
                 <span>{order.vendor_name}</span>
-                <span className={`pill pill-${order.status.toLowerCase()}`}>{order.status.replaceAll("_", " ")}</span>
+                <span className={`pill pill-${order.status.toLowerCase()}`}>{purchaseOrderStatusLabel(order.status)}</span>
               </li>
             ))}
           </ul>
           {selected ? (
             <>
+              <p className="po-detail-status">{orders.find((order) => order.id === selected)?.po_number} · {purchaseOrderStatusLabel(orders.find((order) => order.id === selected)?.status || "")}</p>
               <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void run({ action: "receive", purchase_order_id: selected, code: receiveCode, qty: 1 }); setReceiveCode(""); }}>
                 <input value={receiveCode} onChange={(event) => setReceiveCode(event.target.value)} placeholder="Scan arriving ISBN to receive" />
                 <button className="btn primary" type="submit">Receive scan</button>

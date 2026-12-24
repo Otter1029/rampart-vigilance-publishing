@@ -2,6 +2,7 @@
 "use client";
 
 import { csrfFetch } from "@/lib/csrf-fetch";
+import { purchaseOrderStatusLabel } from "@/lib/order-labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Order = { id: string; po_number: string; status: string; vendor_name: string };
@@ -36,15 +37,21 @@ export function WholesaleReceivingPanel({
   const [received, setReceived] = useState<Received[]>([]);
   const [banner, setBanner] = useState("");
   const [lastSummary, setLastSummary] = useState<Array<{ isbn_13: string; title: string; expected_qty: number; received_qty: number; shortage: number; overage: number }>>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const data = await api<{ orders: Order[]; lines: Line[] }>(`/api/receiving/shipments?${storeQuery}`);
     setOrders(data.orders ?? []);
     setLines(data.lines ?? []);
+    setLoading(false);
   }, [storeQuery]);
 
   useEffect(() => {
-    load().catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load purchase orders."));
+    load().catch((err: unknown) => {
+      setLoading(false);
+      onError(err instanceof Error ? err.message : "Could not load purchase orders.");
+    });
   }, [load, onError]);
 
   const expected = useMemo(() => {
@@ -147,14 +154,16 @@ export function WholesaleReceivingPanel({
       <h2>Wholesale orders and receiving</h2>
       <p className="muted">Download a wholesale order file, then receive the box and compare what arrived with what you expected.</p>
       {banner ? <div className="banner match" role="status">{banner}</div> : null}
+      {loading ? <p className="muted" role="status">Loading wholesale orders…</p> : null}
       <label className="field">Open purchase order
         <select value={poId} onChange={(event) => { setPoId(event.target.value); setLastSummary([]); setBanner(""); }}>
           <option value="">Walk-in box, no purchase order</option>
           {orders.map((order) => (
-            <option key={order.id} value={order.id}>{order.po_number} · {order.vendor_name} · {order.status.replaceAll("_", " ")}</option>
+            <option key={order.id} value={order.id}>{order.po_number} · {order.vendor_name} · {purchaseOrderStatusLabel(order.status)}</option>
           ))}
         </select>
       </label>
+      {poId ? <p className="po-detail-status">{orders.find((order) => order.id === poId)?.po_number} · {purchaseOrderStatusLabel(orders.find((order) => order.id === poId)?.status || "")}</p> : null}
       {manager && poId ? (
         <div className="toolbar">
           <button className="btn" type="button" onClick={() => { void downloadOrder(); }}>Download Ingram order file</button>

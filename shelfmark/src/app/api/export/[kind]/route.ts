@@ -52,16 +52,49 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
         est_wholesale_cents: number | null;
         request_id: string | null;
       }>(
-        `select l.isbn_13, l.qty_ordered, l.discount_code, l.backorder_action, l.returnable_flag, l.unit_list_cents, l.est_wholesale_cents, w.request_id
-         from purchase_order_lines l
-         left join customer_wishlists w on w.store_id = l.store_id and w.id = l.wishlist_id
-         where l.store_id = $1 and l.purchase_order_id = $2
-         order by l.line_no`,
+        `select l.isbn_13, l.qty_ordered, l.discount_code, l.backorder_action, l.returnable_flag,
+                coalesce(l.unit_list_cents, c.retail_price_cents) as unit_list_cents,
+                coalesce(l.est_wholesale_cents, c.cost_cents) as est_wholesale_cents,
+                coalesce(so.order_number, w.request_id) as request_id
+           from purchase_order_lines l
+           left join customer_wishlists w on w.store_id = l.store_id and w.id = l.wishlist_id
+           left join lateral (
+             select order_number
+               from special_orders
+              where store_id = l.store_id
+                and po_id = l.purchase_order_id
+                and (
+                  isbn_13 = l.isbn_13
+                  or (
+                    l.catalog_item_id is not null
+                    and isbn_13 = (
+                      select isbn_13 from catalog_items
+                       where store_id = l.store_id and id = l.catalog_item_id
+                    )
+                  )
+                )
+              order by created_at
+              limit 1
+           ) so on true
+           left join lateral (
+             select retail_price_cents, cost_cents
+               from catalog_items
+              where store_id = l.store_id
+                and archived_at is null
+                and (
+                  id = l.catalog_item_id
+                  or isbn_13 = l.isbn_13
+                )
+              order by case when id = l.catalog_item_id then 0 else 1 end, updated_at desc
+              limit 1
+           ) c on true
+          where l.store_id = $1 and l.purchase_order_id = $2
+          order by l.line_no`,
         [session.store.id, poId],
       );
-      return csvResponse(`${po.po_number}-ingram.csv`, ingramCsv(po.po_number, po.ship_to_account || "VERIFY IN PORTAL", po.distributor_channel, lines));
+      const csv = ingramCsv(po.po_number, po.ship_to_account || "VERIFY IN PORTAL", po.distributor_channel, lines);
+      return safeCsv(`${po.po_number}-ingram.csv`, csv);
     }
     return json({ error: "Unknown export." }, 404);
   });
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

@@ -53,6 +53,26 @@ export function publicSpecialOrder(row: SpecialOrder) {
   };
 }
 
+export function isbnOnlyValue(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const compact = value.replace(/[^0-9Xx]/g, "").toUpperCase();
+  const scan = normalizeScan(value);
+  if (!scan.isbn13 || !isValidIsbn13(scan.isbn13)) return null;
+  if (compact === scan.isbn13 || compact === scan.isbn10) return scan.isbn13;
+  return null;
+}
+
+export async function lookupCatalogBook(storeId: string, isbn: string) {
+  return sqlOne<{ title: string; author: string | null; isbn_13: string | null; retail_price_cents: number | null; cost_cents: number | null }>(
+    `select title, author, isbn_13, retail_price_cents, cost_cents
+       from catalog_items
+      where store_id = $1 and archived_at is null and isbn_13 = $2
+      order by updated_at desc
+      limit 1`,
+    [storeId, isbn],
+  );
+}
+
 function cleanIsbn(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const scan = normalizeScan(value);
@@ -96,9 +116,24 @@ export async function createSpecialOrder(input: {
   const rawTitle = typeof input.title === "string" ? input.title.trim() : "";
   if (!customerName) throw Object.assign(new Error("Add the customer name."), { status: 400 });
   if (!customerContact) throw Object.assign(new Error("Add an email or phone number."), { status: 400 });
-  const isbn = cleanIsbn(input.isbn) || cleanIsbn(rawTitle);
-  const title = rawTitle || isbn || "";
-  if (!title) throw Object.assign(new Error("Add the book title or ISBN."), { status: 400 });
+  const isbnFromTitle = isbnOnlyValue(rawTitle);
+  const isbn = cleanIsbn(input.isbn) || isbnFromTitle;
+  let title = isbnFromTitle ? "" : rawTitle;
+  let author = typeof input.author === "string" ? input.author.trim() || null : null;
+  if (isbn) {
+    const catalog = await lookupCatalogBook(input.storeId, isbn);
+    if (catalog?.title && !isbnOnlyValue(catalog.title)) {
+      if (!title) title = catalog.title;
+      if (!author && catalog.author) author = catalog.author;
+    }
+  }
+  if (isbnFromTitle && !title) {
+    throw Object.assign(new Error("Enter the book title — we moved that ISBN into the ISBN box."), { status: 400 });
+  }
+  if (!title) throw Object.assign(new Error("Enter the book title."), { status: 400 });
+  if (isbnOnlyValue(title)) {
+    throw Object.assign(new Error("Enter the book title — we moved that ISBN into the ISBN box."), { status: 400 });
+  }
   const qty = Math.max(1, Math.round(Number(input.qty) || 1));
   const kind = String(input.orderKind || "").toUpperCase() === "PRE_ORDER" ? "PRE_ORDER" : "SPECIAL_ORDER";
   const release = typeof input.releaseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.releaseDate) ? input.releaseDate : null;
@@ -122,7 +157,7 @@ export async function createSpecialOrder(input: {
       customerContact,
       isbn,
       title,
-      typeof input.author === "string" ? input.author.trim() || null : null,
+      author,
       qty,
       kind,
       release,
@@ -143,8 +178,15 @@ async function loadOrder(storeId: string, id: string) {
 
 export async function updateSpecialOrderStatus(storeId: string, id: string, status: SpecialOrderStatus) {
   const current = await loadOrder(storeId, id);
-  if (current.status === "CANCELLED" && status !== "CANCELLED") {
+  const from = String(current.status).toUpperCase();
+  if (from === "CANCELLED" && status !== "CANCELLED") {
     throw Object.assign(new Error("A cancelled order stays cancelled."), { status: 400 });
+  }
+  if (status === "ARRIVED" && from !== "REQUESTED" && from !== "ORDERED" && from !== "ARRIVED") {
+    throw Object.assign(new Error("Mark a requested or ordered book as arrived."), { status: 400 });
+  }
+  if (status === "PICKED_UP" && from !== "READY_FOR_PICKUP" && from !== "PICKED_UP") {
+    throw Object.assign(new Error("Mark the book picked up after the customer has been told it is ready."), { status: 400 });
   }
   const row = await sqlOne<SpecialOrder>(
     `update special_orders
@@ -160,8 +202,8 @@ export async function updateSpecialOrderStatus(storeId: string, id: string, stat
 
 export async function notifySpecialOrder(storeId: string, id: string) {
   const current = await loadOrder(storeId, id);
-  if (!["ARRIVED", "READY_FOR_PICKUP", "ORDERED", "REQUESTED"].includes(String(current.status).toUpperCase())) {
-    throw Object.assign(new Error("This order is not waiting for the customer."), { status: 400 });
+  if (String(current.status).toUpperCase() !== "ARRIVED" && String(current.status).toUpperCase() !== "READY_FOR_PICKUP") {
+    throw Object.assign(new Error("Notify the customer after the book has arrived."), { status: 400 });
   }
   const webhook = process.env.SPECIAL_ORDER_WEBHOOK_URL?.trim() ?? "";
   let delivery: "PROVIDER" | "LOCAL_LOG" = "LOCAL_LOG";
@@ -193,6 +235,9 @@ export async function notifySpecialOrder(storeId: string, id: string) {
 
 export async function addSpecialOrderToWholesale(storeId: string, id: string) {
   const order = await loadOrder(storeId, id);
+  if (String(order.status).toUpperCase() !== "REQUESTED") {
+    throw Object.assign(new Error("Only a requested special order can be added to a wholesale order."), { status: 400 });
+  }
   if (!order.isbn_13) throw Object.assign(new Error("Add a valid ISBN before putting this book on a wholesale order."), { status: 400 });
   const vendor = await sqlOne<{ id: string; distributor_channel: string }>(
     `select id, distributor_channel from vendors where store_id = $1 and vendor_code = 'INGRAM' and is_active = true limit 1`,
@@ -224,11 +269,16 @@ export async function addSpecialOrderToWholesale(storeId: string, id: string) {
     `select count(*)::text as n from purchase_order_lines where store_id = $1 and purchase_order_id = $2`,
     [storeId, po!.id],
   );
+  const catalog = await lookupCatalogBook(storeId, order.isbn_13);
+  const listCents = catalog?.retail_price_cents ?? null;
+  const wholesaleCents = catalog?.cost_cents ?? (listCents == null ? null : Math.round(listCents * 0.6));
   await sql(
     `insert into purchase_order_lines (
-       store_id, purchase_order_id, line_no, isbn_13, description, qty_ordered, discount_code, discount_pct, returnable_flag
-     ) values ($1,$2,$3,$4,$5,$6,'REG',40,true)`,
-    [storeId, po!.id, Number(count?.n ?? 0) + 1, order.isbn_13, order.title, order.qty],
+       store_id, purchase_order_id, line_no, isbn_13, description, qty_ordered, unit_list_cents, est_wholesale_cents, discount_code, discount_pct, returnable_flag, catalog_item_id
+     ) values ($1,$2,$3,$4,$5,$6,$7,$8,'REG',40,true,(
+       select id from catalog_items where store_id = $1 and archived_at is null and isbn_13 = $4 order by updated_at desc limit 1
+     ))`,
+    [storeId, po!.id, Number(count?.n ?? 0) + 1, order.isbn_13, order.title, order.qty, listCents, wholesaleCents],
   );
   const updated = await sqlOne<SpecialOrder>(
     `update special_orders set status = 'ORDERED', po_id = $3, updated_at = now()

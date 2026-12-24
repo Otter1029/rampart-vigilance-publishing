@@ -2,7 +2,8 @@
 "use client";
 
 import { csrfFetch } from "@/lib/csrf-fetch";
-import { useEffect, useState } from "react";
+import { partnerUrlError } from "@/lib/partner-url";
+import { useEffect, useRef, useState } from "react";
 
 export function PartnerLinksCard({
   storeQuery,
@@ -19,11 +20,15 @@ export function PartnerLinksCard({
   const [bookshop, setBookshop] = useState("");
   const [libro, setLibro] = useState("");
   const [notice, setNotice] = useState("");
+  const [bookshopError, setBookshopError] = useState("");
+  const [libroError, setLibroError] = useState("");
+  const edited = useRef(false);
 
   useEffect(() => {
     csrfFetch(`/api/wholesale/settings?${storeQuery}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data: { settings?: { ingram_account_number: string | null; store_account_code: string | null; bookshop_org_url: string | null; libro_fm_url: string | null } }) => {
+        if (edited.current) return;
         setAccount(data.settings?.ingram_account_number || "");
         setCode(data.settings?.store_account_code || "");
         setBookshop(data.settings?.bookshop_org_url || "");
@@ -33,6 +38,12 @@ export function PartnerLinksCard({
   }, [storeQuery, onError]);
 
   async function save() {
+    const nextBookshop = partnerUrlError(bookshop, "bookshop.org");
+    const nextLibro = partnerUrlError(libro, "libro.fm");
+    setBookshopError(nextBookshop);
+    setLibroError(nextLibro);
+    setNotice("");
+    if (nextBookshop || nextLibro) return;
     try {
       const response = await csrfFetch(`/api/wholesale/settings?${storeQuery}`, {
         method: "PATCH",
@@ -45,7 +56,13 @@ export function PartnerLinksCard({
         }),
       });
       const data = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(data.error || "Could not save those links.");
+      if (!response.ok) {
+        const message = data.error || "Could not save those links.";
+        if (/bookshop/i.test(message) || /https/i.test(message)) setBookshopError(message);
+        else if (/libro/i.test(message)) setLibroError(message);
+        else onError(message);
+        return;
+      }
       setNotice("Partner links saved.");
     } catch (err) {
       onError(err instanceof Error ? err.message : "Could not save those links.");
@@ -60,10 +77,26 @@ export function PartnerLinksCard({
       <p className="muted">Optional shop links for readers who want to order online or listen to an audiobook.</p>
       {notice ? <div className="banner match" role="status">{notice}</div> : null}
       <div className="fields">
-        <label className="field">Ingram account number<input value={account} onChange={(event) => setAccount(event.target.value)} placeholder="Optional" /></label>
-        <label className="field">Bookstore account code (optional)<input value={code} onChange={(event) => setCode(event.target.value)} /></label>
-        <label className="field span">Bookshop.org shop link<input value={bookshop} onChange={(event) => setBookshop(event.target.value)} placeholder="https://bookshop.org/shop/your-store" /></label>
-        <label className="field span">Libro.fm audiobook link<input value={libro} onChange={(event) => setLibro(event.target.value)} placeholder="https://libro.fm/your-store" /></label>
+        <label className="field">Ingram account number<input value={account} onChange={(event) => { edited.current = true; setAccount(event.target.value); }} placeholder="Optional" /></label>
+        <label className="field">Bookstore account code (optional)<input value={code} onChange={(event) => { edited.current = true; setCode(event.target.value); }} /></label>
+        <label className="field span">Bookshop.org shop link
+          <input
+            className={bookshopError ? "field-invalid" : ""}
+            value={bookshop}
+            onChange={(event) => { edited.current = true; setBookshop(event.target.value); setBookshopError(""); }}
+            placeholder="https://bookshop.org/shop/your-store"
+          />
+          {bookshopError ? <span className="field-error">{bookshopError}</span> : null}
+        </label>
+        <label className="field span">Libro.fm audiobook link
+          <input
+            className={libroError ? "field-invalid" : ""}
+            value={libro}
+            onChange={(event) => { edited.current = true; setLibro(event.target.value); setLibroError(""); }}
+            placeholder="https://libro.fm/your-store"
+          />
+          {libroError ? <span className="field-error">{libroError}</span> : null}
+        </label>
       </div>
       <button className="btn copper" type="button" onClick={() => { void save(); }}>Save partner links</button>
     </section>

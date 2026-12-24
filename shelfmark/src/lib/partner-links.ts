@@ -1,6 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "./db";
+import { normalizePartnerUrl } from "./partner-url";
 import { runWithTenant } from "./tenant-context";
+
+export { normalizePartnerUrl };
 
 export type WholesaleSettings = {
   store_id: string;
@@ -10,30 +13,6 @@ export type WholesaleSettings = {
   libro_fm_url: string | null;
   updated_at: string;
 };
-
-function bad(message: string): never {
-  throw Object.assign(new Error(message), { status: 400 });
-}
-
-export function normalizePartnerUrl(value: unknown, host: "bookshop.org" | "libro.fm"): string | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== "string") bad("Enter a full https link, or leave the field empty.");
-  const raw = value.trim();
-  if (!raw) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    bad("Enter a full https link, or leave the field empty.");
-  }
-  if (parsed.protocol !== "https:") bad("Partner links must start with https.");
-  const hostname = parsed.hostname.toLowerCase();
-  if (hostname !== host && hostname !== `www.${host}`) {
-    bad(host === "bookshop.org" ? "Use a Bookshop.org shop link." : "Use a Libro.fm audiobook link.");
-  }
-  if (parsed.username || parsed.password) bad("Partner links cannot include a sign-in name.");
-  return parsed.toString();
-}
 
 export async function loadWholesaleSettings(storeId: string): Promise<WholesaleSettings> {
   const row = await sqlOne<WholesaleSettings>(

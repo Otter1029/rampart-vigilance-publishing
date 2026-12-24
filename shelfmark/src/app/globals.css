@@ -434,6 +434,11 @@ footer {
 .receiving-compare tr.short td { background: #fff6e8; }
 .receiving-compare tr.over td { background: #eef6f1; }
 .partner-order-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.field-invalid { border-color: #9b3b2f !important; }
+.field-error { color: #9b3b2f; font-size: 0.9rem; }
+.po-detail-status { margin: 8px 0; font-weight: 700; }
+.po-row, .special-actions, .special-order-list li { max-width: 100%; }
+.po-row { flex-wrap: wrap; }
 @media (max-width: 420px) {
   .newsletter-history li { flex-wrap: wrap; align-items: flex-start; }
   .newsletter-preview-btn { flex-shrink: 0; white-space: nowrap; }

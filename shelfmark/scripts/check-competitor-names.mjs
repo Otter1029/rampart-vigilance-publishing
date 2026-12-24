@@ -33,7 +33,9 @@ const files = [];
 for (const root of roots) files.push(...(await walk(root.pathname)));
 const partnerLinkFiles = [
   "partner-links.ts",
+  "partner-url.ts",
   "PartnerLinksCard.tsx",
+  "m13-polish.test.ts",
   "PartnerOrderButtons.tsx",
   "search.js",
   "milestone13.test.ts",

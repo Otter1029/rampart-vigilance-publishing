@@ -25,6 +25,13 @@ export function isValidIsbn10(value: string): boolean {
   return /^\d{9}[\dX]$/.test(value) && isbn10CheckDigit(value.slice(0, 9)) === value[9];
 }
 
+export function completeIsbnEntry(value: string): { compact: string; kind: "isbn13" | "isbn10" } | null {
+  const compact = digitsOnly(value);
+  if (isValidIsbn13(compact)) return { compact, kind: "isbn13" };
+  if (isValidIsbn10(compact)) return { compact, kind: "isbn10" };
+  return null;
+}
+
 export function isbn10ToIsbn13(isbn10: string): string | null {
   const clean = digitsOnly(isbn10);
   if (!isValidIsbn10(clean)) return null;
