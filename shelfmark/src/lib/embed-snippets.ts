@@ -9,9 +9,9 @@ export function embedSnippet(origin: string, storeSlug: string, publicKey: strin
 }
 
 export function platformHint(platform: "wix" | "squarespace" | "wordpress" | "html"): string {
-  if (platform === "wix") return "In Wix, add an Embed HTML block and paste the snippet. Keep the storefront origin on the owner allowlist.";
-  if (platform === "squarespace") return "In Squarespace, add a Code Block and paste the snippet.";
-  if (platform === "wordpress") return "In WordPress, paste the snippet into a Custom HTML block.";
-  return "Paste the snippet into any HTML page on an allowlisted https origin.";
+  if (platform === "wix") return "In Wix, add an Embed HTML block and paste the code. Make sure your store's website address is in your approved websites list.";
+  if (platform === "squarespace") return "In Squarespace, add a Code Block and paste the code.";
+  if (platform === "wordpress") return "In WordPress, paste the code into a Custom HTML block.";
+  return "Paste the code into any HTML page. Make sure your store's website address is in your approved websites list.";
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

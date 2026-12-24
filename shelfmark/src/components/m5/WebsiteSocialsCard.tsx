@@ -96,14 +96,14 @@ export function WebsiteSocialsCard({ storeQuery, onError }: { storeQuery: string
       {channels.filter((channel) => channel.kind === "CUSTOM").map((channel) => (
         <p key={channel.id}><a href={channel.url} target="_blank" rel="noopener noreferrer">{channel.label}</a></p>
       ))}
-      <h3>Embed origin allowlist</h3>
-      <p className="muted">Only the owner can change which https storefronts may load the widgets. The public key is sent in a header, never in the query string.</p>
-      <label className="field span">Allowed origins, one per line<textarea value={origins} onChange={(event) => setOrigins(event.target.value)} rows={3} /></label>
+      <h3>Approved websites</h3>
+      <p className="muted">{"Only the owner can change which store websites may load the widgets. Make sure your store's website address is in your approved websites list."}</p>
+      <label className="field span">Approved website addresses, one per line<textarea value={origins} onChange={(event) => setOrigins(event.target.value)} rows={3} /></label>
       <button className="btn" type="button" onClick={() => {
         api(`/api/widget-origins?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ allowed_origins: origins.split(/\s+/).map((value) => value.trim()).filter(Boolean) }) })
           .then(() => reload())
           .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save widget origins."));
-      }}>Save allowlist</button>
+      }}>Save approved websites</button>
       <h3>Store announcements</h3>
       <div className="fields">
         <label className="field">Kind

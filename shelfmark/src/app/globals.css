@@ -81,7 +81,7 @@ button, input, select, textarea { font: inherit; }
   padding: 10px 16px;
   background: #efe7d8;
   border-bottom: 1px solid var(--line);
-  overflow-x: hidden;
+  overflow: visible;
   max-width: 100%;
 }
 
@@ -212,10 +212,19 @@ th { color: var(--muted); font-weight: 600; }
   .cheat-sheet, .print-receipt, .clearance-sheet { position: absolute; left: 0; top: 0; margin: 0; padding: 16px; width: 100%; max-height: none; overflow: visible; background: var(--cb-brand-surface); color: var(--cb-brand-ink); border-top: 4px solid var(--cb-brand-primary); }
   .clearance-sheet { display: block; }
   body { background: white; }
+  body.printing-receipt .shell,
+  body.printing-receipt .topbar,
+  body.printing-receipt .nav,
+  body.printing-receipt .mobile-nav,
+  body.printing-receipt footer,
+  body.printing-receipt .banner,
+  body.printing-receipt .support-fab,
+  body.printing-receipt .support-dock,
+  body.printing-receipt .no-print { display: none !important; }
   body.printing-receipt * { visibility: hidden !important; }
-  body.printing-receipt .print-receipt,
-  body.printing-receipt .print-receipt * { visibility: visible !important; }
-  body.printing-receipt .print-receipt { position: absolute; left: 0; top: 0; width: 80mm; border: 0; background: white; }
+  body.printing-receipt .print-receipt-portal,
+  body.printing-receipt .print-receipt-portal * { visibility: visible !important; display: revert !important; }
+  body.printing-receipt .print-receipt-portal { position: absolute; left: 0; top: 0; width: 80mm; border: 0; background: white; display: block !important; }
 }
 
 @media (max-width: 767px) {
@@ -361,6 +370,32 @@ footer {
 .wix-bar { background: var(--cb-brand-primary); color: var(--cb-brand-surface); padding: 8px 12px; border-bottom: 1px solid var(--gold); font-size: 0.85rem; }
 #embed-live-preview { padding: 12px; min-height: 180px; }
 
+.support-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 18px;
+  z-index: 40;
+  border: 1px solid #B6862C;
+  background: #173B2D;
+  color: #FAF8F4;
+  border-radius: 999px;
+  padding: 10px 14px;
+  min-height: 44px;
+  box-shadow: 0 8px 20px rgba(20, 54, 40, 0.18);
+}
+.support-dock { display: none; }
+.support-drawer { width: min(520px, 100%); overflow: auto; }
+.support-urgency { border: 0; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.support-urgency legend { font-weight: 700; margin-bottom: 6px; }
+.support-urgency .pill { display: flex; gap: 8px; align-items: flex-start; text-align: left; white-space: normal; }
+.support-urgency .pill.active { background: #173B2D; color: white; border-color: #173B2D; }
+.support-context { background: #F6F2E8; border: 1px solid #e2d8c8; border-radius: 12px; padding: 10px 12px; margin: 12px 0; }
+.support-context p { margin: 4px 0; }
+.support-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.support-row { width: 100%; text-align: left; display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: white; }
+.support-attachment img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+.support-filters { flex-wrap: wrap; }
+
 @media (max-width: 860px) {
   .inbox-grid { grid-template-columns: 1fr; }
   .grid-2, .fields { grid-template-columns: 1fr; }
@@ -380,5 +415,20 @@ footer {
     border-radius: 16px 16px 0 0;
     padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
   }
+  .support-fab { display: none; }
+  .support-dock {
+    display: flex;
+    justify-content: flex-end;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    z-index: 29;
+    padding: 6px 12px;
+    background: #F6F2E8;
+    border-top: 1px solid var(--line);
+  }
+  .support-dock .btn { min-height: 44px; }
+  main { padding-bottom: calc(188px + env(safe-area-inset-bottom)); }
 }
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

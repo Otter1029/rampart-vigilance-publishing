@@ -75,7 +75,7 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
     <div className="grid-2">
       <section className="card">
         <h2>Website Embeds Studio</h2>
-        <p className="muted">Copy a Shadow DOM snippet for Wix, Squarespace, WordPress, or plain HTML. Each widget stays under 35 KB and talks to this store with a header-only public key.</p>
+        <p className="muted">{"Copy a ready-to-paste embed code for Wix, Squarespace, WordPress, or plain HTML. It loads fast and won't clash with your site's styling."}</p>
         <div className="toolbar">
           {(["search", "fundraiser", "portal"] as const).map((id) => (
             <button key={id} className={kind === id ? "btn primary" : "btn"} type="button" onClick={() => setKind(id)}>
@@ -94,7 +94,7 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
       </section>
       <section className="card wix-preview">
         <h2>Wix preview</h2>
-        <p className="muted">This is the same widget a Wix HTML block would load on an allowlisted origin.</p>
+        <p className="muted">{"This is the same widget a Wix HTML block would load. Make sure your store's website address is in your approved websites list."}</p>
         <div className="wix-chrome">
           <div className="wix-bar">Wix · storefront preview</div>
           <div id="embed-live-preview" />

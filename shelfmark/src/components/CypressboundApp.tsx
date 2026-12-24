@@ -36,16 +36,19 @@ import { CounterCheckout } from "./m11/CounterCheckout";
 import { PaymentsSettingsCard } from "./m11/PaymentsSettingsCard";
 import { ClerkSwitchModal } from "./m12/ClerkSwitchModal";
 import { MobileHardwareSettingsCard } from "./m12/MobileHardwareSettingsCard";
+import { SupportTicketModal } from "./support/SupportTicketModal";
+import { SupportTicketsScreen } from "./support/SupportTicketsScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
-type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "billing" | "settings";
+type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "billing" | "settings" | "support";
 
 type Store = {
   id: string;
   slug: string;
   display_name: string;
   address: string;
+  timezone?: string;
   square_location_name: string;
   square_location_id: string | null;
   tax_rate_bps: number;
@@ -78,7 +81,7 @@ type Bootstrap = {
   store: Store;
   stores: Store[];
   stats: { titles: number; units: number; retailCents: number; online: number; samples: number; delist: number };
-  square: { connected: boolean; locationId: string | null; locationName: string; tokenHint: string | null };
+  square: { connected: boolean; locationId: string | null; locationName: string; tokenHint: string | null; environment?: string };
   branding: null | {
     display_name: string;
     tagline: string | null;
@@ -243,6 +246,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   const [labelItem, setLabelItem] = useState<{ sku: string; isbn_13: string | null; title: string; condition_grade: string | null; shelf_bin: string | null; retail_price_cents: number | null } | null>(null);
   const [labelTick, setLabelTick] = useState(0);
   const [floorNotice, setFloorNotice] = useState("");
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportToast, setSupportToast] = useState("");
+  const [supportTick, setSupportTick] = useState(0);
 
   const reload = useCallback(async (slug?: string) => {
     const query = slug || storeSlug ? `?store=${encodeURIComponent(slug || storeSlug)}` : "";
@@ -383,6 +389,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
 
   const openScreen = (id: Screen) => {
     setScreen(id);
+    setError("");
     const next = pathForScreen(id);
     if (window.location.pathname !== next) window.history.pushState({ screen: id }, "", next);
   };
@@ -491,12 +498,14 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           ["embeds", "Embeds"],
           ["share", "Share"],
           ["settings", "Store settings"],
+          ["support", "Support Tickets"],
         ] as Array<[Screen, string]>).map(([id, label]) => (
           <button key={id} className={screen === id ? "active" : ""} type="button" onClick={() => openScreen(id)}>{label}</button>
         ))}
       </nav>
       <main>
         {error ? <div className="banner">{error}</div> : null}
+        {supportToast ? <div className="banner match" role="status">{supportToast}</div> : null}
         {boot?.viewer.stage === "preview" ? <div className="banner">Preview is read-only. Open the published app to save scans, trade-ins, and orders.</div> : null}
         {offlineBanner ? <div className="banner">Offline — showing last saved data. Scans stay in the queue until Sync Now.</div> : null}
         {boot && screen === "floor" && quickStartOpen && setupOpen ? (
@@ -552,7 +561,33 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "insights" ? <InsightsReorderScreen storeQuery={storeQuery} role={boot.role} onError={setError} /> : null}
         {boot && screen === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
+        {boot && screen === "support" ? <SupportTicketsScreen storeQuery={storeQuery} role={boot.role} refreshKey={supportTick} onError={setError} /> : null}
       </main>
+      {boot ? (
+        <button className="support-fab" type="button" onClick={() => setSupportOpen(true)}>Report a Bug / Support</button>
+      ) : null}
+      {boot ? (
+        <div className="support-dock">
+          <button className="btn" type="button" onClick={() => setSupportOpen(true)}>Report a Bug / Support</button>
+        </div>
+      ) : null}
+      {boot ? (
+        <SupportTicketModal
+          open={supportOpen}
+          storeId={boot.store.id}
+          storeQuery={storeQuery}
+          storeName={boot.branding?.display_name || boot.store.display_name}
+          role={boot.role}
+          screen={screen}
+          timezone={boot.store.timezone || "America/Chicago"}
+          onClose={() => setSupportOpen(false)}
+          onCreated={(label) => {
+            setSupportToast(`Ticket ${label} saved. You can track it anytime in Support Tickets.`);
+            setSupportTick((value) => value + 1);
+          }}
+          onError={setError}
+        />
+      ) : null}
       <CustomerDrawer open={customerOpen} storeQuery={storeQuery} onClose={() => setCustomerOpen(false)} onError={setError} onOpened={() => markChecklist({ inbox_customer: true })} />
       <ClerkSwitchModal
         storeQuery={storeQuery}
@@ -577,6 +612,8 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             <button className="btn" type="button" onClick={() => { openScreen("share"); setMoreOpen(false); }}>Share</button>
             <button className="btn" type="button" onClick={() => { setLinksOpen(true); setMoreOpen(false); }}>Quick-Launch Links</button>
             <button className="btn" type="button" onClick={() => { setChecklistOpen(true); setSheetOpen(true); setMoreOpen(false); }}>? Quick Start / Cheat Sheet</button>
+            <button className="btn" type="button" onClick={() => { setSupportOpen(true); setMoreOpen(false); }}>Report a Bug / Support</button>
+            <button className="btn" type="button" onClick={() => { openScreen("support"); setMoreOpen(false); }}>Support Tickets</button>
           </aside>
         </div>
       ) : null}
@@ -633,6 +670,9 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
     if (!trimmed) return;
     try {
       const data = await api<Lookup>(`/api/lookup?${storeQuery}`, { method: "POST", body: JSON.stringify({ code: trimmed }) });
+      if (data.normalized.kind === "unknown" && !data.normalized.isbn13 && !data.local.length) {
+        onError("That doesn't look like an ISBN or UPC. You can still add the title by hand.");
+      }
       setLookup(data);
       const meta = data.metadata;
       const local = data.local[0];
@@ -1385,7 +1425,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
     square_access_token: "",
     square_webhook_signature_key: "",
     google_books_api_key: "",
-    square_environment: "production",
+    square_environment: (boot.square.environment || "production").toLowerCase() === "sandbox" ? "sandbox" : "production",
     square_tax_name: boot.store.square_tax_name || "Sales Tax",
     tax_rate: (boot.store.tax_rate_bps / 100).toFixed(2),
   });

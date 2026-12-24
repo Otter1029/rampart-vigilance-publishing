@@ -23,11 +23,7 @@ export async function GET(request: Request) {
       [session.storeId],
     );
     const openQuarantine = await countOpenQuarantine(session.storeId);
-    const provider = await sqlOne<{ mode: string }>(
-      `select mode from store_payment_providers where store_id = $1 and provider = 'SQUARE'`,
-      [session.storeId],
-    );
-    const environment = provider?.mode === "LIVE" && (square.environment || "").toLowerCase() === "production" ? "PRODUCTION" : "SANDBOX";
+    const environment = (square.environment || "").toLowerCase() === "sandbox" ? "SANDBOX" : "PRODUCTION";
     const locationMapped = Boolean(store?.square_location_id || square.locationId);
     const taxMapped = Number(tax?.n ?? 0) > 0;
     const tokenPresent = Boolean(square.accessToken);

@@ -31,8 +31,18 @@ function tenderLabel(provider: string): string {
 }
 
 export function printReceiptPage() {
+  document.querySelectorAll(".print-receipt-portal").forEach((node) => node.remove());
+  const source = document.querySelector(".print-receipt");
+  const portal = source ? (source.cloneNode(true) as HTMLElement) : null;
+  if (portal) {
+    portal.classList.add("print-receipt-portal");
+    document.body.appendChild(portal);
+  }
   document.body.classList.add("printing-receipt");
-  const cleanup = () => document.body.classList.remove("printing-receipt");
+  const cleanup = () => {
+    document.body.classList.remove("printing-receipt");
+    portal?.remove();
+  };
   window.addEventListener("afterprint", cleanup, { once: true });
   window.print();
   window.setTimeout(cleanup, 1000);
