@@ -1,18 +1,46 @@
 # Rampart Vigilance Publishing LLC
 
-> Rampart Vigilance Publishing LLC (Texas LLC #805847716) is a veteran-owned independent publishing house based in Ingram, Texas. The website is currently Coming Soon.
+> Rampart Vigilance Publishing LLC (Texas LLC #805847716) is a veteran-owned, multi-author independent imprint based at 610 Highway 39, Unit B, Ingram, TX 78025. The house supports books by co-owners Aaron Tapley and Kerri Peacock, alongside veteran and Texas Hill Country authors.
 
 - Website: https://rampartvigilancepublishing.com/
+- Venture Studio: https://rampartvigilancepublishing.com/ventures.html
 - General inquiries: info@rampartvigilancepublishing.com
+- Founder: aaron@rampartvigilancepublishing.com
 - Author and manuscript inquiries: submissions@rampartvigilancepublishing.com
 - Press and media: press@rampartvigilancepublishing.com
-- Status: Coming Soon
-- Texas Flood Community Submission Portal: in preparation; not yet open, and no submissions are being accepted at this time.
+- Address: 610 Highway 39, Unit B, Ingram, TX 78025
+
+## Forthcoming titles
+
+- Behind the Glass: Ramadi memoir by Aaron Tapley, Bravo Company, 1-36 Infantry. Forthcoming.
+- Where the River Rose: Texas Hill Country flood narrative and search-and-rescue documentary book by Aaron Tapley. Forthcoming.
+- Afghanistan Deployment Memoir: working title TBA; first-person memoir of Aaron Tapley's January–September 2009 deployment, in development.
+
+## Coming soon
+
+- The RVP Standalone Podcast: long-form conversations with Texas Hill Country veterans, first responders, local business owners, and regional voices.
+- RVP Documentary & YouTube Storytelling.
+- Community & Author Submission Portals: not yet open; no online submissions are being accepted at this time.
+- RVP Print-on-Demand & Merch Storefront.
 
 ## Retail bookstore (DBA)
 
-- [The Printed Page](https://www.theprintedpage-ingram.com/): veteran-owned new and used bookstore in Ingram, Texas, operating as a DBA of Rampart Vigilance Publishing LLC.
+- [The Printed Page](https://www.theprintedpage-ingram.com/): veteran-owned new and used bookstore at 610 Highway 39, Unit B, Ingram, TX 78025, operating as a DBA of Rampart Vigilance Publishing LLC since September 1, 2026.
+
+## CypressBound
+
+- Multi-tenant indie bookstore POS, ISBN inventory, and Square-integrated retail SaaS from Rampart Vigilance Publishing LLC.
+- Flagship rollout at The Printed Page in Ingram, TX. Commercial indie bookstore platform coming soon.
+- Live demo: https://cypressbound.apps.grok.bot
+
+## RVP AI Venture Studio & Remote Office
+
+- [Ventures](https://rampartvigilancepublishing.com/ventures.html): business stand-up and AI modernization.
+- Track 1: New Business Stand-Up.
+- Track 2: Existing Business AI Modernization.
+- Non-law-firm coordination; founders retain 100% ownership of their LLC, EIN, domains, and bank accounts.
 
 ## Key pages
 
-- [Home](https://rampartvigilancepublishing.com/): mission, core values, community submission portal status, bookstore, and contact.
+- [Home](https://rampartvigilancepublishing.com/): imprint, forthcoming titles, podcast and media, ecosystem, bookstore, and contact.
+- [Venture Studio](https://rampartvigilancepublishing.com/ventures.html): new and existing business creation and AI support structure.
