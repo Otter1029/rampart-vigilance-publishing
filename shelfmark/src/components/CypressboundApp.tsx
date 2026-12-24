@@ -28,6 +28,9 @@ import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
 import { OnboardingWizard } from "./m9/OnboardingWizard";
 import { PlanBillingScreen } from "./m9/PlanBillingScreen";
 import { MultiLocationScreen } from "./m10/MultiLocationScreen";
+import { AccountingExportScreen } from "./m11/AccountingExportScreen";
+import { CounterCheckout } from "./m11/CounterCheckout";
+import { PaymentsSettingsCard } from "./m11/PaymentsSettingsCard";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
 
@@ -958,6 +961,7 @@ function SellScreen({ storeQuery, boot, onError, onPreview }: { storeQuery: stri
 
   return (
     <div className="grid-2">
+      <CounterCheckout storeQuery={storeQuery} onError={onError} />
       <section className="card">
         <h2>Square and marketplace exports</h2>
         <p className="muted">Square stays the register. Marketplace files include only one-channel items that are draft-ready or approved, in stock, and above the $8 net floor. Sample rows are left out.</p>
@@ -1130,7 +1134,7 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
 }
 
 function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: string; boot: Bootstrap; onChanged: () => void; onError: (value: string) => void }) {
-  const [tab, setTab] = useState<"store" | "billing" | "locations">("store");
+  const [tab, setTab] = useState<"store" | "billing" | "locations" | "payments" | "accounting">("store");
   const [form, setForm] = useState({
     display_name: boot.store.display_name,
     address: boot.store.address,
@@ -1151,9 +1155,13 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
         <button className={tab === "store" ? "active" : ""} type="button" role="tab" aria-selected={tab === "store"} onClick={() => setTab("store")}>Store</button>
         <button className={tab === "billing" ? "active" : ""} type="button" role="tab" aria-selected={tab === "billing"} onClick={() => setTab("billing")}>Plan & Billing</button>
         <button className={tab === "locations" ? "active" : ""} type="button" role="tab" aria-selected={tab === "locations"} onClick={() => setTab("locations")}>Multi-Location & Transfers</button>
+        <button className={tab === "payments" ? "active" : ""} type="button" role="tab" aria-selected={tab === "payments"} onClick={() => setTab("payments")}>Payments</button>
+        <button className={tab === "accounting" ? "active" : ""} type="button" role="tab" aria-selected={tab === "accounting"} onClick={() => setTab("accounting")}>Accounting</button>
       </div>
       {tab === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={onError} /> : null}
       {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} onError={onError} /> : null}
+      {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
+      {tab === "accounting" ? <AccountingExportScreen storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
       {tab === "store" ? (
     <div className="grid-2">
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />

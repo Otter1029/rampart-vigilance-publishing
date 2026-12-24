@@ -248,7 +248,10 @@ footer {
   border-top: 1px solid var(--line);
 }
 
-.insights-screen, .billing-screen { display: grid; gap: 14px; max-width: 100%; overflow-x: hidden; }
+.insights-screen, .billing-screen, .payments-screen, .accounting-screen, .counter-checkout { display: grid; gap: 14px; max-width: 100%; overflow-x: hidden; }
+.provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.provider-card.is-default { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.provider-card h3 { margin: 0; color: var(--forest); font-family: Georgia, Lora, serif; }
 .onboarding-wizard h1, .billing-screen h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
 .wizard-steps { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0; list-style: none; }
 .wizard-steps li { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; background: var(--card); }

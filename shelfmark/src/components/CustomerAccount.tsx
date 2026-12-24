@@ -35,6 +35,8 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState("");
   const [token, setToken] = useState("");
+  const [giftCode, setGiftCode] = useState("");
+  const [giftBalance, setGiftBalance] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [picks, setPicks] = useState<Array<{ id: string; title: string; author: string | null; retail_price_cents: number | null }>>([]);
   const [genres, setGenres] = useState<string[]>([]);
@@ -164,6 +166,22 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
             await load(data.access_token);
           }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not sign in."));
         }}>Sign in with password</button>
+        <section className="card">
+          <h2>Gift card balance</h2>
+          <label className="field">Gift card code<input value={giftCode} onChange={(event) => setGiftCode(event.target.value)} /></label>
+          <button className="btn" type="button" onClick={() => {
+            fetch(`/api/v1/public/${encodeURIComponent(storeSlug)}/gift-cards/balance`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ code: giftCode }),
+            }).then(async (response) => {
+              const data = await response.json() as { gift_card?: { code_last4: string; current_balance_cents: number; status: string }; error?: string };
+              if (!response.ok || !data.gift_card) throw new Error(data.error || "Gift card not found.");
+              setGiftBalance(`Card ending ${data.gift_card.code_last4} · ${data.gift_card.status} · ${money(data.gift_card.current_balance_cents)}`);
+            }).catch((error: unknown) => setGiftBalance(error instanceof Error ? error.message : "Could not check that gift card."));
+          }}>Check gift card</button>
+          {giftBalance ? <p>{giftBalance}</p> : null}
+        </section>
         <PoweredByPill href={brand.poweredByUrl} show={brand.showPoweredBy} />
         <footer className="account-footer">{brand.address} · {brand.email}</footer>
       </main>
@@ -211,6 +229,22 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           }} />
         </label>
       </div>
+      <section className="card">
+        <h2>Gift card balance</h2>
+        <label className="field">Gift card code<input value={giftCode} onChange={(event) => setGiftCode(event.target.value)} /></label>
+        <button className="btn" type="button" onClick={() => {
+          fetch(`/api/v1/public/${encodeURIComponent(storeSlug)}/gift-cards/balance`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ code: giftCode }),
+          }).then(async (response) => {
+            const data = await response.json() as { gift_card?: { code_last4: string; current_balance_cents: number; status: string }; error?: string };
+            if (!response.ok || !data.gift_card) throw new Error(data.error || "Gift card not found.");
+            setGiftBalance(`Card ending ${data.gift_card.code_last4} · ${data.gift_card.status} · ${money(data.gift_card.current_balance_cents)}`);
+          }).catch((error: unknown) => setGiftBalance(error instanceof Error ? error.message : "Could not check that gift card."));
+        }}>Check gift card</button>
+        {giftBalance ? <p>{giftBalance}</p> : null}
+      </section>
       <section className="card">
         <h2>Store credit</h2>
         <p>Trade-in {money(profile.balances.TRADE_IN)}</p>
