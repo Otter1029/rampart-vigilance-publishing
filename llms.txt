@@ -45,12 +45,14 @@ Rampart Vigilance Publishing welcomes stories, photographs, and oral-history mem
 ## Retail bookstore (DBA)
 
 - [The Printed Page](https://www.theprintedpage-ingram.com/): veteran-owned new and used bookstore at 610 Highway 39, Unit B, Ingram, TX 78025, operating as a DBA of Rampart Vigilance Publishing LLC since September 1, 2026.
-- The Printed Page on X: [@PrintedPageTX](https://x.com/PrintedPageTX).
+- The Printed Page on X: [@PrintedPageTX](https://x.com/PrintedPageTX), [Facebook](https://www.facebook.com/theprintedpageingram), [LinkedIn](https://www.linkedin.com/company/the-printed-page-ingram), [YouTube](https://www.youtube.com/@PrintedPageIngram).
+- Rampart Vigilance Publishing on Facebook: [Rampart Vigilance Publishing](https://www.facebook.com/profile.php?id=61573024014274).
 
 ## CypressBound
 
 - Multi-tenant indie bookstore POS, ISBN inventory, and Square-integrated retail SaaS from Rampart Vigilance Publishing LLC.
 - Flagship rollout at The Printed Page in Ingram, TX. Commercial indie bookstore platform coming soon.
+- Website: https://cypressbound.com
 - Live demo: https://cypressbound.apps.grok.bot
 
 ## RVP AI Venture Studio & Remote Office
