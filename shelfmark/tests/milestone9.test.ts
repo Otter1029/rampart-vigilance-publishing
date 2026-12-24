@@ -123,7 +123,7 @@ describe("milestone 9 saas onboarding and billing", () => {
     await db.close();
   });
 
-  it("provisions a new bookstore tenant and still blocks a non-owner flagship claim", async () => {
+  it("provisions a new bookstore tenant and still requires a verified owner path to claim flagship", async () => {
     await ensureStoreReady();
     const slug = `m9-shop-${Date.now()}`;
     const provisioned = await provisionNewStore({
@@ -155,14 +155,19 @@ describe("milestone 9 saas onboarding and billing", () => {
     const branding = await sqlOne<{ display_name: string }>(`select display_name from store_branding where store_id = $1`, [provisioned.store.id]);
     expect(branding?.display_name).toBe("Hill Country Books");
 
-    const { POST } = await import("../src/app/api/onboarding/route");
-    const claim = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "claim-flagship" }),
-    }));
-    expect(claim.status).toBe(403);
-    expect(await claim.json()).toMatchObject({ error: "This account cannot claim the flagship store." });
+    const { canIdentityClaimFlagship } = await import("../src/lib/flagship-owners");
+    expect(canIdentityClaimFlagship({
+      email: "teammate@example.com",
+      kind: "person",
+      appVisibility: "team",
+      teamRole: "member",
+    })).toBe(false);
+    expect(canIdentityClaimFlagship({
+      email: "",
+      kind: "key",
+      appVisibility: "team",
+      teamRole: "service",
+    })).toBe(false);
   });
 
   it("enforces STANDARD versus PRO white-label, custom domain, and seat caps", async () => {
@@ -317,6 +322,9 @@ describe("milestone 9 saas onboarding and billing", () => {
 
   it("rejects spoofed X-Forwarded-Host and unverified Bearer CSRF bypasses", async () => {
     delete process.env.TRUST_PROXY;
+    delete process.env.CYPRESSBOUND_TRUST_PROXY;
+    delete process.env.CURSOR_APP_ID;
+    delete process.env.VERCEL;
     const spoofed = await requireSameOrigin(new Request("http://127.0.0.1:43123/api/catalog", {
       method: "POST",
       headers: {

@@ -8,9 +8,17 @@ function firstHeader(request: Request, name: string): string {
   return request.headers.get(name)?.split(",")[0]?.trim() ?? "";
 }
 
+function envFlag(value: string | undefined): boolean {
+  const normalized = (value ?? "").trim().toLowerCase();
+  return normalized === "1" || normalized === "true" || normalized === "yes";
+}
+
+export function isManagedProxy(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.CURSOR_APP_ID?.trim()) || Boolean(env.VERCEL?.trim());
+}
+
 export function trustForwardedHost(env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = (env.TRUST_PROXY ?? env.CYPRESSBOUND_TRUST_PROXY ?? "").trim().toLowerCase();
-  return value === "1" || value === "true" || value === "yes";
+  return envFlag(env.TRUST_PROXY) || envFlag(env.CYPRESSBOUND_TRUST_PROXY) || isManagedProxy(env);
 }
 
 function requestSelfOrigin(request: Request): string | null {
@@ -36,7 +44,24 @@ function originAllowed(request: Request, origin: string): boolean {
   const self = requestSelfOrigin(request);
   if (self && origin === self) return true;
   if (configuredAllowedOrigins().includes(origin)) return true;
-  return corsOriginAllowed(origin);
+  if (corsOriginAllowed(origin)) return true;
+  const url = new URL(request.url);
+  const hostHeader = firstHeader(request, "host") || url.host;
+  const site = request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
+  try {
+    const originUrl = new URL(origin);
+    if (
+      site === "same-origin"
+      && hostHeader
+      && originUrl.host === hostHeader
+      && origin === `https://${hostHeader}`
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 function bearerToken(request: Request): string {

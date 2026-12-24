@@ -265,7 +265,21 @@ footer {
 .provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .provider-card.is-default { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .provider-card h3 { margin: 0; color: var(--forest); font-family: Georgia, Lora, serif; }
-.onboarding-wizard h1, .billing-screen h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
+.onboarding-wizard h1, .billing-screen h1, .gate-card h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
+.gate-shell { background: #FAF8F4; }
+.gate-main { display: grid; place-items: center; padding: 32px 18px 48px; }
+.gate-card { width: min(560px, 100%); background: #fffdf8; border-color: #C59B27; box-shadow: 0 10px 30px rgba(20, 54, 40, 0.08); }
+.gate-card h1 { color: #143628; }
+.gate-card p { line-height: 1.5; }
+.gate-primary { margin-top: 8px; background: #173B2D; border-color: #173B2D; min-height: 44px; padding: 10px 22px; }
+.signed-in-as { margin: 0 0 4px; font-weight: 700; color: #143628; }
+.signed-in-name { margin: 0 0 12px; }
+.welcome-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 16px 0; }
+.welcome-card { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: #F6F2E8; display: grid; gap: 8px; }
+.welcome-card h2 { margin: 0; font-family: Georgia, Lora, serif; color: #173B2D; font-size: 1.15rem; }
+.welcome-card-primary { border-color: #B6862C; background: #fffdf8; box-shadow: inset 0 0 0 1px #C59B27; }
+.flagship-locked-note { margin-top: 8px; }
+.web-address-preview { margin: 0; }
 .wizard-steps { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 12px 0; list-style: none; }
 .wizard-steps li { border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; background: var(--card); }
 .wizard-steps li.active { background: var(--forest); color: #fff; border-color: var(--forest); }

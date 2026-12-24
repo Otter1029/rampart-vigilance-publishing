@@ -3,17 +3,30 @@ import { requireIdentity } from "../../../../cursor/identity";
 import { sqlOne, withTransaction } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { ensureStoreReady } from "@/lib/seed";
-import { canClaimFlagship } from "@/lib/flagship-owners";
+import { canIdentityClaimFlagship, signedInEmail } from "@/lib/flagship-owners";
 import { provisionNewStore } from "@/lib/tenant-provision";
 import { normalizeHex } from "@/lib/branding";
 import { clearTenantContext } from "@/lib/tenant-context";
+import { resolveStoreWebAddress } from "@/lib/store-web-address";
 
 export const dynamic = "force-dynamic";
+
+function signInRequired(viewerName = ""): Response {
+  return json({
+    error: "Sign in with a verified store account.",
+    needsSignIn: true,
+    viewerEmail: "",
+    viewerName,
+  }, 401);
+}
 
 export async function GET(request: Request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
   await ensureStoreReady();
+  const viewerEmail = signedInEmail(identity.email);
+  const viewerName = (identity.name ?? "").trim();
+  if (!viewerEmail) return signInRequired(viewerName);
   const membership = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, [identity.sub]);
   const flagship = await sqlOne<{ members: string }>(
     `select count(m.id)::text as members
@@ -24,8 +37,10 @@ export async function GET(request: Request) {
   return json({
     member: Boolean(membership),
     flagshipOpen: Number(flagship?.members ?? 0) === 0,
-    canClaimFlagship: canClaimFlagship(identity.email),
-    viewer: identity.name || "Signed in",
+    canClaimFlagship: canIdentityClaimFlagship(identity),
+    viewer: viewerName || "Signed in",
+    viewerEmail,
+    viewerName,
   });
 }
 
@@ -34,13 +49,15 @@ export async function POST(request: Request) {
   if (identity instanceof Response) return identity;
   await ensureStoreReady();
   if (identity.stage === "preview") return json({ error: "Preview is read-only." }, 403);
+  const viewerEmail = signedInEmail(identity.email);
+  if (!viewerEmail) return signInRequired((identity.name ?? "").trim());
 
   const body = await readJson(request);
   const action = text(body.action) || "create";
   const existing = await sqlOne(`select id from store_memberships where user_sub = $1 limit 1`, [identity.sub]);
 
   if (action === "claim-flagship") {
-    if (!canClaimFlagship(identity.email)) {
+    if (!canIdentityClaimFlagship(identity)) {
       return json({ error: "This account cannot claim the flagship store." }, 403);
     }
     if (existing) return json({ error: "This account already belongs to a store." }, 409);
@@ -63,16 +80,16 @@ export async function POST(request: Request) {
   if (existing) return json({ error: "This account already belongs to a store." }, 409);
 
   const display = text(body.display_name);
-  const slug = text(body.slug).toLowerCase();
   const address = text(body.address);
-  if (!display || !/^[a-z0-9-]+$/.test(slug) || !address) {
-    return json({ error: "Store name, slug, and address are required." }, 400);
+  if (!display || !address) {
+    return json({ error: "Store name and address are required." }, 400);
   }
-  if (slug === "the-printed-page-ingram") {
-    return json({ error: "That store slug is reserved for the flagship shop." }, 403);
-  }
-  const taken = await sqlOne(`select id from stores where slug = $1`, [slug]);
-  if (taken) return json({ error: "That store slug is already in use." }, 409);
+  const resolved = await resolveStoreWebAddress({
+    displayName: display,
+    requested: text(body.slug),
+    isTaken: async (slug) => Boolean(await sqlOne(`select id from stores where slug = $1`, [slug])),
+  });
+  if ("error" in resolved) return json({ error: resolved.error }, resolved.status);
 
   const primary = normalizeHex(text(body.primary_hex) || "#173B2D", "#173B2D");
   const accent = normalizeHex(text(body.accent_hex) || "#C59B27", "#C59B27");
@@ -86,7 +103,7 @@ export async function POST(request: Request) {
     const provisioned = await provisionNewStore({
       userSub: identity.sub,
       displayName: display,
-      slug,
+      slug: resolved.slug,
       address,
       legalEntityName: text(body.legal_entity_name) || display,
       tagline: text(body.tagline) || null,
@@ -100,7 +117,7 @@ export async function POST(request: Request) {
     return json({ ok: true, ...provisioned });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not create the store.";
-    if (/unique|duplicate/i.test(message)) return json({ error: "That store slug is already in use." }, 409);
+    if (/unique|duplicate/i.test(message)) return json({ error: "That store web address is already in use." }, 409);
     return json({ error: "Could not create the store." }, 500);
   } finally {
     clearTenantContext();

@@ -36,6 +36,8 @@ describe("flagship owner claim lock", () => {
     expect(canClaimFlagship("Aaron@RampartVigilance.com")).toBe(true);
     expect(canClaimFlagship("KERRIANNEPEACOCK@GMAIL.COM")).toBe(true);
     expect(canClaimFlagship("Info@ThePrintedPage-Ingram.com")).toBe(true);
+    expect(canClaimFlagship("Kerri@RampartVigilance.com")).toBe(true);
+    expect(canClaimFlagship("AaronTapley86@gmail.com")).toBe(true);
     expect(canClaimFlagship("dev@example.com")).toBe(false);
     expect(canClaimFlagship("teammate@example.com")).toBe(false);
     expect(canClaimFlagship("")).toBe(false);
@@ -43,20 +45,20 @@ describe("flagship owner claim lock", () => {
     expect(canClaimFlagship("extra@example.com", { NODE_ENV: "test", FLAGSHIP_OWNER_EMAILS: " Dev@Example.com, extra@example.com " })).toBe(true);
   });
 
-  it("returns 403 when a signed-in teammate who is not allowlisted tries to claim The Printed Page", async () => {
+  it("lets a verified team admin claim The Printed Page even when the signed-in email is not allowlisted", async () => {
     delete process.env.FLAGSHIP_OWNER_EMAILS;
     await ensureStoreReady();
     const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
     await sql(`delete from store_memberships where store_id = $1 or user_sub = $2`, [flagship!.id, "user:dev"]);
     const { POST } = await import("../src/app/api/onboarding/route");
     const response = await POST(claimRequest());
-    expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ error: "This account cannot claim the flagship store." });
-    const members = await sqlOne<{ n: string }>(
-      `select count(*)::text as n from store_memberships where store_id = $1`,
-      [flagship!.id],
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, claimed: "flagship" });
+    const membership = await sqlOne<{ role: string }>(
+      `select role from store_memberships where user_sub = $1 and store_id = $2`,
+      ["user:dev", flagship!.id],
     );
-    expect(members?.n).toBe("0");
+    expect(membership?.role).toBe("OWNER");
   });
 
   it("lets an allowlisted owner claim The Printed Page as the initial OWNER", async () => {
