@@ -32,7 +32,8 @@ export async function POST(request: Request) {
     `select id, password_hash from customer_accounts where store_id = $1 and email_normalized = $2 and deleted_at is null`,
     [store.id, email],
   );
-  if (!account || !(await verifyPassword(password, account.password_hash))) {
+  const matched = await verifyPassword(password, account?.password_hash ?? null);
+  if (!account || !matched) {
     return Response.json({ error: "Email or password did not match." }, { status: 401 });
   }
   return sessionResponse(await issueCustomerSession(account.id, store.id));

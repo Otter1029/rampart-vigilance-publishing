@@ -153,7 +153,7 @@ describe("live phase remediation", () => {
     expect(settings).not.toContain("Signed-in account id");
     expect(modal).toContain('type={showPin ? "text" : "password"}');
     expect(modal).toContain("setMessage(text)");
-    expect(app).toContain("Add a staff PIN in Settings -> Mobile & Hardware first.");
+    expect(app).toContain("Add a staff PIN in Settings -> Mobile & Counter Hardware first.");
   });
 
   it("decrements stock on checkout and restocks a refunded return", async () => {

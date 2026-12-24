@@ -1,12 +1,17 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 import { sql, sqlOne } from "./db";
 import { customerJwtSecret } from "./api-auth";
 import { deriveSigningKey } from "./secrets";
 import { runWithTenant } from "./tenant-context";
 
-const scrypt = promisify(scryptCb);
+const scrypt = promisify(scryptCb) as (
+  password: string,
+  salt: Buffer,
+  keylen: number,
+  options: ScryptOptions,
+) => Promise<Buffer>;
 const ACCESS_TTL = 900;
 const REFRESH_TTL = 2_592_000;
 const MAGIC_TTL_MS = 15 * 60 * 1000;
@@ -32,19 +37,49 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const DUMMY_SALT = Buffer.alloc(16, 9);
+
+function parsePasswordHash(stored: string | null): { salt: Buffer; hash: Buffer; n: number; r: number; p: number } | null {
+  if (!stored?.startsWith("scrypt$")) return null;
+  const parts = stored.split("$");
+  if (parts.length === 3) {
+    const salt = Buffer.from(parts[1] ?? "", "base64url");
+    const hash = Buffer.from(parts[2] ?? "", "base64url");
+    if (!salt.length || !hash.length) return null;
+    return { salt, hash, n: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P };
+  }
+  if (parts.length === 6) {
+    const n = Number(parts[1]);
+    const r = Number(parts[2]);
+    const p = Number(parts[3]);
+    const salt = Buffer.from(parts[4] ?? "", "base64url");
+    const hash = Buffer.from(parts[5] ?? "", "base64url");
+    if (!Number.isInteger(n) || !Number.isInteger(r) || !Number.isInteger(p) || !salt.length || !hash.length) return null;
+    return { salt, hash, n, r, p };
+  }
+  return null;
+}
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const derived = (await scrypt(password, salt, 32)) as Buffer;
-  return `scrypt$${salt.toString("base64url")}$${derived.toString("base64url")}`;
+  const derived = (await scrypt(password, salt, 32, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM })) as Buffer;
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString("base64url")}$${derived.toString("base64url")}`;
 }
 
 export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
-  if (!stored?.startsWith("scrypt$")) return false;
-  const [, saltText, hashText] = stored.split("$");
-  if (!saltText || !hashText) return false;
-  const derived = (await scrypt(password, Buffer.from(saltText, "base64url"), 32)) as Buffer;
-  const expected = Buffer.from(hashText, "base64url");
-  return derived.length === expected.length && timingSafeEqual(derived, expected);
+  const parsed = parsePasswordHash(stored);
+  const derived = (await scrypt(
+    password,
+    parsed?.salt ?? DUMMY_SALT,
+    32,
+    { N: parsed?.n ?? SCRYPT_N, r: parsed?.r ?? SCRYPT_R, p: parsed?.p ?? SCRYPT_P, maxmem: SCRYPT_MAXMEM },
+  )) as Buffer;
+  if (!parsed) return false;
+  return derived.length === parsed.hash.length && timingSafeEqual(derived, parsed.hash);
 }
 
 export async function signCustomerToken(sub: string, sid: string, storeId: string): Promise<string> {

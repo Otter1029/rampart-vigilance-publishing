@@ -2,6 +2,7 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql, sqlOne } from "./db";
 import { csrfJwtSecret } from "./jwt-csrf";
+import { staffAccessAllowed } from "./staff-auth";
 
 export type AccessClaims = {
   sub: string;
@@ -109,35 +110,25 @@ export async function rotateRefreshToken(refreshToken: string): Promise<
   | { ok: false; code: "REFRESH_INVALID" }
 > {
   const hash = hashRefreshToken(refreshToken);
+  const next = newRefreshToken();
   const row = await sqlOne<{
-    id: string;
-    user_sub: string;
-    family_id: string;
-    used_at: string | null;
-    revoked_at: string | null;
-    expires_at: string;
-    device_id: string | null;
-    platform: string | null;
-    app_version: string | null;
-  }>(`select id, user_sub, family_id, used_at::text, revoked_at::text, expires_at::text, device_id, platform, app_version
-      from auth_refresh_tokens where token_hash = $1`, [hash]);
-  if (!row) return { ok: false, code: "REFRESH_INVALID" };
-  if (row.revoked_at || Date.parse(row.expires_at) <= Date.now()) return { ok: false, code: "REFRESH_INVALID" };
-  if (row.used_at) {
+    result: string;
+    user_sub: string | null;
+    family_id: string | null;
+  }>(
+    `select result, user_sub, family_id::text as family_id
+       from app_private.rotate_refresh_token($1, $2, $3)`,
+    [hash, hashRefreshToken(next), REFRESH_TTL],
+  );
+  if (!row || row.result !== "ok" || !row.user_sub || !row.family_id) return { ok: false, code: "REFRESH_INVALID" };
+  if (!(await staffAccessAllowed(row.user_sub))) {
     await sql(
-      `update auth_refresh_tokens set revoked_at = now(), revoke_reason = 'REUSE_DETECTED'
+      `update auth_refresh_tokens set revoked_at = coalesce(revoked_at, now()), revoke_reason = coalesce(revoke_reason, 'ADMIN')
        where family_id = $1 and revoked_at is null`,
       [row.family_id],
     );
     return { ok: false, code: "REFRESH_INVALID" };
   }
-  const next = newRefreshToken();
-  await sql(`update auth_refresh_tokens set used_at = now(), revoke_reason = 'ROTATED' where id = $1`, [row.id]);
-  await sql(
-    `insert into auth_refresh_tokens (user_sub, family_id, token_hash, parent_id, device_id, platform, app_version, expires_at)
-     values ($1,$2,$3,$4,$5,$6,$7, now() + ($8 || ' seconds')::interval)`,
-    [row.user_sub, row.family_id, hashRefreshToken(next), row.id, row.device_id, row.platform, row.app_version, String(REFRESH_TTL)],
-  );
   return {
     ok: true,
     access_token: await signAccessToken(row.user_sub, row.family_id),

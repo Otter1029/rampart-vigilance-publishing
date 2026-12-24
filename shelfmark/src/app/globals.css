@@ -23,6 +23,7 @@
   --color-forest: var(--forest);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-newsreader), "Newsreader", Georgia, serif;
 }
 
 * { box-sizing: border-box; }
@@ -53,8 +54,8 @@ button, input, select, textarea { font: inherit; }
 }
 
 .brand { display: flex; flex-direction: column; gap: 2px; }
-.brand strong { font-size: 1.15rem; letter-spacing: 0.01em; font-family: Georgia, Lora, serif; }
-.stat b, .credit-total { font-family: Georgia, Lora, serif; }
+.brand strong { font-size: 1.15rem; letter-spacing: 0.01em; font-family: var(--font-serif); }
+.stat b, .credit-total { font-family: var(--font-serif); }
 .sandbox-pill { border: 1px solid var(--gold); color: #f7f3ea; border-radius: 999px; padding: 4px 10px; font-size: 0.75rem; letter-spacing: 0.04em; }
 .customers-pin { background: transparent; color: #f7f3ea; border-color: var(--gold); }
 .sample-banner { background: #f8efd2; border-color: var(--gold); }
@@ -68,7 +69,7 @@ button, input, select, textarea { font: inherit; }
 .inventory-cards { display: none; }
 .account-shell { width: min(720px, 100%); margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 12px; }
 .account-top { display: flex; justify-content: space-between; align-items: baseline; background: var(--forest); color: #f7f3ea; border-bottom: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px; }
-.account-top strong { font-family: Georgia, Lora, serif; }
+.account-top strong { font-family: var(--font-serif); }
 .account-footer { color: var(--muted); font-size: 0.85rem; }
 .avatar { width: 72px; height: 72px; border-radius: 999px; object-fit: cover; }
 .comp-lookup { margin: 8px 0; }
@@ -282,16 +283,16 @@ footer {
 .sell-screen { align-items: start; }
 .provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .provider-card.is-default { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
-.provider-card h3 { margin: 0; color: var(--forest); font-family: Georgia, Lora, serif; }
+.provider-card h3 { margin: 0; color: var(--forest); font-family: var(--font-serif); }
 .clover-card, .mobile-hardware-card { border-color: #C59B27; }
 .mobile-hardware-card .stats { grid-template-columns: 1fr; }
 .mobile-hardware-card .stat b { font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
 .clerk-switch-modal .btn { min-height: 44px; }
-.onboarding-wizard h1, .billing-screen h1, .gate-card h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
+.onboarding-wizard h1, .billing-screen h1, .gate-card h1 { margin: 0 0 6px; font-family: var(--font-serif); color: var(--forest); }
 .gate-shell { background: #FAF8F4; }
 .gate-main { display: grid; place-items: center; padding: 32px 18px 48px; }
 .gate-card { width: min(560px, 100%); background: #fffdf8; border-color: #C59B27; box-shadow: 0 10px 30px rgba(20, 54, 40, 0.08); }
-.gate-card h1 { color: #143628; }
+.gate-card h1 { color: #143628; font-size: 23px; font-weight: 600; line-height: 1.25; }
 .gate-card p { line-height: 1.5; }
 .gate-primary { margin-top: 0; background: #173B2D; border-color: #173B2D; min-height: 44px; padding: 10px 22px; }
 .gate-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
@@ -303,7 +304,7 @@ footer {
 .signed-in-name { margin: 0 0 12px; }
 .welcome-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 16px 0; }
 .welcome-card { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: #F6F2E8; display: grid; gap: 8px; }
-.welcome-card h2 { margin: 0; font-family: Georgia, Lora, serif; color: #173B2D; font-size: 1.15rem; }
+.welcome-card h2 { margin: 0; font-family: var(--font-serif); color: #173B2D; font-size: 1.15rem; }
 .welcome-card-primary { border-color: #B6862C; background: #fffdf8; box-shadow: inset 0 0 0 1px #C59B27; }
 .flagship-locked-note { margin-top: 8px; }
 .web-address-preview { margin: 0; }
@@ -315,7 +316,7 @@ footer {
 .sandbox-banner { margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; background: #fff1d6; color: #7a4b12; font-weight: 700; }
 .eyebrow { margin: 0; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; color: var(--forest); }
 .insights-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-.insights-head h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
+.insights-head h1 { margin: 0 0 6px; font-family: var(--font-serif); color: var(--forest); }
 .insights-tabs { display: flex; gap: 8px; flex-wrap: wrap; max-width: 100%; }
 .insights-tabs button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; max-width: 100%; white-space: normal; }
 .insights-tabs button.active { background: var(--forest); color: #fff; border-color: var(--forest); }
@@ -328,7 +329,7 @@ footer {
 .insight-preview { margin: 0; padding-left: 18px; }
 .settings-divider { border: 0; border-top: 1px solid var(--line); margin: 16px 0 12px; }
 .clearance-sheet { display: none; }
-.clearance-sheet h1, .clearance-tag h2 { font-family: Georgia, Lora, serif; color: var(--forest); }
+.clearance-sheet h1, .clearance-tag h2 { font-family: var(--font-serif); color: var(--forest); }
 .clearance-tag { border: 2px solid var(--forest); border-radius: 12px; padding: 12px; margin: 0 0 12px; }
 .clearance-tag .eyebrow { color: var(--forest); letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; }
 

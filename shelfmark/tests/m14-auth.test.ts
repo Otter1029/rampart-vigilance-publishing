@@ -6,6 +6,7 @@ import { ensureStoreReady } from "../src/lib/seed";
 import { sql, sqlOne } from "../src/lib/db";
 import { clearTenantContext } from "../src/lib/tenant-context";
 import { ensureOwnerStaffAccount, hashPassword, OWNER_LOGIN_EMAIL } from "../src/lib/staff-auth";
+import { resetPersistedRateLimits } from "../src/lib/rate-limit";
 
 const STORE = "the-printed-page-ingram";
 const API = path.resolve(__dirname, "../src/app/api");
@@ -42,6 +43,8 @@ function cookieFrom(response: Response): string {
 
 afterEach(async () => {
   delete process.env.CURSOR_APP_ID;
+  delete process.env.RESEND_API_KEY;
+  await resetPersistedRateLimits();
   await restoreDevOwner();
 });
 
@@ -98,10 +101,14 @@ describe("milestone 14 staff sign-in", () => {
 
   it("sends a single-use reset link and lets the owner set a password", async () => {
     await restoreDevOwner();
+    await resetPersistedRateLimits();
+    process.env.RESEND_API_KEY = "re_test_staff_mail";
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("{}", { status: 200 })) as typeof fetch;
     const { POST: forgot } = await import("../src/app/api/auth/forgot-password/route");
     const asked = await forgot(new Request("http://127.0.0.1:43123/api/auth/forgot-password", {
       method: "POST",
-      headers: headers(),
+      headers: headers({ "x-forwarded-host": "evil.example" }),
       body: JSON.stringify({ email: OWNER_LOGIN_EMAIL }),
     }));
     expect(asked.status).toBe(200);
@@ -119,9 +126,12 @@ describe("milestone 14 staff sign-in", () => {
       `select body_text, subject from staff_mail_outbox where to_email = $1 order by created_at desc limit 1`,
       [OWNER_LOGIN_EMAIL],
     );
+    globalThis.fetch = originalFetch;
     expect(mail?.subject).toMatch(/password/i);
     expect(mail?.body_text).toContain("CypressBound");
     expect(mail?.body_text).toContain("610 Highway 39, Unit B, Ingram, TX 78025");
+    expect(mail?.body_text).toContain("https://cypressbound.apps.grok.bot/reset-password?token=");
+    expect(mail?.body_text).not.toContain("evil.example");
     expect(mail?.body_text).not.toContain("aaron@rampartvigilance.com");
     const token = mail?.body_text.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
     expect(token.length).toBeGreaterThan(10);
@@ -169,15 +179,18 @@ describe("milestone 14 staff sign-in", () => {
       body: JSON.stringify({ action: "invite", email: "clerk@example.com", display_name: "Counter Clerk", role: "CLERK" }),
     }));
     expect(invited.status, await invited.clone().text()).toBe(200);
+    const invitedBody = await invited.json() as { path?: string };
 
     const clerk = await sqlOne<{ user_sub: string; id: string }>(
       `select user_sub, id from staff_accounts where email = 'clerk@example.com'`,
     );
     expect(clerk?.user_sub).toBeTruthy();
-    const mail = await sqlOne<{ body_text: string }>(
-      `select body_text from staff_mail_outbox where to_email = 'clerk@example.com' order by created_at desc limit 1`,
+    const pending = await sqlOne<{ access_status: string }>(
+      `select access_status from store_memberships where user_sub = $1`,
+      [clerk!.user_sub],
     );
-    const token = mail?.body_text.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
+    expect(pending?.access_status).toBe("PENDING");
+    const token = invitedBody.path?.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
     const { POST: reset } = await import("../src/app/api/auth/reset-password/route");
     expect((await reset(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
       method: "POST",

@@ -12,5 +12,9 @@ export async function POST(request: Request) {
   }
   await ensureStoreReady();
   const body = await readJson(request);
-  return setSignedInPassword(request, typeof body.password === "string" ? body.password : "");
+  return setSignedInPassword(
+    request,
+    typeof body.password === "string" ? body.password : "",
+    typeof body.current_password === "string" ? body.current_password : "",
+  );
 }

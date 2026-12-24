@@ -3,7 +3,7 @@ import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { errorStatus, requireOwnerManager } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
-import { listStaffPins, saveStaffPin } from "@/lib/staff-pins";
+import { clearStaffPinLockout, listStaffPins, saveStaffPin } from "@/lib/staff-pins";
 
 export const dynamic = "force-dynamic";
 
@@ -35,5 +35,21 @@ export async function PUT(request: Request) {
     } catch (error) {
       return json({ error: error instanceof Error ? error.message : "Could not save the staff PIN." }, errorStatus(error, 400));
     }
+  });
+}
+
+export async function POST(request: Request) {
+  if (!(await requireSameOrigin(request))) {
+    return json({ error: "This request did not come from the CypressBound app.", code: "CSRF_FAILED" }, 403);
+  }
+  return withStaffStore(request, true, async (session) => {
+    const blocked = requireOwnerManager(session);
+    if (blocked) return blocked;
+    const body = await readJson(request);
+    const userSub = text(body.user_sub);
+    if (!userSub) return json({ error: "Choose a staff member." }, 400);
+    if (text(body.action) !== "clear_lockout") return json({ error: "Choose an action." }, 400);
+    await clearStaffPinLockout(userSub);
+    return json({ ok: true });
   });
 }

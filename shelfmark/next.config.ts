@@ -17,6 +17,7 @@ const logoHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   serverExternalPackages: ["@electric-sql/pglite", "pg", "sharp"],
   async headers() {
     return [

@@ -9,6 +9,7 @@ export default defineConfig({
     env: {
       CYPRESSBOUND_PGLITE_DIR: "memory",
     },
+    exclude: ["**/node_modules/**", "**/e2e/**"],
   },
   resolve: {
     alias: {

@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql } from "./db";
+import { staffEmailDeliveryEnabled } from "./staff-origin";
 
 const BRAND = "CypressBound";
 const STORE = "The Printed Page";
@@ -24,20 +25,17 @@ export async function sendStaffMail(input: {
   subject: string;
   text: string;
   html: string;
+  storeId?: string | null;
 }): Promise<void> {
   await sql(
-    `insert into staff_mail_outbox (to_email, subject, body_text) values ($1,$2,$3)`,
-    [input.to, input.subject, input.text],
+    `select app_private.staff_enqueue_mail($1::uuid, $2, $3, $4)`,
+    [input.storeId ?? null, input.to, input.subject, input.text],
   );
-  const resend = process.env.RESEND_API_KEY?.trim() ?? "";
-  if (!resend) {
-    console.info(`staff mail local log to=${input.to} subject=${input.subject}`);
-    return;
-  }
+  if (!staffEmailDeliveryEnabled()) return;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      authorization: `Bearer ${resend}`,
+      authorization: `Bearer ${process.env.RESEND_API_KEY?.trim()}`,
       "content-type": "application/json",
     },
     body: JSON.stringify({

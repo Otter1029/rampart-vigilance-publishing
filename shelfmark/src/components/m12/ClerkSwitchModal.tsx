@@ -42,7 +42,7 @@ export function ClerkSwitchModal({
       .then((data) => {
         setClerks(data.clerks);
         setUserSub(data.clerks[0]?.user_sub ?? "");
-        if (data.clerks.length === 0) setMessage("Add a staff PIN in Settings -> Mobile & Hardware first.");
+        if (data.clerks.length === 0) setMessage("Add a staff PIN in Settings -> Mobile & Counter Hardware first.");
       })
       .catch((err: unknown) => {
         const text = err instanceof Error ? err.message : "Could not load staff PINs.";
@@ -77,7 +77,7 @@ export function ClerkSwitchModal({
         <div className="toolbar">
           <button className="btn primary" type="button" onClick={() => {
             if (!clerks.length) {
-              setMessage("Add a staff PIN in Settings -> Mobile & Hardware first.");
+              setMessage("Add a staff PIN in Settings -> Mobile & Counter Hardware first.");
               return;
             }
             api<{ clerk: { display_name: string; role: string } }>(`/api/v1/staff/pins/verify?${storeQuery}`, {

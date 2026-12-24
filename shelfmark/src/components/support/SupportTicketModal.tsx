@@ -135,7 +135,7 @@ export function SupportTicketModal({
       <aside className="drawer support-drawer" role="dialog" aria-labelledby="support-modal-title" onClick={(event) => event.stopPropagation()}>
         <h2 id="support-modal-title">Report a Problem or Ask for Help</h2>
         <p className="muted">{"Tell us what got in your way. We'll automatically note which page you're on so you don't have to type it."}</p>
-        <p className="support-secret-reminder">Please never paste passwords, API keys, or credit card numbers.</p>
+        <p className="support-secret-reminder">Please never paste passwords, Square connection codes, or credit card numbers.</p>
         <div className="fields">
           <label className="field span">Short summary
             <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Example: Scanner beeped but didn't add the book" maxLength={160} />

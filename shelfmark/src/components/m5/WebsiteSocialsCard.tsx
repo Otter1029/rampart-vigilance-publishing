@@ -59,7 +59,7 @@ export function WebsiteSocialsCard({ storeQuery, onError }: { storeQuery: string
   return (
     <section className="card">
       <h2>Website & Socials</h2>
-      <p className="muted">Owners and managers can publish https links for the counter, customer portal, and storefront widgets. Instagram stays off until you add a link. javascript:, data:, and http:// are rejected.</p>
+      <p className="muted">Owners and managers can publish https links for the counter, customer portal, and storefront widgets. Instagram stays off until you add a link. Links must start with https://.</p>
       <div className="fields">
         {CHANNEL_KINDS.filter((kind) => kind !== "CUSTOM").map((kind) => (
           <label key={kind} className="field span">

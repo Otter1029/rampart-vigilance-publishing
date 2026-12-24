@@ -29,7 +29,7 @@ export function SignInGate() {
           setError(data.error || "Could not send a reset link.");
           return;
         }
-        setMessage(data.message || "If that email has a CypressBound account, we sent a reset link.");
+        setMessage(data.message || "Ask your store owner or manager to reset your password.");
         return;
       }
       const response = await csrfFetch("/api/auth/sign-in", {
@@ -58,11 +58,11 @@ export function SignInGate() {
       </header>
       <main className="gate-main">
         <section className="card gate-card">
-          <p className="eyebrow">Welcome</p>
+          <p className="eyebrow">{mode === "forgot" ? "Account help" : "Welcome"}</p>
           <h1>{mode === "forgot" ? "Forgot password?" : "Sign in to CypressBound"}</h1>
           <p>
             {mode === "forgot"
-              ? "Enter the staff email for this store. If it matches an account, we send a reset link."
+              ? "Enter the staff email for this store. If email is not set up, ask your store owner or manager to reset your password."
               : "Use the email and password for your bookstore staff account."}
           </p>
           <div className="fields">
@@ -79,7 +79,7 @@ export function SignInGate() {
           {message ? <p className="banner match" role="status">{message}</p> : null}
           <div className="gate-actions">
             <button className="btn primary gate-primary" type="button" disabled={busy} onClick={() => { void submit(); }}>
-              {mode === "forgot" ? "Send reset link" : "Sign in"}
+              {mode === "forgot" ? "Ask for a reset" : "Sign in"}
             </button>
             <button className="btn" type="button" onClick={() => { setMode(mode === "forgot" ? "signin" : "forgot"); setError(""); setMessage(""); setEmail(""); setPassword(""); }}>
               {mode === "forgot" ? "Back to sign in" : "Forgot password?"}

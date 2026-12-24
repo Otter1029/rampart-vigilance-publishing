@@ -150,7 +150,28 @@ export function MobileHardwareSettingsCard({
           {pins.length ? (
             <ul className="launch-checklist">
               {pins.map((pin) => (
-                <li key={pin.user_sub}>{pin.display_name} · {pin.role.replaceAll("_", " ")}{pin.locked ? " · locked" : ""}</li>
+                <li key={pin.user_sub}>
+                  {pin.display_name} · {pin.role.replaceAll("_", " ")}{pin.locked ? " · locked" : ""}
+                  {pin.locked ? (
+                    <>
+                      {" "}
+                      <button className="btn" type="button" onClick={() => {
+                        setPinError("");
+                        api(`/api/v1/staff/pins?${storeQuery}`, {
+                          method: "POST",
+                          body: JSON.stringify({ action: "clear_lockout", user_sub: pin.user_sub }),
+                        }).then(() => {
+                          setNotice("PIN lock cleared.");
+                          return api<{ pins: ClerkPin[] }>(`/api/v1/staff/pins?${storeQuery}`).then((data) => setPins(data.pins));
+                        }).catch((err: unknown) => {
+                          const text = err instanceof Error ? err.message : "Could not clear that PIN lock.";
+                          setPinError(text);
+                          onError(text);
+                        });
+                      }}>Clear lock</button>
+                    </>
+                  ) : null}
+                </li>
               ))}
             </ul>
           ) : <p className="muted">No staff PINs yet.</p>}

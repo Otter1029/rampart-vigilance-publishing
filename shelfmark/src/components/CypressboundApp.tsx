@@ -460,7 +460,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
             api<{ clerks: unknown[] }>(`/api/v1/staff/pins/verify?${storeQuery}`)
               .then((data) => {
                 if (!data.clerks.length) {
-                  setError("Add a staff PIN in Settings -> Mobile & Hardware first.");
+                  setError("Add a staff PIN in Settings -> Mobile & Counter Hardware first.");
                   return;
                 }
                 setClerkSwitchOpen(true);

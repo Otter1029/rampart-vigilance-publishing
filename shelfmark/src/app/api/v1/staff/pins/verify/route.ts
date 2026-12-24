@@ -3,7 +3,7 @@ import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { requireCounterStaff } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
-import { listStaffPins, verifyStaffQuickSwitch } from "@/lib/staff-pins";
+import { listStaffPins, staffPinDeviceKey, verifyStaffQuickSwitch } from "@/lib/staff-pins";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +29,12 @@ export async function POST(request: Request) {
     const blocked = requireCounterStaff(session);
     if (blocked) return blocked;
     const body = await readJson(request);
+    const userSub = text(body.user_sub);
     const result = await verifyStaffQuickSwitch({
       storeId: session.storeId,
-      userSub: text(body.user_sub),
+      userSub,
       pin: text(body.pin),
+      deviceKey: staffPinDeviceKey(request, session.userSub),
     });
     if (!result.ok) return json({ error: result.error }, result.status);
     return json({

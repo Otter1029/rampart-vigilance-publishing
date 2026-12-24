@@ -3,10 +3,21 @@ import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { requireOwnerManager } from "@/lib/staff-roles";
-import { inviteStaff } from "@/lib/staff-auth";
+import { createStaffHandoffLink, inviteStaff } from "@/lib/staff-auth";
+import { staffDisplayName, usableStaffName } from "@/lib/staff-display";
+import { staffEmailDeliveryEnabled } from "@/lib/staff-origin";
 import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
+
+async function ownerCount(storeId: string): Promise<number> {
+  const owners = await sqlOne<{ n: string }>(
+    `select count(*)::text as n from store_memberships
+      where store_id = $1 and role = 'OWNER' and coalesce(access_status, 'ACTIVE') = 'ACTIVE'`,
+    [storeId],
+  );
+  return Number(owners?.n ?? 0);
+}
 
 export async function GET(request: Request) {
   return withStaffStore(request, false, async (session) => {
@@ -14,13 +25,15 @@ export async function GET(request: Request) {
     if (blocked) return blocked;
     const members = await sql<{
       user_sub: string;
-      display_name: string | null;
+      membership_name: string | null;
+      account_name: string | null;
       role: string;
       email: string | null;
       status: string | null;
       password_set: boolean | null;
     }>(
-      `select m.user_sub, m.display_name, m.role, a.email, a.status,
+      `select m.user_sub, m.display_name as membership_name, a.display_name as account_name, m.role, a.email,
+              coalesce(m.access_status, 'ACTIVE') as status,
               (a.password_hash is not null) as password_set
          from store_memberships m
          left join staff_accounts a on a.user_sub = m.user_sub
@@ -31,13 +44,14 @@ export async function GET(request: Request) {
     return json({
       members: members.map((member) => ({
         user_sub: member.user_sub,
-        display_name: member.display_name || "Team member",
+        display_name: staffDisplayName(usableStaffName(member.account_name) || member.membership_name, member.email),
         role: member.role,
         email: member.email,
         status: member.status || "ACTIVE",
         password_set: Boolean(member.password_set),
         signed_in: member.user_sub === session.userSub,
       })),
+      emailDelivery: staffEmailDeliveryEnabled(),
     });
   });
 }
@@ -61,45 +75,85 @@ export async function POST(request: Request) {
         role: text(body.role),
       });
       if (invited instanceof Response) return invited;
+      if (invited.path) {
+        return json({
+          ok: true,
+          path: invited.path,
+          message: "Email isn't set up yet. Copy this link and give it to them in person or by text.",
+        });
+      }
       return json({ ok: true, message: "If that email can join this store, we sent a set-password link." });
     }
     const userSub = text(body.user_sub);
     if (!userSub) return json({ error: "Choose a staff member." }, 400);
+    const current = await sqlOne<{ role: string; access_status: string }>(
+      `select role, coalesce(access_status, 'ACTIVE') as access_status
+         from store_memberships where store_id = $1 and user_sub = $2`,
+      [session.storeId, userSub],
+    );
+    if (!current) return json({ error: "That staff member was not found." }, 404);
+
+    if (action === "handoff") {
+      const link = await createStaffHandoffLink({ storeId: session.storeId, userSub });
+      if (link instanceof Response) return link;
+      return json({
+        ok: true,
+        path: link.path,
+        message: staffEmailDeliveryEnabled()
+          ? "Copy this one-time link and hand it over in person."
+          : "Email isn't set up yet. Copy this link and give it to them in person or by text.",
+      });
+    }
+
     if (action === "role") {
       const role = text(body.role);
-      if (role !== "OWNER" && role !== "CO_OWNER_MANAGER" && role !== "CLERK") {
-        return json({ error: "Choose owner, manager, or clerk." }, 400);
+      if (role === "OWNER") return json({ error: "Owner access cannot be granted from this screen." }, 400);
+      if (role !== "CO_OWNER_MANAGER" && role !== "CLERK") {
+        return json({ error: "Choose manager or clerk." }, 400);
       }
-      const current = await sqlOne<{ role: string }>(
-        `select role from store_memberships where store_id = $1 and user_sub = $2`,
-        [session.storeId, userSub],
-      );
-      if (!current) return json({ error: "That staff member was not found." }, 404);
-      if (current.role === "OWNER" && role !== "OWNER") {
-        const owners = await sqlOne<{ n: string }>(
-          `select count(*)::text as n from store_memberships where store_id = $1 and role = 'OWNER'`,
-          [session.storeId],
-        );
-        if (Number(owners?.n ?? 0) < 2) return json({ error: "Keep at least one owner on this store." }, 400);
+      if (current.role === "OWNER") return json({ error: "Keep the owner role on this store." }, 400);
+      if (userSub === session.userSub && session.role !== "OWNER") {
+        return json({ error: "You cannot change your own role." }, 400);
+      }
+      if (current.access_status !== "ACTIVE") {
+        return json({ error: "Turn access back on before changing that role." }, 400);
       }
       await sql(`update store_memberships set role = $3, updated_at = now() where store_id = $1 and user_sub = $2`, [session.storeId, userSub, role]);
+      await sql(`select app_private.sync_staff_pin_membership($1, $2, true)`, [userSub, role]);
+      await sql(`select app_private.staff_revoke_store_access($1, $2::uuid)`, [userSub, session.storeId]);
       return json({ ok: true });
     }
+
     if (action === "deactivate") {
-      const account = await sqlOne<{ id: string; role: string }>(
-        `select a.id, m.role
-           from store_memberships m
-           left join staff_accounts a on a.user_sub = m.user_sub
-          where m.store_id = $1 and m.user_sub = $2`,
+      if (current.role === "OWNER") return json({ error: "Turn off a manager or clerk. Keep the owner signed in." }, 400);
+      if (userSub === session.userSub) return json({ error: "You cannot turn off your own access." }, 400);
+      if (current.role === "OWNER" && (await ownerCount(session.storeId)) < 2) {
+        return json({ error: "Keep at least one owner on this store." }, 400);
+      }
+      await sql(
+        `update store_memberships set access_status = 'DISABLED', updated_at = now()
+          where store_id = $1 and user_sub = $2 and role <> 'OWNER'`,
         [session.storeId, userSub],
       );
-      if (!account) return json({ error: "That staff member was not found." }, 404);
-      if (account.role === "OWNER") return json({ error: "Turn off a manager or clerk. Keep the owner signed in." }, 400);
-      if (!account.id) return json({ error: "That staff member does not have a sign-in yet." }, 400);
-      await sql(`update staff_accounts set status = 'DISABLED', updated_at = now() where id = $1`, [account.id]);
-      await sql(`update staff_sessions set revoked_at = now() where account_id = $1 and revoked_at is null`, [account.id]);
+      await sql(`select app_private.sync_staff_pin_membership($1, $2, false)`, [userSub, current.role]);
+      await sql(`select app_private.staff_revoke_store_access($1, $2::uuid)`, [userSub, session.storeId]);
       return json({ ok: true });
     }
+
+    if (action === "reactivate") {
+      if (session.role !== "OWNER" && session.role !== "CO_OWNER_MANAGER") {
+        return json({ error: "Only an owner or manager can turn access back on." }, 403);
+      }
+      const restored = await sqlOne<{ result: string }>(
+        `select app_private.staff_restore_store_access($1, $2::uuid) as result`,
+        [userSub, session.storeId],
+      );
+      if (restored?.result === "owner") return json({ error: "Keep the owner role on this store." }, 400);
+      if (restored?.result !== "ok") return json({ error: "That staff member is not turned off." }, 400);
+      await sql(`select app_private.sync_staff_pin_membership($1, $2, true)`, [userSub, current.role]);
+      return json({ ok: true, message: "Access is back on for this store." });
+    }
+
     return json({ error: "Choose an action." }, 400);
   });
 }

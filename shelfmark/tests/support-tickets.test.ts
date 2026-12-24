@@ -305,7 +305,8 @@ describe("support tickets", () => {
     expect(modal).toContain("csrfFetch(`/api/support-tickets?");
     expect(modal).toContain("Send Support Ticket");
     expect(modal).toContain("Report a Problem or Ask for Help");
-    expect(modal).toContain("Please never paste passwords, API keys, or credit card numbers.");
+    expect(modal).toContain("Please never paste passwords, Square connection codes, or credit card numbers.");
+    expect(modal).not.toContain("API keys");
     const wizard = await readFile(path.join(SRC, "components/m3/SquareSyncWizard.tsx"), "utf8");
     const payments = await readFile(path.join(SRC, "components/m11/PaymentsSettingsCard.tsx"), "utf8");
     expect(wizard).toContain("squareEnvironment");

@@ -47,6 +47,7 @@ export async function requireSession(request: Request, storeSlug?: string | null
        from stores s
        join store_memberships m on m.store_id = s.id
        where m.user_sub = $1
+         and coalesce(m.access_status, 'ACTIVE') = 'ACTIVE'
        order by s.is_flagship desc, s.display_name`,
       [identity.sub],
     );
@@ -73,7 +74,7 @@ export async function requireSession(request: Request, storeSlug?: string | null
     const store = requested ? stores.find((row) => row.slug === requested) : stores[0];
     if (!store) return jsonError("That store is not available to this account.", 403);
     const roleRow = await sqlOne<{ role: string }>(
-      `select role from store_memberships where user_sub = $1 and store_id = $2`,
+      `select role from store_memberships where user_sub = $1 and store_id = $2 and coalesce(access_status, 'ACTIVE') = 'ACTIVE'`,
       [identity.sub, store.id],
     );
     if (!roleRow) return jsonError("That store is not available to this account.", 403);

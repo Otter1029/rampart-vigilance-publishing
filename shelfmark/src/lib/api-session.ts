@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "./db";
 import { ensureStoreReady } from "./seed";
-import { resolveRequestIdentity } from "./staff-auth";
+import { resolveRequestIdentity, staffAccessAllowed } from "./staff-auth";
 import { apiFail, csrfOk, jsonContentType } from "./api-v1";
 import { runWithTenant } from "./tenant-context";
 import { verifyAccessToken } from "./api-auth";
@@ -38,6 +38,9 @@ export async function requireApiSession(
     name = claims.sub;
     stage = claims.stage || "production";
     via = "bearer";
+    if (!(await staffAccessAllowed(sub))) {
+      return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a CypressBound store account.");
+    }
   } else {
     const identity = await resolveRequestIdentity(request);
     if (identity instanceof Response) return apiFail(request, 401, "UNAUTHENTICATED", "Sign in with a CypressBound store account.");
@@ -80,7 +83,7 @@ export async function requireApiSession(
     if (!isUuid(storeId)) return apiFail(request, 400, "STORE_ID_REQUIRED", "Send a valid X-Store-Id for this store.");
 
     const membership = await sqlOne<{ role: string }>(
-      `select role from store_memberships where user_sub = $1 and store_id = $2`,
+      `select role from store_memberships where user_sub = $1 and store_id = $2 and coalesce(access_status, 'ACTIVE') = 'ACTIVE'`,
       [sub, storeId],
     );
     if (!membership) return apiFail(request, 403, "STORE_MEMBERSHIP_REQUIRED", "That store is not available to this account.", storeId);
@@ -128,6 +131,7 @@ export async function membershipStores(userSub: string): Promise<StoreRow[]> {
      from stores s
      join store_memberships m on m.store_id = s.id
      where m.user_sub = $1
+       and coalesce(m.access_status, 'ACTIVE') = 'ACTIVE'
      order by s.is_flagship desc, s.display_name`,
     [userSub],
   );
