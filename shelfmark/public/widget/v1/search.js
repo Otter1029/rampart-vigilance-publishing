@@ -22,7 +22,8 @@
     .hit { background: #fff; border: 1px solid #e2d8c8; border-radius: 12px; padding: 10px; margin-top: 8px; }\
     .muted { color: #6d6458; font-size: 13px; }\
     .pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }\
-    .pills a { color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 13px sans-serif; }\
+    .pills a, .partner a { color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 13px sans-serif; }\
+    .partner { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }\
     .hold { display: grid; gap: 6px; margin-top: 8px; }\
     .logo { max-width: 160px; max-height: 48px; object-fit: contain; display: block; margin-bottom: 8px; }\
     .powered { display: inline-block; margin-top: 10px; color: #173B2D; border: 1px solid #C59B27; border-radius: 999px; padding: 4px 10px; text-decoration: none; font: 12px sans-serif; }\
@@ -54,6 +55,28 @@
       a.textContent = channel.label;
       pills.appendChild(a);
     });
+  }
+
+  function partnerButtons(data) {
+    var box = document.createElement("div");
+    box.className = "partner";
+    if (data.bookshopOrgUrl) {
+      var shop = document.createElement("a");
+      shop.href = data.bookshopOrgUrl;
+      shop.target = "_blank";
+      shop.rel = "noopener noreferrer";
+      shop.textContent = "Order online via Bookshop.org";
+      box.appendChild(shop);
+    }
+    if (data.libroFmUrl) {
+      var listen = document.createElement("a");
+      listen.href = data.libroFmUrl;
+      listen.target = "_blank";
+      listen.rel = "noopener noreferrer";
+      listen.textContent = "Listen via Libro.fm";
+      box.appendChild(listen);
+    }
+    return box;
   }
 
   function holdForm(hit) {
@@ -97,7 +120,19 @@
           row.appendChild(holdForm(hit));
           results.appendChild(row);
         });
-        if (!(data.results || []).length) results.textContent = data.error || "No in-stock match. Ask the counter.";
+        (data.outOfStock || []).forEach(function (hit) {
+          var row = document.createElement("div");
+          row.className = "hit";
+          row.innerHTML = "<strong></strong><div class='muted'></div>";
+          row.querySelector("strong").textContent = hit.title;
+          row.querySelector(".muted").textContent = (hit.author || "Author unknown") + " · Not on the shelf right now";
+          row.appendChild(partnerButtons(data));
+          results.appendChild(row);
+        });
+        if (!(data.results || []).length && !(data.outOfStock || []).length) {
+          results.textContent = data.error || "No in-stock match. Ask the counter.";
+          results.appendChild(partnerButtons(data));
+        }
       });
   };
 

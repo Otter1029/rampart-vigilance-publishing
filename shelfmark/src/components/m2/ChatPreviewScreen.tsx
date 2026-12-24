@@ -5,6 +5,7 @@ import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { snippetForOrigin } from "@/lib/embed-origin";
+import { PartnerOrderButtons } from "../m13/PartnerOrderButtons";
 
 export function ChatPreviewScreen({ storeQuery, storeSlug, onError }: { storeQuery: string; storeSlug: string; onError: (value: string) => void }) {
   const [snippet, setSnippet] = useState("");
@@ -65,7 +66,10 @@ export function ChatPreviewScreen({ storeQuery, storeSlug, onError }: { storeQue
       <button className="btn primary" type="button" onClick={ask}>Ask the assistant</button>
       {answer ? <div className="receipt-box"><p>{answer}</p>{cards.map((card) => (
         <p key={card.catalogItemId}>{card.title}{card.author ? ` · ${card.author}` : ""}{card.condition ? ` · ${card.condition}` : ""} · {card.availability === "ON_SHELF" ? "In stock" : "Ask staff"}{card.priceCents != null ? ` · ${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(card.priceCents / 100)}` : ""}</p>
-      ))}</div> : null}
+      ))}
+      {cards.some((card) => card.availability !== "ON_SHELF") || (answer && cards.length === 0) ? <PartnerOrderButtons storeQuery={storeQuery} /> : null}
+      </div> : null}
+      <PartnerOrderButtons storeQuery={storeQuery} />
       <h3>Embed snippet</h3>
       <textarea readOnly value={snippet} rows={3} style={{ width: "100%" }} />
       <button className="btn" type="button" onClick={() => navigator.clipboard.writeText(snippet)}>Copy embed tag</button>

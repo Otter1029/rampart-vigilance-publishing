@@ -38,6 +38,9 @@ import { ClerkSwitchModal } from "./m12/ClerkSwitchModal";
 import { MobileHardwareSettingsCard } from "./m12/MobileHardwareSettingsCard";
 import { SupportTicketModal } from "./support/SupportTicketModal";
 import { SupportTicketsScreen } from "./support/SupportTicketsScreen";
+import { WholesaleReceivingPanel } from "./orders/WholesaleReceivingPanel";
+import { SpecialOrdersPanel } from "./orders/SpecialOrdersPanel";
+import { PartnerLinksCard } from "./m13/PartnerLinksCard";
 import { NewsletterScreen } from "./newsletter/NewsletterScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
 import type { ShareKind } from "@/lib/social-share";
@@ -559,7 +562,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {boot && screen === "embeds" ? <EmbedStudioScreen storeQuery={storeQuery} storeSlug={boot.store.slug} onError={setError} /> : null}
         {boot && screen === "share" ? <ShareStudioScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} address={boot.store.address} branding={boot.branding} preset={sharePreset} onError={setError} /> : null}
         {boot && screen === "sell" ? <SellScreen storeQuery={storeQuery} boot={boot} onError={setError} onPreview={() => markChecklist({ square_preview: true })} onSold={() => reload()} /> : null}
-        {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} onChanged={() => reload()} onError={setError} /> : null}
+        {boot && screen === "orders" ? <OrdersScreen storeQuery={storeQuery} role={boot.role} onChanged={() => reload()} onError={setError} /> : null}
         {boot && screen === "insights" ? <InsightsReorderScreen storeQuery={storeQuery} role={boot.role} onError={setError} /> : null}
         {boot && screen === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "settings" ? <SettingsScreen storeQuery={storeQuery} boot={boot} onChanged={() => reload()} onError={setError} /> : null}
@@ -1284,7 +1287,8 @@ function SellScreen({ storeQuery, boot, onError, onPreview, onSold }: { storeQue
   );
 }
 
-function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; onChanged: () => void; onError: (value: string) => void }) {
+function OrdersScreen({ storeQuery, role, onChanged, onError }: { storeQuery: string; role: string; onChanged: () => void; onError: (value: string) => void }) {
+  const [specialTick, setSpecialTick] = useState(0);
   const [orders, setOrders] = useState<Array<{ id: string; po_number: string; status: string; vendor_name: string; distributor_channel: string }>>([]);
   const [lines, setLines] = useState<Array<{ id: string; purchase_order_id: string; description: string; isbn_13: string | null; qty_ordered: number; qty_received: number; backorder_since: string | null }>>([]);
   const [vendors, setVendors] = useState<Array<{ id: string; vendor_name: string }>>([]);
@@ -1329,6 +1333,17 @@ function OrdersScreen({ storeQuery, onChanged, onError }: { storeQuery: string; 
 
   return (
     <>
+      <WholesaleReceivingPanel
+        storeQuery={storeQuery}
+        role={role}
+        onError={onError}
+        onReceived={(banner) => {
+          if (banner) setSpecialTick((value) => value + 1);
+          void load().catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load orders."));
+          onChanged();
+        }}
+      />
+      <SpecialOrdersPanel storeQuery={storeQuery} refreshKey={specialTick} onError={onError} />
       <div className="grid-2">
         <section className="card">
           <h2>Purchase orders</h2>
@@ -1468,6 +1483,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <MobileHardwareSettingsCard storeQuery={storeQuery} role={boot.role} storeId={boot.store.id} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
+      <PartnerLinksCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <IntegrationsCutoverCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <section className="card">
         <h2>Store and Square</h2>

@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { loadPublicBrandingBySlug, poweredByHref, showPoweredBy } from "@/lib/branding";
+import { loadPublicPartnerLinks } from "@/lib/partner-links";
 import { embedCorsHeaders, embedPreflight, requirePublicEmbed } from "@/lib/embed-public";
 import { embedOrigin } from "@/lib/embed-origin";
 import { buttonTextColor } from "@/lib/theme-contrast";
@@ -20,10 +21,13 @@ export async function GET(request: Request, context: { params: Promise<{ storeSl
     return Response.json({ error: "widget_unavailable" }, { status: 404, headers: embedCorsHeaders(auth.origin, false) });
   }
   const origin = embedOrigin(request);
+  const partners = await loadPublicPartnerLinks(branding.store_id);
   return Response.json(
     {
       storeSlug,
       displayName: branding.display_name,
+      bookshopOrgUrl: partners.bookshopOrgUrl,
+      libroFmUrl: partners.libroFmUrl,
       tagline: branding.tagline,
       logoUrl: branding.logo_storage_key ? `${origin}/api/public/${encodeURIComponent(storeSlug)}/logo` : null,
       primary: branding.primary_hex,

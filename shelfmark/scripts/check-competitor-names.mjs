@@ -31,11 +31,23 @@ async function walk(dir) {
 
 const files = [];
 for (const root of roots) files.push(...(await walk(root.pathname)));
+const partnerLinkFiles = [
+  "partner-links.ts",
+  "PartnerLinksCard.tsx",
+  "PartnerOrderButtons.tsx",
+  "search.js",
+  "milestone13.test.ts",
+  "widgets/config/route.ts",
+  "embed/search/route.ts",
+];
 const hits = [];
 for (const file of files) {
   const text = await readFile(file, "utf8");
   for (const pattern of forbidden) {
-    if (pattern.test(text)) hits.push(`${file}: ${pattern}`);
+    if (!pattern.test(text)) continue;
+    const allowedPartner = pattern.source === "\\bbookshop\\.org\\b"
+      && partnerLinkFiles.some((name) => file.endsWith(name));
+    if (!allowedPartner) hits.push(`${file}: ${pattern}`);
   }
 }
 if (hits.length) {

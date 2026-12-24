@@ -2,6 +2,7 @@
 "use client";
 
 import { csrfFetch } from "@/lib/csrf-fetch";
+import { PartnerOrderButtons } from "../m13/PartnerOrderButtons";
 import { useEffect, useState } from "react";
 
 type Studio = {
@@ -99,6 +100,7 @@ export function EmbedStudioScreen({ storeQuery, storeSlug, onError }: { storeQue
           <div className="wix-bar">Wix · storefront preview</div>
           <div id="embed-live-preview" />
         </div>
+        <PartnerOrderButtons storeQuery={storeQuery} />
       </section>
     </div>
   );

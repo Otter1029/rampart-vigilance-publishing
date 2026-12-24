@@ -439,7 +439,7 @@ export function NewsletterScreen({
                   <span>{campaign.status}{campaign.delivery_mode ? ` · ${campaign.delivery_mode === "LOCAL_LOG" ? "Saved locally" : campaign.delivery_mode === "CSV_EXPORT" ? "CSV export" : "Email sender"}` : ""}</span>
                   <span>{campaign.delivery_note || deliveryNote(campaign.delivery_mode)}</span>
                 </div>
-                <button className="btn" type="button" onClick={() => { void viewPreview(campaign); }}>View preview</button>
+                <button className="btn newsletter-preview-btn" type="button" onClick={() => { void viewPreview(campaign); }}>View preview</button>
               </li>
             ))}
           </ul>
