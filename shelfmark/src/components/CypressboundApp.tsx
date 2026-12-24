@@ -435,7 +435,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       <KerriCounterCheatSheet open={sheetOpen} onClose={() => setSheetOpen(false)} storeName={boot?.branding?.display_name || boot?.store.display_name} address={boot?.store.address} logoUrl={boot?.branding?.logo_url} receiptFooter={boot?.branding?.receipt_footer} />
       {moreOpen ? (
         <div className="drawer-backdrop" onClick={() => setMoreOpen(false)}>
-          <aside className="drawer" onClick={(event) => event.stopPropagation()}>
+          <aside className="drawer more-drawer" onClick={(event) => event.stopPropagation()}>
             <button className="btn" type="button" onClick={() => { openScreen("fundraiser"); setMoreOpen(false); }}>Fundraiser</button>
             <button className="btn" type="button" onClick={() => { setCustomerOpen(true); setMoreOpen(false); }}>Customer</button>
             <button className="btn" type="button" onClick={() => { openScreen("settings"); setMoreOpen(false); }}>Settings</button>

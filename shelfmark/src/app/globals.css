@@ -26,6 +26,7 @@
 }
 
 * { box-sizing: border-box; }
+html, body, .shell { max-width: 100%; overflow-x: hidden; }
 
 body {
   margin: 0;
@@ -135,8 +136,18 @@ main { padding: 18px 22px 40px; width: min(1280px, 100%); margin: 0 auto; flex: 
   padding: 10px 12px;
   background: white;
   min-width: 0;
+  max-width: 100%;
 }
-.scanrow input { flex: 1; min-width: 220px; font-size: 1.05rem; }
+.field input:not([type="checkbox"]):not([type="radio"]), .field select, .field textarea { width: 100%; }
+.grid-2, .grid-2 > *, .settings-screen > *, .fields, .fields > *, .cutover-card, .cutover-grid, .branding-card { min-width: 0; max-width: 100%; }
+.cutover-grid, .cutover-card, .banner, .card, code { overflow-wrap: anywhere; }
+code { word-break: break-word; }
+.search-wide { min-width: 0; max-width: 100%; }
+.quarantine-row { flex-wrap: wrap; }
+.pill { max-width: 100%; }
+.scanrow input { flex: 1; min-width: min(220px, 100%); font-size: 1.05rem; }
+.card, .inventory-card, .settings-screen, .fields, .field, .toolbar { max-width: 100%; }
+.drawer .btn, .counter-checkout .btn, .provider-card .btn { min-height: 44px; }
 
 .grid-2 { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -227,6 +238,7 @@ th { color: var(--muted); font-weight: 600; }
   .mobile-nav button { border: 0; background: transparent; min-height: 48px; }
   .mobile-nav button.active { color: var(--forest); font-weight: 700; }
   input, select, textarea { font-size: 16px; }
+  .pill, .btn { white-space: normal; }
   html { scroll-padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
   main { padding: 12px 12px calc(140px + env(safe-area-inset-bottom)); }
   .insights-screen, .billing-screen { padding-bottom: 28px; }
@@ -238,7 +250,8 @@ th { color: var(--muted); font-weight: 600; }
   .insight-card .toolbar { width: 100%; }
   .insight-card input { width: 100%; }
 }
-.row-actions { display: flex; gap: 4px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.row-actions .btn { white-space: normal; }
 .cover { width: 72px; height: 104px; object-fit: cover; border-radius: 6px; background: #efe7d8; }
 
 footer {
@@ -262,8 +275,8 @@ footer {
 .eyebrow { margin: 0; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; color: var(--forest); }
 .insights-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
 .insights-head h1 { margin: 0 0 6px; font-family: Georgia, Lora, serif; color: var(--forest); }
-.insights-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-.insights-tabs button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; }
+.insights-tabs { display: flex; gap: 8px; flex-wrap: wrap; max-width: 100%; }
+.insights-tabs button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; max-width: 100%; white-space: normal; }
 .insights-tabs button.active { background: var(--forest); color: #fff; border-color: var(--forest); }
 .insights-list { display: grid; gap: 12px; max-width: 100%; }
 .insight-card { display: grid; gap: 8px; max-width: 100%; overflow-wrap: anywhere; }
@@ -290,8 +303,9 @@ footer {
 .inquiry-row { width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 6px; border-bottom: 1px solid var(--line); cursor: pointer; min-height: 44px; }
 .inquiry-row strong, .inquiry-row .customer-hit { display: block; }
 .inquiry-row.selected { background: #eef6f1; border-radius: 10px; }
-.drawer-backdrop { position: fixed; inset: 0; background: rgba(28, 25, 21, 0.35); z-index: 40; }
+.drawer-backdrop { position: fixed; inset: 0; background: rgba(28, 25, 21, 0.35); z-index: 60; }
 .drawer { position: absolute; right: 0; top: 132px; height: calc(100% - 132px); width: min(440px, 100%); background: var(--card); padding: 16px; overflow: auto; }
+.more-drawer { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
 .credit-total { font-size: 1.8rem; font-variant-numeric: tabular-nums; margin: 8px 0; }
 .thermo { height: 16px; background: #efe7d8; border-radius: 999px; overflow: hidden; }
 .thermo span { display: block; height: 100%; background: var(--forest); }
@@ -328,5 +342,16 @@ footer {
 }
 @media (max-width: 767px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    max-height: min(88dvh, calc(100dvh - 12px));
+    border-radius: 16px 16px 0 0;
+    padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
+  }
 }
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */
