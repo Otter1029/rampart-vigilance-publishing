@@ -1234,3 +1234,11 @@ dd {
     width: 100%;
   }
 }
+
+.shop-social {
+  margin: 0.6rem 0 0;
+}
+
+.section-forest .hours-card .shop-social-label {
+  color: var(--ink);
+}
