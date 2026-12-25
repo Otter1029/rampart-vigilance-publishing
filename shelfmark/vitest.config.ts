@@ -8,6 +8,7 @@ export default defineConfig({
     hookTimeout: 30000,
     env: {
       CYPRESSBOUND_PGLITE_DIR: "memory",
+      CYPRESSBOUND_SINGLE_STORE_PILOT: "off",
     },
     exclude: ["**/node_modules/**", "**/e2e/**"],
   },

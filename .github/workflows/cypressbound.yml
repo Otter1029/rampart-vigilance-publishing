@@ -22,6 +22,8 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm test
+        env:
+          CYPRESSBOUND_SINGLE_STORE_PILOT: "off"
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
@@ -29,6 +31,7 @@ jobs:
           M14_E2E_ARTIFACTS: /tmp/m14-auth-e2e
           GIT_SHA: ${{ github.sha }}
           E2E_RUN: "1"
+          CYPRESSBOUND_SINGLE_STORE_PILOT: "off"
 
   postgres-auth:
     runs-on: ubuntu-24.04
@@ -51,6 +54,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/cypressbound
+      CYPRESSBOUND_SINGLE_STORE_PILOT: "off"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

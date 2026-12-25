@@ -5,6 +5,7 @@ import { provisionNewStore } from "@/lib/tenant-provision";
 import { setTenantContext } from "@/lib/tenant-context";
 import { resolveStoreWebAddress } from "@/lib/store-web-address";
 import { storeWebAddressTaken } from "@/lib/onboarding-flagship";
+import { PILOT_NO_SIGNUPS, singleStorePilotOn } from "@/lib/pilot";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
     const blocked = assertWritable(session);
     if (blocked) return blocked;
     if (session.role !== "OWNER") return json({ error: "Only an owner can add a store." }, 403);
+    if (singleStorePilotOn()) return json({ error: PILOT_NO_SIGNUPS }, 403);
     const body = await readJson(request);
     const display = text(body.display_name);
     const address = text(body.address);

@@ -10,6 +10,7 @@ import { resolveStoreWebAddress } from "@/lib/store-web-address";
 import { ensureOwnerStaffAccount, resolveRequestIdentity } from "@/lib/staff-auth";
 import { claimFlagshipStore, flagshipIsOpen, flagshipStoreStatus, storeWebAddressTaken } from "@/lib/onboarding-flagship";
 import { mutationGuard } from "@/lib/request-guard";
+import { PILOT_NO_SIGNUPS, singleStorePilotOn } from "@/lib/pilot";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
       return json({ error: "Flagship store is not configured." }, 500);
     }
 
+    if (singleStorePilotOn()) return json({ error: PILOT_NO_SIGNUPS }, 403);
     if (existing) return json({ error: "This account already belongs to a store." }, 409);
 
     const display = text(body.display_name);

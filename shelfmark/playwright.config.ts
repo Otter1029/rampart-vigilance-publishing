@@ -34,6 +34,7 @@ export default defineConfig({
       CYPRESSBOUND_SECRETS_KEY: "11".repeat(32),
       CYPRESSBOUND_JWT_SECRET: "e2e-staff-jwt-secret",
       CYPRESSBOUND_CUSTOMER_JWT_SECRET: "e2e-customer-jwt-secret",
+      CYPRESSBOUND_SINGLE_STORE_PILOT: "off",
     },
   },
 });

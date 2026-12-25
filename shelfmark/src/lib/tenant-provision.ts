@@ -7,6 +7,7 @@ import { PLAN_DEFAULTS } from "./entitlements";
 import { seedMilestone2 } from "./milestone2-seed";
 import { seedVendors } from "./seed";
 import { runWithTenant } from "./tenant-context";
+import { PILOT_NO_SIGNUPS, singleStorePilotOn } from "./pilot";
 
 export const ONBOARDING_STEPS = [
   "store_profile",
@@ -51,6 +52,7 @@ function queryAdapter(query: SqlQuery) {
 }
 
 export async function provisionNewStore(input: ProvisionInput): Promise<ProvisionResult> {
+  if (singleStorePilotOn()) throw new Error(PILOT_NO_SIGNUPS);
   const storeId = randomUUID();
   return runWithTenant({ userSub: input.userSub, storeId }, async () => {
     return withTransaction(async (query) => {

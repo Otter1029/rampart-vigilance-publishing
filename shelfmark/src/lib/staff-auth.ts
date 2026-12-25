@@ -7,6 +7,7 @@ import { clientIp, takePersistedRateLimit } from "./rate-limit";
 import { sendStaffMail, staffMailHtml } from "./staff-mail";
 import { staffDisplayName, usableStaffName } from "./staff-display";
 import { staffEmailDeliveryEnabled, staffLinkOrigin } from "./staff-origin";
+import { PILOT_OTHER_STORE, belongsToAnotherStore, singleStorePilotOn } from "./pilot";
 
 const scrypt = promisify(scryptCb) as (
   password: string,
@@ -197,6 +198,14 @@ export async function listPendingStaffInvites(userSub: string): Promise<Array<{ 
 }
 
 export async function acceptPendingStaffInvite(userSub: string, storeId: string): Promise<string> {
+  if (singleStorePilotOn()) {
+    const facts = await loadAccountLinkFacts(userSub);
+    if (belongsToAnotherStore(facts.memberships, storeId)) {
+      const account = await accountBySub(userSub);
+      if (account) await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
+      return "pilot_blocked";
+    }
+  }
   const row = await sqlOne<{ result: string }>(`select app_private.staff_accept_pending_invite($1, $2::uuid) as result`, [userSub, storeId]);
   return row?.result ?? "missing";
 }
@@ -489,6 +498,13 @@ export async function createStaffHandoffLink(input: {
       return Response.json({ error: "That staff member does not have a sign-in yet." }, { status: 400 });
     }
     await lockAccountEmail(account.email);
+    if (singleStorePilotOn()) {
+      const facts = await loadAccountLinkFacts(input.userSub);
+      if (belongsToAnotherStore(facts.memberships, input.storeId)) {
+        await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
+        return Response.json({ error: PILOT_OTHER_STORE }, { status: 403 });
+      }
+    }
     const membership = await sqlOne<{ role: string; access_status: string }>(
       `select role, coalesce(access_status, 'ACTIVE') as access_status
          from store_memberships where store_id = $1 and user_sub = $2`,
@@ -540,15 +556,38 @@ export async function requestPasswordReset(request: Request, emailRaw: string): 
   }
   await ensureOwnerStaffAccount();
   const message = resetDeliveryMessage();
+  const account = email ? await accountByEmail(email) : null;
+  if (account && singleStorePilotOn()) {
+    const facts = await loadAccountLinkFacts(account.user_sub);
+    if (facts.memberships.length > 1) {
+      await withTransaction(async () => {
+        await lockAccountEmail(account.email);
+        await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
+      });
+      if (!staffEmailDeliveryEnabled()) {
+        return Response.json({ ok: true, message, emailDelivery: false }, { headers: { "cache-control": "private, no-store" } });
+      }
+      return Response.json({ ok: true, message, emailDelivery: true }, { headers: { "cache-control": "private, no-store" } });
+    }
+  }
   if (!staffEmailDeliveryEnabled()) {
     return Response.json({ ok: true, message, emailDelivery: false }, { headers: { "cache-control": "private, no-store" } });
   }
-  const account = email ? await accountByEmail(email) : null;
   if (account && account.status === "ACTIVE" && (await staffAccessAllowed(account.user_sub))) {
     const token = await withTransaction(async () => {
       await lockAccountEmail(account.email);
+      if (singleStorePilotOn()) {
+        const facts = await loadAccountLinkFacts(account.user_sub);
+        if (facts.memberships.length > 1) {
+          await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
+          return "";
+        }
+      }
       return issueAuthToken(account.id, "RESET", RESET_MINUTES / 60, null);
     });
+    if (!token) {
+      return Response.json({ ok: true, message, emailDelivery: true }, { headers: { "cache-control": "private, no-store" } });
+    }
     const url = resetUrl(token);
     const intro = account.password_set
       ? "Use this link to choose a new CypressBound password."
@@ -691,6 +730,13 @@ export async function inviteStaff(input: {
     if (!row) return { error: Response.json({ error: "Could not add that staff member." }, { status: 500 }) };
     if (row.status !== "ACTIVE") {
       return { error: Response.json({ error: "That staff account is turned off." }, { status: 400 }) };
+    }
+    if (singleStorePilotOn()) {
+      const facts = await loadAccountLinkFacts(row.user_sub);
+      if (belongsToAnotherStore(facts.memberships, input.storeId)) {
+        await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [row.id]);
+        return { error: Response.json({ error: PILOT_OTHER_STORE }, { status: 409 }) };
+      }
     }
     await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [row.id]);
     const existing = await sqlOne<{ role: string }>(

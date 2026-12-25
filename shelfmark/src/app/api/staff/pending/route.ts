@@ -3,6 +3,7 @@ import { requireSameOrigin } from "@/lib/request-guard";
 import { ensureStoreReady } from "@/lib/seed";
 import { isUuid, json, readJson, text } from "@/lib/http";
 import { acceptPendingStaffInvite, listPendingStaffInvites, resolveRequestIdentity } from "@/lib/staff-auth";
+import { PILOT_OTHER_STORE } from "@/lib/pilot";
 import { runWithTenant } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,9 @@ export async function POST(request: Request) {
     const result = await acceptPendingStaffInvite(identity.sub, storeId);
     if (result === "password_required") {
       return json({ error: "Sign in with your own password before accepting this invite." }, 400);
+    }
+    if (result === "pilot_blocked") {
+      return json({ error: PILOT_OTHER_STORE }, 409);
     }
     if (result !== "ok") return json({ error: "That store invite is no longer waiting." }, 400);
     return json({ ok: true, message: "You joined that store." });
