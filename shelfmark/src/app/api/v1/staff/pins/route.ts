@@ -23,10 +23,16 @@ export async function PUT(request: Request) {
     const blocked = requireOwnerManager(session);
     if (blocked) return blocked;
     const body = await readJson(request);
+    const targetKeys = ["userSub", "user", "sub", "staff_sub", "staffSub"];
+    if (targetKeys.some((key) => Object.prototype.hasOwnProperty.call(body, key))) {
+      return json({ error: "Choose the staff member with user_sub." }, 400);
+    }
+    const userSub = text(body.user_sub);
+    if (!userSub) return json({ error: "Choose a staff member." }, 400);
     try {
       const pin = await saveStaffPin({
         storeId: session.storeId,
-        userSub: text(body.user_sub) || session.userSub,
+        userSub,
         displayName: text(body.display_name) || "Staff",
         role: session.role,
         pin: text(body.pin),
@@ -46,6 +52,9 @@ export async function POST(request: Request) {
     const blocked = requireOwnerManager(session);
     if (blocked) return blocked;
     const body = await readJson(request);
+    if (["userSub", "user", "sub", "staff_sub", "staffSub"].some((key) => Object.prototype.hasOwnProperty.call(body, key))) {
+      return json({ error: "Choose the staff member with user_sub." }, 400);
+    }
     const userSub = text(body.user_sub);
     if (!userSub) return json({ error: "Choose a staff member." }, 400);
     if (text(body.action) !== "clear_lockout") return json({ error: "Choose an action." }, 400);

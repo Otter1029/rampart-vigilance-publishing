@@ -3,7 +3,7 @@ import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { requireCounterStaff } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
-import { listStaffPins, staffPinDeviceKey, verifyStaffQuickSwitch } from "@/lib/staff-pins";
+import { listStaffPins, resolveStaffPinDevice, verifyStaffQuickSwitch } from "@/lib/staff-pins";
 
 export const dynamic = "force-dynamic";
 
@@ -29,22 +29,31 @@ export async function POST(request: Request) {
     const blocked = requireCounterStaff(session);
     if (blocked) return blocked;
     const body = await readJson(request);
+    if (["userSub", "user", "sub", "staff_sub", "staffSub"].some((key) => Object.prototype.hasOwnProperty.call(body, key))) {
+      return json({ error: "Choose the staff member with user_sub." }, 400);
+    }
     const userSub = text(body.user_sub);
+    if (!userSub) return json({ error: "Choose a staff member." }, 400);
+    const device = resolveStaffPinDevice(request);
     const result = await verifyStaffQuickSwitch({
       storeId: session.storeId,
       userSub,
       pin: text(body.pin),
-      deviceKey: staffPinDeviceKey(request, session.userSub),
+      deviceKey: device.deviceKey,
     });
-    if (!result.ok) return json({ error: result.error }, result.status);
-    return json({
-      ok: true,
-      clerk: {
-        user_sub: result.user_sub,
-        display_name: result.display_name,
-        role: result.role,
-      },
-      session_unchanged: true,
-    });
+    const payload = result.ok
+      ? {
+          ok: true,
+          clerk: {
+            user_sub: result.user_sub,
+            display_name: result.display_name,
+            role: result.role,
+          },
+          session_unchanged: true,
+        }
+      : { error: result.error };
+    const response = json(payload, result.ok ? 200 : result.status);
+    if (device.setCookie) response.headers.append("set-cookie", device.setCookie);
+    return response;
   });
 }

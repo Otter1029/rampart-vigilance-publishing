@@ -231,25 +231,34 @@ describe("milestone 12 mobile companion, Clover, and staff PINs", () => {
       }));
       expect(saved.status).toBe(200);
 
+      let deviceCookie = "";
+      const pinHeaders = () => originHeaders(deviceCookie ? { cookie: deviceCookie } : {});
+      const rememberDevice = (response: Response) => {
+        const raw = response.headers.getSetCookie?.() ?? [];
+        const device = raw.find((value) => value.startsWith("cypressbound_pin_device="));
+        if (device) deviceCookie = device.split(";")[0] ?? deviceCookie;
+      };
       const ok = await verifyPin(new Request("http://127.0.0.1:43123/api/v1/staff/pins/verify?store=the-printed-page-ingram", {
         method: "POST",
-        headers: originHeaders(),
+        headers: pinHeaders(),
         body: JSON.stringify({ user_sub: "user:dev", pin: "2468" }),
       }));
+      rememberDevice(ok);
       expect(ok.status).toBe(200);
       expect(await ok.json()).toMatchObject({ ok: true, session_unchanged: true });
 
       for (let i = 0; i < 5; i += 1) {
         const failed = await verifyPin(new Request("http://127.0.0.1:43123/api/v1/staff/pins/verify?store=the-printed-page-ingram", {
           method: "POST",
-          headers: originHeaders(),
+          headers: pinHeaders(),
           body: JSON.stringify({ user_sub: "user:dev", pin: "0000" }),
         }));
+        rememberDevice(failed);
         expect([403, 423]).toContain(failed.status);
       }
       const locked = await verifyPin(new Request("http://127.0.0.1:43123/api/v1/staff/pins/verify?store=the-printed-page-ingram", {
         method: "POST",
-        headers: originHeaders(),
+        headers: pinHeaders(),
         body: JSON.stringify({ user_sub: "user:dev", pin: "2468" }),
       }));
       expect(locked.status).toBe(423);

@@ -37,7 +37,8 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-const SCRYPT_N = 16384;
+const SCRYPT_N = 32768;
+const LEGACY_SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const SCRYPT_MAXMEM = 64 * 1024 * 1024;
@@ -50,7 +51,7 @@ function parsePasswordHash(stored: string | null): { salt: Buffer; hash: Buffer;
     const salt = Buffer.from(parts[1] ?? "", "base64url");
     const hash = Buffer.from(parts[2] ?? "", "base64url");
     if (!salt.length || !hash.length) return null;
-    return { salt, hash, n: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P };
+    return { salt, hash, n: LEGACY_SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P };
   }
   if (parts.length === 6) {
     const n = Number(parts[1]);
@@ -80,6 +81,11 @@ export async function verifyPassword(password: string, stored: string | null): P
   )) as Buffer;
   if (!parsed) return false;
   return derived.length === parsed.hash.length && timingSafeEqual(derived, parsed.hash);
+}
+
+export function customerPasswordNeedsRehash(stored: string | null): boolean {
+  const parsed = parsePasswordHash(stored);
+  return Boolean(parsed && parsed.n < SCRYPT_N);
 }
 
 export async function signCustomerToken(sub: string, sid: string, storeId: string): Promise<string> {

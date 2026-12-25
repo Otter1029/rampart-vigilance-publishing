@@ -1,7 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { sql, sqlOne } from "./db";
+import { deriveSigningKey } from "./secrets";
 
 const scrypt = promisify(scryptCb);
 
@@ -36,11 +37,60 @@ export async function verifyStaffPinHash(pin: string, stored: string | null): Pr
   return derived.length === expected.length && timingSafeEqual(derived, expected);
 }
 
-export function staffPinDeviceKey(request: Request, userSub: string): string {
-  const cookie = request.headers.get("cookie") ?? "";
-  const staff = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("cypressbound_staff=")) ?? "";
-  const material = staff || `${userSub}|${request.headers.get("user-agent") || "local"}`;
-  return createHash("sha256").update(material).digest("hex");
+export const STAFF_PIN_DEVICE_COOKIE = "cypressbound_pin_device";
+
+function cookieValue(request: Request, name: string): string {
+  const header = request.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return "";
+}
+
+function requestIsHttps(request: Request): boolean {
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  if (forwarded) return forwarded === "https";
+  const host = (request.headers.get("host") || "").split(",")[0]?.trim().toLowerCase() ?? "";
+  if (host === "cypressbound.apps.grok.bot" || host.endsWith(".apps.grok.bot")) return true;
+  return new URL(request.url).protocol === "https:";
+}
+
+function signDeviceId(deviceId: string): string {
+  return createHmac("sha256", deriveSigningKey("staff-pin-device")).update(deviceId).digest("base64url");
+}
+
+function readSignedDeviceId(request: Request): string {
+  const raw = cookieValue(request, STAFF_PIN_DEVICE_COOKIE);
+  const split = raw.lastIndexOf(".");
+  if (split <= 0) return "";
+  const deviceId = raw.slice(0, split);
+  const signature = raw.slice(split + 1);
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(deviceId) || !signature) return "";
+  const expected = signDeviceId(deviceId);
+  const left = Buffer.from(signature);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !timingSafeEqual(left, right)) return "";
+  return deviceId;
+}
+
+export function staffPinDeviceCookie(request: Request, deviceId: string): string {
+  const secure = requestIsHttps(request) ? "; Secure" : "";
+  const value = `${deviceId}.${signDeviceId(deviceId)}`;
+  return `${STAFF_PIN_DEVICE_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 400}${secure}`;
+}
+
+export function resolveStaffPinDevice(request: Request): { deviceKey: string; setCookie: string | null } {
+  const existing = readSignedDeviceId(request);
+  const deviceId = existing || randomBytes(24).toString("base64url");
+  return {
+    deviceKey: createHash("sha256").update(deviceId).digest("hex"),
+    setCookie: existing ? null : staffPinDeviceCookie(request, deviceId),
+  };
+}
+
+export function staffPinDeviceKey(request: Request): string {
+  return resolveStaffPinDevice(request).deviceKey;
 }
 
 export async function listStaffPins(storeId: string): Promise<StaffPinPublic[]> {

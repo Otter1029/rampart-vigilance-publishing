@@ -3,7 +3,7 @@ import { sql, sqlOne } from "./db";
 import { canIdentityClaimFlagship, signedInEmail } from "./flagship-owners";
 import { flagshipIsOpen, flagshipStoreStatus } from "./onboarding-flagship";
 import { ensureStoreReady } from "./seed";
-import { resolveRequestIdentity, type RequestIdentity } from "./staff-auth";
+import { listPendingStaffInvites, resolveRequestIdentity, type RequestIdentity } from "./staff-auth";
 import { runWithTenant } from "./tenant-context";
 
 export type StoreRow = {
@@ -57,6 +57,15 @@ export async function requireSession(request: Request, storeSlug?: string | null
         return jsonError("Sign in with a verified store account.", 401, {
           needsSignIn: true,
           viewerEmail: "",
+          viewerName,
+        });
+      }
+      const invites = await listPendingStaffInvites(identity.sub);
+      if (invites.length > 0) {
+        return jsonError("Accept a store invite to continue.", 403, {
+          pendingInvites: true,
+          invites,
+          viewerEmail,
           viewerName,
         });
       }

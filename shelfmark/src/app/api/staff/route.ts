@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     }>(
       `select m.user_sub, m.display_name as membership_name, a.display_name as account_name, m.role, a.email,
               coalesce(m.access_status, 'ACTIVE') as status,
-              (a.password_hash is not null) as password_set
+              (a.password_set_at is not null) as password_set
          from store_memberships m
          left join staff_accounts a on a.user_sub = m.user_sub
         where m.store_id = $1
@@ -70,11 +70,18 @@ export async function POST(request: Request) {
         request,
         storeId: session.storeId,
         invitedBy: session.userSub,
+        callerRole: session.role,
         emailRaw: text(body.email),
         displayName: text(body.display_name),
         role: text(body.role),
       });
       if (invited instanceof Response) return invited;
+      if (invited.existingAccount) {
+        return json({
+          ok: true,
+          message: "That person already has a CypressBound password. They can sign in and accept this store invite.",
+        });
+      }
       if (invited.path) {
         return json({
           ok: true,
@@ -91,10 +98,18 @@ export async function POST(request: Request) {
          from store_memberships where store_id = $1 and user_sub = $2`,
       [session.storeId, userSub],
     );
-    if (!current) return json({ error: "That staff member was not found." }, 404);
+    if (!current) {
+      if (action === "handoff") return json({ error: "You cannot make a password link for that account." }, 403);
+      return json({ error: "That staff member was not found." }, 404);
+    }
 
     if (action === "handoff") {
-      const link = await createStaffHandoffLink({ storeId: session.storeId, userSub });
+      const link = await createStaffHandoffLink({
+        storeId: session.storeId,
+        userSub,
+        callerSub: session.userSub,
+        callerRole: session.role,
+      });
       if (link instanceof Response) return link;
       return json({
         ok: true,

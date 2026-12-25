@@ -9,7 +9,7 @@ import { ensureOwnerStaffAccount, hashPassword, OWNER_LOGIN_EMAIL, verifyPasswor
 import { hashPassword as hashCustomerPassword, verifyPassword as verifyCustomerPassword } from "../src/lib/customer-auth";
 import { issueTokenPair, rotateRefreshToken } from "../src/lib/api-auth";
 import { resetPersistedRateLimits } from "../src/lib/rate-limit";
-import { staffPinDeviceKey } from "../src/lib/staff-pins";
+import { STAFF_PIN_DEVICE_COOKIE } from "../src/lib/staff-pins";
 import { seedStoreBranding } from "../src/lib/branding";
 
 const STORE = "the-printed-page-ingram";
@@ -74,13 +74,13 @@ afterEach(async () => {
 describe("milestone 14 staff sign-in security", () => {
   it("stores scrypt parameters with the hash and still verifies older hashes", async () => {
     const stored = await hashPassword("printed-page-owner");
-    expect(stored.startsWith("scrypt$16384$8$1$")).toBe(true);
+    expect(stored.startsWith("scrypt$32768$8$1$")).toBe(true);
     expect(await verifyPassword("printed-page-owner", stored)).toBe(true);
     expect(await verifyPassword("wrong-password", stored)).toBe(false);
     const legacy = "scrypt$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     expect(await verifyPassword("anything-at-all", legacy)).toBe(false);
     const customer = await hashCustomerPassword("correct horse");
-    expect(customer.startsWith("scrypt$16384$8$1$")).toBe(true);
+    expect(customer.startsWith("scrypt$32768$8$1$")).toBe(true);
     expect(await verifyCustomerPassword("correct horse", customer)).toBe(true);
     expect(await verifyCustomerPassword("nope", null)).toBe(false);
   });
@@ -209,19 +209,25 @@ describe("milestone 14 staff sign-in security", () => {
     await restoreDevOwner();
     const cookie = await signInOwner();
     process.env.CURSOR_APP_ID = "test-app";
-    const owner = await sqlOne<{ user_sub: string }>(`select user_sub from staff_accounts where email = $1`, [OWNER_LOGIN_EMAIL]);
     const { POST: staff } = await import("../src/app/api/staff/route");
+    const invited = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
+      method: "POST",
+      headers: headers({ cookie }),
+      body: JSON.stringify({ action: "invite", email: "clerk-token@example.com", display_name: "Token Clerk", role: "CLERK" }),
+    }));
+    expect(invited.status, await invited.clone().text()).toBe(200);
+    const clerk = await sqlOne<{ user_sub: string }>(`select user_sub from staff_accounts where email = 'clerk-token@example.com'`);
     const first = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
       method: "POST",
       headers: headers({ cookie }),
-      body: JSON.stringify({ action: "handoff", user_sub: owner!.user_sub }),
+      body: JSON.stringify({ action: "handoff", user_sub: clerk!.user_sub }),
     }));
     const firstPath = (await first.json() as { path?: string }).path ?? "";
     const firstToken = firstPath.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
     const second = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
       method: "POST",
       headers: headers({ cookie }),
-      body: JSON.stringify({ action: "handoff", user_sub: owner!.user_sub }),
+      body: JSON.stringify({ action: "handoff", user_sub: clerk!.user_sub }),
     }));
     const secondPath = (await second.json() as { path?: string }).path ?? "";
     const secondToken = secondPath.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
@@ -231,19 +237,19 @@ describe("milestone 14 staff sign-in security", () => {
     const stale = await reset(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ token: firstToken, password: "owner-password-old" }),
+      body: JSON.stringify({ token: firstToken, password: "clerk-password-old" }),
     }));
     expect(stale.status).toBe(400);
     const used = await reset(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ token: secondToken, password: "owner-password-new" }),
+      body: JSON.stringify({ token: secondToken, password: "clerk-password-new" }),
     }));
     expect(used.status).toBe(200);
     const reused = await reset(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
       method: "POST",
       headers: headers(),
-      body: JSON.stringify({ token: secondToken, password: "owner-password-again" }),
+      body: JSON.stringify({ token: secondToken, password: "clerk-password-again" }),
     }));
     expect(reused.status).toBe(400);
   });
@@ -410,12 +416,24 @@ describe("milestone 14 staff sign-in security", () => {
     await restoreDevOwner();
     const cookie = await signInOwner();
     process.env.CURSOR_APP_ID = "test-app";
-    const owner = await sqlOne<{ user_sub: string }>(`select user_sub from staff_accounts where email = $1`, [OWNER_LOGIN_EMAIL]);
     const { POST: staff } = await import("../src/app/api/staff/route");
+    const invited = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
+      method: "POST",
+      headers: headers({ cookie }),
+      body: JSON.stringify({ action: "invite", email: "clerk-parallel@example.com", display_name: "Parallel Clerk", role: "CLERK" }),
+    }));
+    const inviteToken = ((await invited.json() as { path?: string }).path ?? "").match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
+    const { POST: setPassword } = await import("../src/app/api/auth/reset-password/route");
+    expect((await setPassword(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ token: inviteToken, password: "clerk-password-1" }),
+    }))).status).toBe(200);
+    const clerk = await sqlOne<{ user_sub: string }>(`select user_sub from staff_accounts where email = 'clerk-parallel@example.com'`);
     const link = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
       method: "POST",
       headers: headers({ cookie }),
-      body: JSON.stringify({ action: "handoff", user_sub: owner!.user_sub }),
+      body: JSON.stringify({ action: "handoff", user_sub: clerk!.user_sub }),
     }));
     const token = ((await link.json() as { path?: string }).path ?? "").match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
     const { POST: reset } = await import("../src/app/api/auth/reset-password/route");
@@ -467,24 +485,33 @@ describe("milestone 14 staff sign-in security", () => {
     }))).status).toBe(200);
 
     const { POST: verifyPin } = await import("../src/app/api/v1/staff/pins/verify/route");
+    let deviceCookie = "";
+    const pinHeaders = () => headers({ cookie: [cookie, deviceCookie].filter(Boolean).join("; ") });
+    const rememberDevice = (response: Response) => {
+      const raw = response.headers.getSetCookie?.() ?? [];
+      const device = raw.find((value) => value.startsWith(`${STAFF_PIN_DEVICE_COOKIE}=`));
+      if (device) deviceCookie = device.split(";")[0] ?? deviceCookie;
+    };
     for (let i = 0; i < 5; i += 1) {
       const failed = await verifyPin(new Request(`http://127.0.0.1:43123/api/v1/staff/pins/verify?store=${STORE}`, {
         method: "POST",
-        headers: headers({ cookie }),
+        headers: pinHeaders(),
         body: JSON.stringify({ user_sub: clerk!.user_sub, pin: "0000" }),
       }));
+      rememberDevice(failed);
       expect([403, 423]).toContain(failed.status);
     }
     const locked = await verifyPin(new Request(`http://127.0.0.1:43123/api/v1/staff/pins/verify?store=${STORE}`, {
       method: "POST",
-      headers: headers({ cookie }),
+      headers: pinHeaders(),
       body: JSON.stringify({ user_sub: clerk!.user_sub, pin: "1357" }),
     }));
+    rememberDevice(locked);
     expect(locked.status).toBe(423);
 
     const otherClerk = await verifyPin(new Request(`http://127.0.0.1:43123/api/v1/staff/pins/verify?store=${STORE}`, {
       method: "POST",
-      headers: headers({ cookie }),
+      headers: pinHeaders(),
       body: JSON.stringify({ user_sub: "user:dev", pin: "2468" }),
     }));
     expect(otherClerk.status, await otherClerk.clone().text()).toBe(200);
@@ -498,7 +525,7 @@ describe("milestone 14 staff sign-in security", () => {
     expect(cleared.status, await cleared.clone().text()).toBe(200);
     const unlocked = await verifyPin(new Request(`http://127.0.0.1:43123/api/v1/staff/pins/verify?store=${STORE}`, {
       method: "POST",
-      headers: headers({ cookie }),
+      headers: pinHeaders(),
       body: JSON.stringify({ user_sub: clerk!.user_sub, pin: "1357" }),
     }));
     expect(unlocked.status).toBe(200);
@@ -513,7 +540,7 @@ describe("milestone 14 staff sign-in security", () => {
       [flagship!.id, clerk!.user_sub],
     );
     expect(pin?.active).toBe(false);
-    expect(staffPinDeviceKey(new Request("http://127.0.0.1:43123", { headers: { cookie } }), "user:dev")).toHaveLength(64);
+    expect(deviceCookie.startsWith(`${STAFF_PIN_DEVICE_COOKIE}=`)).toBe(true);
   });
 
   it("runs a dummy customer hash for unknown emails and keeps invite links out of logs", async () => {

@@ -3,6 +3,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { sql, sqlOne } from "./db";
 import { csrfJwtSecret } from "./jwt-csrf";
 import { staffAccessAllowed } from "./staff-auth";
+import { runWithTenant } from "./tenant-context";
 
 export type AccessClaims = {
   sub: string;
@@ -90,11 +91,13 @@ export async function issueTokenPair(input: {
 }): Promise<{ access_token: string; token_type: "Bearer"; expires_in: number; refresh_token: string; refresh_expires_in: number; family_id: string }> {
   const familyId = randomUUID();
   const refresh = newRefreshToken();
-  await sql(
-    `insert into auth_refresh_tokens (user_sub, family_id, token_hash, device_id, platform, app_version, expires_at)
-     values ($1,$2,$3,$4,$5,$6, now() + ($7 || ' seconds')::interval)`,
-    [input.userSub, familyId, hashRefreshToken(refresh), input.deviceId ?? null, input.platform ?? null, input.appVersion ?? null, String(REFRESH_TTL)],
-  );
+  await runWithTenant({ userSub: input.userSub, storeId: null, role: null }, async () => {
+    await sql(
+      `insert into auth_refresh_tokens (user_sub, family_id, token_hash, device_id, platform, app_version, expires_at)
+       values ($1,$2,$3,$4,$5,$6, now() + ($7 || ' seconds')::interval)`,
+      [input.userSub, familyId, hashRefreshToken(refresh), input.deviceId ?? null, input.platform ?? null, input.appVersion ?? null, String(REFRESH_TTL)],
+    );
+  });
   return {
     access_token: await signAccessToken(input.userSub, familyId, Math.floor(Date.now() / 1000), input.stage || "production"),
     token_type: "Bearer",
@@ -121,43 +124,49 @@ export async function rotateRefreshToken(refreshToken: string): Promise<
     [hash, hashRefreshToken(next), REFRESH_TTL],
   );
   if (!row || row.result !== "ok" || !row.user_sub || !row.family_id) return { ok: false, code: "REFRESH_INVALID" };
-  if (!(await staffAccessAllowed(row.user_sub))) {
-    await sql(
-      `update auth_refresh_tokens set revoked_at = coalesce(revoked_at, now()), revoke_reason = coalesce(revoke_reason, 'ADMIN')
-       where family_id = $1 and revoked_at is null`,
-      [row.family_id],
-    );
-    return { ok: false, code: "REFRESH_INVALID" };
-  }
-  return {
-    ok: true,
-    access_token: await signAccessToken(row.user_sub, row.family_id),
-    token_type: "Bearer",
-    expires_in: ACCESS_TTL,
-    refresh_token: next,
-    refresh_expires_in: REFRESH_TTL,
-  };
+  const userSub = row.user_sub;
+  const familyId = row.family_id;
+  return runWithTenant({ userSub, storeId: null, role: null }, async () => {
+    if (!(await staffAccessAllowed(userSub))) {
+      await sql(
+        `update auth_refresh_tokens set revoked_at = coalesce(revoked_at, now()), revoke_reason = coalesce(revoke_reason, 'ADMIN')
+         where family_id = $1 and revoked_at is null`,
+        [familyId],
+      );
+      return { ok: false as const, code: "REFRESH_INVALID" as const };
+    }
+    return {
+      ok: true as const,
+      access_token: await signAccessToken(userSub, familyId),
+      token_type: "Bearer" as const,
+      expires_in: ACCESS_TTL,
+      refresh_token: next,
+      refresh_expires_in: REFRESH_TTL,
+    };
+  });
 }
 
 export async function revokeRefresh(input: { userSub: string; refreshToken?: string | null; scope: "device" | "all" }): Promise<void> {
-  if (input.scope === "all") {
+  await runWithTenant({ userSub: input.userSub, storeId: null, role: null }, async () => {
+    if (input.scope === "all") {
+      await sql(
+        `update auth_refresh_tokens set revoked_at = coalesce(revoked_at, now()), revoke_reason = coalesce(revoke_reason, 'LOGOUT')
+         where user_sub = $1 and revoked_at is null`,
+        [input.userSub],
+      );
+      return;
+    }
+    if (!input.refreshToken) return;
+    const row = await sqlOne<{ family_id: string }>(
+      `select family_id from auth_refresh_tokens where token_hash = $1 and user_sub = $2`,
+      [hashRefreshToken(input.refreshToken), input.userSub],
+    );
+    if (!row) return;
     await sql(
       `update auth_refresh_tokens set revoked_at = coalesce(revoked_at, now()), revoke_reason = coalesce(revoke_reason, 'LOGOUT')
-       where user_sub = $1 and revoked_at is null`,
-      [input.userSub],
+       where family_id = $1 and revoked_at is null`,
+      [row.family_id],
     );
-    return;
-  }
-  if (!input.refreshToken) return;
-  const row = await sqlOne<{ family_id: string }>(
-    `select family_id from auth_refresh_tokens where token_hash = $1 and user_sub = $2`,
-    [hashRefreshToken(input.refreshToken), input.userSub],
-  );
-  if (!row) return;
-  await sql(
-    `update auth_refresh_tokens set revoked_at = coalesce(revoked_at, now()), revoke_reason = coalesce(revoke_reason, 'LOGOUT')
-     where family_id = $1 and revoked_at is null`,
-    [row.family_id],
-  );
+  });
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

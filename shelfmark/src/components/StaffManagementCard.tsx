@@ -27,6 +27,14 @@ function handoffLabel(member: Member): string {
   return member.status === "PENDING" || !member.password_set ? "Copy invite link" : "Copy password reset link";
 }
 
+function canShowHandoff(member: Member, callerRole: string, emailDelivery: boolean): boolean {
+  if (emailDelivery || member.status === "DISABLED" || member.signed_in || member.role === "OWNER") return false;
+  if (member.password_set && member.status === "PENDING") return false;
+  if (callerRole === "OWNER") return member.role === "CO_OWNER_MANAGER" || member.role === "CLERK";
+  if (callerRole === "CO_OWNER_MANAGER") return member.role === "CLERK";
+  return false;
+}
+
 export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery: string; role: string; onError: (value: string) => void }) {
   const manager = role === "OWNER" || role === "CO_OWNER_MANAGER";
   const [members, setMembers] = useState<Member[]>([]);
@@ -110,7 +118,7 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
         <label className="field">Role
           <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value)}>
             <option value="CLERK">Clerk</option>
-            <option value="CO_OWNER_MANAGER">Manager</option>
+            {role === "OWNER" ? <option value="CO_OWNER_MANAGER">Manager</option> : null}
           </select>
         </label>
       </div>
@@ -145,7 +153,7 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
                 </button>
               </span>
             ) : null}
-            {!emailDelivery && member.status !== "DISABLED" ? (
+            {canShowHandoff(member, role, emailDelivery) ? (
               <span>
                 {" "}
                 <button className="btn" type="button" onClick={() => { void post({ action: "handoff", user_sub: member.user_sub }, member.status === "PENDING" || !member.password_set ? "invite" : "reset").catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not make that link.")); }}>

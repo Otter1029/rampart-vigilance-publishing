@@ -28,6 +28,7 @@ import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
 import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
 import { OnboardingWizard } from "./m9/OnboardingWizard";
 import { SignInGate } from "./SignInGate";
+import { PendingInvitesCard, type PendingInvite } from "./PendingInvitesCard";
 import { StaffManagementCard } from "./StaffManagementCard";
 import { storeWebAddressFromName } from "@/lib/store-web-address";
 import { PlanBillingScreen } from "./m9/PlanBillingScreen";
@@ -201,6 +202,8 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     viewerEmail?: string;
     viewerName?: string;
     needsSignIn?: boolean;
+    pendingInvites?: boolean;
+    invites?: PendingInvite[];
   };
   if (!response.ok) {
     const error = new Error(data.error || `Request failed (${response.status})`) as Error & {
@@ -211,6 +214,8 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
       viewerEmail?: string;
       viewerName?: string;
       needsSignIn?: boolean;
+      pendingInvites?: boolean;
+      invites?: PendingInvite[];
     };
     error.status = response.status;
     error.onboarding = data.onboarding;
@@ -219,6 +224,8 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     error.viewerEmail = data.viewerEmail;
     error.viewerName = data.viewerName;
     error.needsSignIn = data.needsSignIn || response.status === 401;
+    error.pendingInvites = data.pendingInvites;
+    error.invites = data.invites;
     throw error;
   }
   return data;
@@ -237,6 +244,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
     viewerEmail: string;
     viewerName: string;
   } | null>(null);
+  const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
   const [signedOut, setSignedOut] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
@@ -265,6 +273,11 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       setOnboarding(null);
       setSignedOut(false);
       setError("");
+      const pending = await csrfFetch("/api/staff/pending").then(async (response) => {
+        const body = await response.json().catch(() => ({})) as { invites?: PendingInvite[] };
+        return response.ok ? body.invites ?? [] : [];
+      }).catch(() => [] as PendingInvite[]);
+      setPendingInvites(pending);
     } catch (err) {
       const failure = err as Error & {
         status?: number;
@@ -274,11 +287,21 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         viewerEmail?: string;
         viewerName?: string;
         needsSignIn?: boolean;
+        pendingInvites?: boolean;
+        invites?: PendingInvite[];
       };
       if (failure.status === 401 || failure.needsSignIn) {
         setSignedOut(true);
         setOnboarding(null);
         setBoot(null);
+        setError("");
+        return;
+      }
+      if (failure.pendingInvites) {
+        setSignedOut(false);
+        setOnboarding(null);
+        setBoot(null);
+        setPendingInvites(failure.invites ?? []);
         setError("");
         return;
       }
@@ -426,6 +449,23 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
     );
   }
 
+  if (!boot && pendingInvites.length > 0) {
+    return (
+      <div className="shell gate-shell">
+        <header className="topbar">
+          <div className="brand">
+            <strong>{BRAND.displayName}</strong>
+            <span>Accept a store invite</span>
+          </div>
+        </header>
+        <main className="gate-main">
+          <PendingInvitesCard invites={pendingInvites} onAccepted={() => reload()} onError={setError} />
+          {error ? <p className="banner" role="alert">{error}</p> : null}
+        </main>
+      </div>
+    );
+  }
+
   if (onboarding) {
     return (
       <OnboardingWizard
@@ -440,6 +480,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
 
   return (
     <div className="shell">
+      {pendingInvites.length > 0 ? (
+        <PendingInvitesCard invites={pendingInvites} onAccepted={() => reload()} onError={setError} />
+      ) : null}
       <header className="topbar">
         <div className="brand">
           <span className="brand-lockup">
