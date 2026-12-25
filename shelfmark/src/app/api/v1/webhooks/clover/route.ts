@@ -12,7 +12,10 @@ export async function POST(request: Request) {
   if (raw.length > MAX_BODY) {
     return Response.json({ error: "Payload too large" }, { status: 413 });
   }
-  const signature = request.headers.get("x-clover-signature") ?? request.headers.get("x-clover-auth") ?? "";
+  const signature = request.headers.get("clover-signature")
+    ?? request.headers.get("x-clover-signature")
+    ?? request.headers.get("x-clover-auth")
+    ?? "";
   const adapter = new CloverRestPayAdapter();
   const result = await adapter.verifyAndHandleWebhook(raw, signature);
   if (!result.ok) {

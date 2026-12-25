@@ -79,6 +79,7 @@ type Item = {
   shelf_bin: string | null;
   online_eligible: boolean;
   is_sample: boolean;
+  square_variation_id: string | null;
   cover_url: string | null;
 };
 
@@ -723,7 +724,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
     isbn_13: "",
   });
   const [editing, setEditing] = useState<Item | null>(null);
-  const [editForm, setEditForm] = useState({ title: "", author: "", retail: "", qty: "", condition: "NEW", shelf_section: "", shelf_bin: "", reorder_point: "2", online_eligible: false });
+  const [editForm, setEditForm] = useState({ title: "", author: "", retail: "", qty: "", condition: "NEW", shelf_section: "", shelf_bin: "", reorder_point: "2", online_eligible: false, square_variation_id: "" });
   const [duplicateChoice, setDuplicateChoice] = useState(false);
 
   const loadItems = useCallback(async () => {
@@ -779,6 +780,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
       shelf_bin: item.shelf_bin || "",
       reorder_point: String(item.reorder_point ?? 2),
       online_eligible: item.online_eligible,
+      square_variation_id: item.square_variation_id || "",
     });
   }
 
@@ -799,6 +801,7 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
           online_eligible: editForm.online_eligible,
           online_channel: "AMZ",
           online_list_price_cents: editForm.retail ? Math.round(Number(editForm.retail) * 100) : null,
+          square_variation_id: editForm.square_variation_id,
         }),
       });
       setEditing(null);
@@ -1025,6 +1028,8 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
               <label className="field">Shelf section<input value={editForm.shelf_section} onChange={(event) => setEditForm({ ...editForm, shelf_section: event.target.value })} /></label>
               <label className="field">Bin<input value={editForm.shelf_bin} onChange={(event) => setEditForm({ ...editForm, shelf_bin: event.target.value })} /></label>
               <label className="field">Reorder point<input value={editForm.reorder_point} onChange={(event) => setEditForm({ ...editForm, reorder_point: event.target.value })} /></label>
+              <label className="field span">Square item code<input value={editForm.square_variation_id} onChange={(event) => setEditForm({ ...editForm, square_variation_id: event.target.value })} placeholder="Paste the Square variation ID" /></label>
+              <p className="muted span">Link this item to Square so a Square sale lowers the stock count here. You can find the variation ID in Square, or use Match Square items in Settings.</p>
               <label className="field">Online eligibility
                 <select value={editForm.online_eligible ? "yes" : "no"} onChange={(event) => setEditForm({ ...editForm, online_eligible: event.target.value === "yes" })}>
                   <option value="no">In store only</option>
@@ -1570,6 +1575,12 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
         <button className="btn primary" type="button" onClick={() => {
           api(`/api/settings?${storeQuery}`, { method: "PATCH", body: JSON.stringify({ ...form, tax_rate_bps: Math.round(Number(form.tax_rate) * 100) }) }).then(() => onChanged()).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save settings."));
         }}>Save settings</button>
+        <button className="btn" type="button" onClick={() => {
+          api<{ detail: string }>(`/api/square/match-catalog?${storeQuery}`, { method: "POST", body: "{}" })
+            .then((data) => onError(data.detail))
+            .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not match Square items."));
+        }}>Match Square items</button>
+        <p className="muted">Match Square items links a CypressBound item to Square when the SKU or name is the same. For one item, paste the Square item code on Edit item.</p>
         <p className="muted">Billing stays on the web. The phone layout is a companion for floor work.</p>
         <hr className="settings-divider" />
         <button className="btn" type="button" onClick={() => {

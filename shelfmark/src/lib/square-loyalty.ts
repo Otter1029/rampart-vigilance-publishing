@@ -52,7 +52,7 @@ export async function ingestSquareLoyaltyEvent(storeId: string, eventType: strin
     return;
   }
 
-  if (eventType === "payment.updated" || eventType === "order.updated") {
+  if (eventType === "payment.updated" || eventType === "payment.created") {
     const payment = (object.payment && typeof object.payment === "object" ? object.payment : object) as Record<string, unknown>;
     const status = typeof payment.status === "string" ? payment.status : typeof payment.state === "string" ? payment.state : "";
     if (status !== "COMPLETED") return;

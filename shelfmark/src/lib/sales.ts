@@ -41,8 +41,8 @@ export async function listRecentSales(storeId: string): Promise<SaleSummary[]> {
   );
   const sales: SaleSummary[] = [];
   for (const row of rows) {
-    const lines = await sql<{ title: string; qty: number }>(
-      `select title, qty from sale_lines where store_id = $1 and order_ref = $2 order by created_at`,
+    const lines = await sql<{ title: string; qty: number; needs_review: boolean }>(
+      `select title, qty, needs_review from sale_lines where store_id = $1 and order_ref = $2 order by created_at`,
       [storeId, row.order_ref],
     );
     sales.push({
@@ -50,7 +50,9 @@ export async function listRecentSales(storeId: string): Promise<SaleSummary[]> {
       created_at: row.created_at,
       total_cents: row.total_cents,
       status: row.status,
-      items: lines.length ? lines.map((line) => `${line.qty} × ${line.title}`).join(", ") : "Counter sale",
+      items: lines.length
+        ? lines.map((line) => `${line.qty} × ${line.title}${line.needs_review ? " · needs review" : ""}`).join(", ")
+        : "Counter sale",
       tenders: row.providers.join(", "),
       payment_ids: row.payment_ids,
     });

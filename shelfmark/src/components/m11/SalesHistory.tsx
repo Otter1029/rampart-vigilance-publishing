@@ -70,7 +70,7 @@ export function SalesHistory({ storeQuery, refreshKey, onError, onChanged }: { s
   return (
     <section className="card sales-history">
       <h2>Sales & Receipts</h2>
-      <p className="muted">Recent counter sales, receipts, and customer returns.</p>
+      <p className="muted">Recent counter sales, Square sales, receipts, and customer returns. A line marked needs review was sold in Square before it was linked to an item here.</p>
       {notice ? <p className="banner">{notice}</p> : null}
       {sales.length === 0 ? <p className="muted">No sales recorded yet.</p> : null}
       {sales.map((sale) => (

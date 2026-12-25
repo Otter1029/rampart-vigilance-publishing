@@ -36,10 +36,34 @@ export function signCloverPayload(secret: string, rawBody: string): string {
   return createHmac("sha256", secret).update(rawBody).digest("hex");
 }
 
-export function verifyCloverSignature(secret: string, rawBody: string, signatureHeader: string): boolean {
+export function signCloverTimestampedPayload(secret: string, timestamp: number, rawBody: string): string {
+  return createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
+}
+
+export function verifyCloverSignature(secret: string, rawBody: string, signatureHeader: string, nowMs = Date.now()): boolean {
   if (!secret || !signatureHeader) return false;
+  const header = signatureHeader.trim();
+  // Hosted Checkout sends Clover-Signature as t=<unix seconds>,v1=<hex HMAC of timestamp.body>.
+  // Reject a signed timestamp more than 5 minutes from now so a captured request cannot be replayed.
+  if (/(?:^|,)\s*t=\d+/.test(header) && /(?:^|,)\s*v1=/.test(header)) {
+    const parts = Object.fromEntries(
+      header.split(",").map((part) => {
+        const [key, ...rest] = part.trim().split("=");
+        return [key, rest.join("=")];
+      }),
+    );
+    const timestamp = Number(parts.t);
+    const givenHex = (parts.v1 || "").toLowerCase();
+    if (!Number.isFinite(timestamp) || !givenHex) return false;
+    if (Math.abs(nowMs / 1000 - timestamp) > 300) return false;
+    const expected = Buffer.from(signCloverTimestampedPayload(secret, timestamp, rawBody), "utf8");
+    const given = Buffer.from(givenHex, "utf8");
+    return expected.length === given.length && timingSafeEqual(expected, given);
+  }
+  // The current REST Pay webhook signs the raw body only and sends a hex digest.
+  // That header has no timestamp, so replay tolerance cannot be applied to it.
   const expected = Buffer.from(signCloverPayload(secret, rawBody), "utf8");
-  const given = Buffer.from(signatureHeader.trim().toLowerCase().replace(/^sha256=/, ""), "utf8");
+  const given = Buffer.from(header.toLowerCase().replace(/^sha256=/, ""), "utf8");
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
 

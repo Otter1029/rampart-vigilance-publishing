@@ -102,6 +102,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       }
     }
 
+    if (body.square_variation_id !== undefined) {
+      const variationId = text(body.square_variation_id);
+      if (variationId) {
+        const taken = await sqlOne<{ id: string }>(
+          `select id from catalog_items where store_id = $1 and square_variation_id = $2 and id <> $3`,
+          [session.store.id, variationId, id],
+        );
+        if (taken) return json({ error: "That Square item is already linked to another item in this store." }, 409);
+      }
+    }
+
     await sql(
       `update catalog_items set
          title = coalesce($3, title),
@@ -120,6 +131,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
          online_sku = case when $12 = true then $15 when $12 = false then online_sku else online_sku end,
          online_list_price_cents = case when $12 = true then $16 when $12 = false then online_list_price_cents else coalesce($16, online_list_price_cents) end,
          image_urls = case when cover_url is not null and cardinality(image_urls) = 0 then array[cover_url] else image_urls end,
+         square_variation_id = case when $17::boolean then $18 else square_variation_id end,
          updated_at = now()
        where store_id = $1 and id = $2`,
       [
@@ -139,6 +151,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         onlineEligible ? [channel] : [],
         onlineSku,
         onlinePrice,
+        body.square_variation_id !== undefined,
+        text(body.square_variation_id) || null,
       ],
     );
     const item = await sqlOne(`select * from catalog_items where store_id = $1 and id = $2`, [session.store.id, id]);

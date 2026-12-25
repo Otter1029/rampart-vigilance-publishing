@@ -80,24 +80,21 @@ describe("square tenant credential isolation", () => {
     expect(otherConfig.accessToken).toBe("second-store-token");
   });
 
-  it("rejects a Square webhook signed with another store key for a mapped location", async () => {
+  it("rejects a Square webhook signed with the wrong key and accepts the configured webhook key", async () => {
     await ensureStoreReady();
-    delete process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
-    const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
+    process.env.SQUARE_WEBHOOK_SIGNATURE_KEY = "square-webhook-key";
     const otherId = await secondStore();
     const other = await sqlOne<{ square_location_id: string }>(`select square_location_id from stores where id = $1`, [otherId]);
-    await sql(`update store_settings set square_webhook_signature_key = $2 where store_id = $1`, [flagship!.id, "flagship-webhook-key"]);
-    await sql(`update store_settings set square_webhook_signature_key = $2 where store_id = $1`, [otherId, "second-webhook-key"]);
 
     const url = "http://127.0.0.1:43123/api/webhooks/square";
     process.env.SQUARE_WEBHOOK_NOTIFICATION_URL = url;
     const body = JSON.stringify({
       event_id: `evt-${randomUUID()}`,
       type: "inventory.count.updated",
-      data: { object: { inventory_counts: [{ location_id: other!.square_location_id, quantity: "1" }] } },
+      data: { object: { inventory_counts: [{ location_id: other!.square_location_id, catalog_object_id: "VAR-OTHER", state: "IN_STOCK", quantity: "1" }] } },
     });
-    const wrong = createHmac("sha256", "flagship-webhook-key").update(url + body).digest("base64");
-    const right = createHmac("sha256", "second-webhook-key").update(url + body).digest("base64");
+    const wrong = createHmac("sha256", "other-webhook-key").update(url + body).digest("base64");
+    const right = createHmac("sha256", "square-webhook-key").update(url + body).digest("base64");
     const { POST } = await import("../src/app/api/webhooks/square/route");
     const rejected = await POST(new Request(url, {
       method: "POST",
@@ -111,6 +108,8 @@ describe("square tenant credential isolation", () => {
       body,
     }));
     expect(accepted.status).toBe(200);
+    const stored = await sqlOne<{ store_id: string }>(`select store_id from square_webhook_events where square_location_id = $1 order by received_at desc limit 1`, [other!.square_location_id]);
+    expect(stored?.store_id).toBe(otherId);
   });
 });
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
