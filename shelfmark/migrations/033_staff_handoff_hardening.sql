@@ -1,12 +1,29 @@
 -- © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 -- Handoff and invite guards, hash isolation, PIN counter isolation, and refresh-token context.
+-- Rerunnable: drop every overload, then recreate.
 
-DROP FUNCTION IF EXISTS app_private.staff_account_by_email(text);
-DROP FUNCTION IF EXISTS app_private.staff_account_by_sub(text);
-DROP FUNCTION IF EXISTS app_private.staff_read_session(text);
-DROP FUNCTION IF EXISTS app_private.staff_upsert_pending_invite(uuid, text, text, text);
+DO $$
+DECLARE
+  fn record;
+BEGIN
+  FOR fn IN
+    SELECT p.oid::regprocedure AS sig
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'app_private'
+       AND p.proname IN (
+         'staff_account_by_email',
+         'staff_account_by_sub',
+         'staff_read_session',
+         'staff_upsert_pending_invite',
+         'staff_rehash_password'
+       )
+  LOOP
+    EXECUTE format('DROP FUNCTION IF EXISTS %s', fn.sig);
+  END LOOP;
+END $$;
 
-CREATE FUNCTION app_private.staff_account_by_email(p_email text)
+CREATE OR REPLACE FUNCTION app_private.staff_account_by_email(p_email text)
 RETURNS TABLE (
   id uuid,
   email text,
@@ -26,7 +43,7 @@ AS $$
    LIMIT 1;
 $$;
 
-CREATE FUNCTION app_private.staff_account_by_sub(p_user_sub text)
+CREATE OR REPLACE FUNCTION app_private.staff_account_by_sub(p_user_sub text)
 RETURNS TABLE (
   id uuid,
   email text,
@@ -46,7 +63,7 @@ AS $$
    LIMIT 1;
 $$;
 
-CREATE FUNCTION app_private.staff_read_session(p_token_hash text)
+CREATE OR REPLACE FUNCTION app_private.staff_read_session(p_token_hash text)
 RETURNS TABLE (
   id uuid,
   email text,
@@ -83,22 +100,33 @@ AS $$
    LIMIT 1;
 $$;
 
-CREATE OR REPLACE FUNCTION app_private.staff_rehash_password(p_account_id uuid, p_password_hash text)
-RETURNS void
-LANGUAGE sql
+CREATE OR REPLACE FUNCTION app_private.staff_rehash_password(
+  p_account_id uuid,
+  p_password_hash text,
+  p_old_hash text
+)
+RETURNS boolean
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
+DECLARE
+  updated integer;
+BEGIN
   UPDATE public.staff_accounts
      SET password_hash = p_password_hash,
          password_set_at = coalesce(password_set_at, now()),
          updated_at = now()
    WHERE id = p_account_id
      AND status = 'ACTIVE'
-     AND password_hash IS NOT NULL;
+     AND password_hash IS NOT NULL
+     AND password_hash = p_old_hash;
+  GET DIAGNOSTICS updated = ROW_COUNT;
+  RETURN updated = 1;
+END;
 $$;
 
-CREATE FUNCTION app_private.staff_upsert_pending_invite(
+CREATE OR REPLACE FUNCTION app_private.staff_upsert_pending_invite(
   p_store_id uuid,
   p_user_sub text,
   p_role text,
@@ -405,3 +433,5 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO cypressbound_app', fn.sig);
   END LOOP;
 END $$;
+
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

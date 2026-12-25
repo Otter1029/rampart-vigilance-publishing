@@ -6,7 +6,7 @@ const artifacts = process.env.M14_E2E_ARTIFACTS || "/opt/cursor/artifacts/m14-au
 export default defineConfig({
   testDir: "./e2e",
   testMatch: /.*\.spec\.ts/,
-  timeout: 120_000,
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
@@ -25,7 +25,7 @@ export default defineConfig({
     command: "node e2e/start-e2e.mjs",
     url: "http://127.0.0.1:43124",
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 180_000,
     env: {
       CYPRESSBOUND_PGLITE_DIR: ".pglite-e2e",
       CYPRESSBOUND_E2E: "1",

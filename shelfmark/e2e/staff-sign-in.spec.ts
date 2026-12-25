@@ -21,6 +21,12 @@ type Seed = {
   clerkAPassword: string;
   managerEmail: string;
   managerPassword: string;
+  storeBManagerEmail: string;
+  storeBManagerPassword: string;
+  multiOwnerEmail: string;
+  multiOwnerSub: string;
+  viewerOwnerEmail: string;
+  viewerOwnerSub: string;
 };
 
 let ownerPassword = OWNER_PASSWORD;
@@ -50,6 +56,14 @@ function csrfHeaders() {
 }
 
 test.describe.configure({ mode: "serial" });
+
+test.beforeEach(async ({ request }) => {
+  const reset = await request.post("/api/auth/e2e-reset-limits", {
+    headers: csrfHeaders(),
+    data: {},
+  });
+  expect(reset.status()).toBe(200);
+});
 
 test("owner sets the first password from the setup link", async ({ page, context }) => {
   const data = await seed();
@@ -282,4 +296,43 @@ test("store B invite of an existing clerk or owner returns no link and the invit
   await signIn(page, data.ownerEmail, ownerPassword);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Accept invite" })).toBeVisible();
+});
+
+test("store B manager cannot take over a multi-store owner or a viewer-only owner", async ({ page }) => {
+  const data = await seed();
+  await page.goto("/");
+  await signIn(page, data.storeBManagerEmail, data.storeBManagerPassword);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await openSettings(page);
+  const staffCard = page.locator(".staff-management-card");
+  await expect(staffCard.locator("li").filter({ hasText: data.multiOwnerEmail }).getByRole("button", { name: /Copy / })).toHaveCount(0);
+
+  const handoff = await page.request.post(`/api/staff?store=${data.storeB}`, {
+    headers: csrfHeaders(),
+    data: { action: "handoff", user_sub: data.multiOwnerSub },
+  });
+  expect(handoff.status()).toBe(403);
+  expect(inviteBodyHasSecret(await handoff.json() as Record<string, unknown>)).toBe(false);
+
+  const viewerInvite = await page.request.post(`/api/staff?store=${data.storeB}`, {
+    headers: csrfHeaders(),
+    data: { action: "invite", email: data.viewerOwnerEmail, display_name: "Viewer Owner", role: "CLERK" },
+  });
+  expect(viewerInvite.status()).toBe(200);
+  expect(inviteBodyHasSecret(await viewerInvite.json() as Record<string, unknown>)).toBe(false);
+
+  const clerkInvite = await page.request.post(`/api/staff?store=${data.storeB}`, {
+    headers: csrfHeaders(),
+    data: { action: "invite", email: data.clerkAEmail, display_name: "Store A Clerk", role: "CLERK" },
+  });
+  expect(clerkInvite.status()).toBe(400);
+  expect(inviteBodyHasSecret(await clerkInvite.json() as Record<string, unknown>)).toBe(false);
+
+  const clerkHandoff = await page.request.post(`/api/staff?store=${data.storeB}`, {
+    headers: csrfHeaders(),
+    data: { action: "handoff", user_sub: "staff:clerk-a-e2e" },
+  });
+  expect(clerkHandoff.status()).toBe(403);
+  expect(inviteBodyHasSecret(await clerkHandoff.json() as Record<string, unknown>)).toBe(false);
+  await page.screenshot({ path: `${ARTIFACTS}/09-multistore-handoff-blocked.png`, fullPage: true });
 });

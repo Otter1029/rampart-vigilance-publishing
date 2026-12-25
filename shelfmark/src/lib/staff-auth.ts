@@ -2,7 +2,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 import { getIdentity, type VerifiedIdentity } from "../../cursor/identity";
-import { sql, sqlOne } from "./db";
+import { sql, sqlOne, withTransaction } from "./db";
 import { clientIp, takePersistedRateLimit } from "./rate-limit";
 import { sendStaffMail, staffMailHtml } from "./staff-mail";
 import { staffDisplayName, usableStaffName } from "./staff-display";
@@ -31,7 +31,8 @@ const GENERIC_SIGN_IN = "That email or password did not match.";
 const GENERIC_RESET = "If that email has a CypressBound account, we sent a reset link.";
 const IN_PERSON_RESET = "Ask your store owner or manager to reset your password.";
 
-function staffSignInLimit(): number {
+export function staffSignInLimit(): number {
+  if (process.env.NODE_ENV === "production") return 8;
   return process.env.CYPRESSBOUND_E2E === "1" ? 80 : 8;
 }
 
@@ -85,13 +86,18 @@ function parsePasswordHash(stored: string | null): { salt: Buffer; hash: Buffer;
     if (!Number.isInteger(n) || !Number.isInteger(r) || !Number.isInteger(p) || n < 2 || r < 1 || p < 1 || !salt.length || !hash.length) {
       return null;
     }
+    if (n > 2 ** 20 || r > 16 || p > 4 || (n & (n - 1)) !== 0) return null;
     return { salt, hash, n, r, p };
   }
   return null;
 }
 
 async function derivePassword(password: string, salt: Buffer, n: number, r: number, p: number): Promise<Buffer> {
-  return (await scrypt(password, salt, 32, { N: n, r, p, maxmem: SCRYPT_MAXMEM })) as Buffer;
+  try {
+    return (await scrypt(password, salt, 32, { N: n, r, p, maxmem: SCRYPT_MAXMEM })) as Buffer;
+  } catch {
+    return Buffer.alloc(32);
+  }
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -284,7 +290,7 @@ export async function signInWithPassword(request: Request, emailRaw: string, pas
     return Response.json({ error: GENERIC_SIGN_IN }, { status: 401 });
   }
   if (passwordNeedsRehash(storedHash)) {
-    await sql(`select app_private.staff_rehash_password($1::uuid, $2)`, [account.id, await hashPassword(password)]);
+    await sql(`select app_private.staff_rehash_password($1::uuid, $2, $3)`, [account.id, await hashPassword(password), storedHash]);
   }
   await sql(`select app_private.staff_revoke_account_access($1::uuid)`, [account.id]);
   const token = await issueSession(account.id);
@@ -334,17 +340,109 @@ function resetUrl(token: string): string {
   return `${staffLinkOrigin()}/reset-password?token=${encodeURIComponent(token)}`;
 }
 
+export type AccountLinkMembership = {
+  storeId: string;
+  role: string;
+  accessStatus: string;
+};
+
+export type AccountLinkCheck = {
+  callerSub: string;
+  callerRole: string;
+  targetSub: string;
+  storeId: string;
+  memberships: AccountLinkMembership[];
+  createdByThisInvite: boolean;
+  neverSignedIn: boolean;
+  issueKind: "invite" | "handoff";
+};
+
+export function canIssueAccountLink(input: AccountLinkCheck): boolean {
+  if (!input.callerSub || !input.targetSub || !input.storeId) return false;
+  if (input.callerSub === input.targetSub) return false;
+  if (input.callerRole !== "OWNER" && input.callerRole !== "CO_OWNER_MANAGER") return false;
+  if (input.memberships.length !== 1) return false;
+  if (input.memberships.some((member) => member.storeId !== input.storeId)) return false;
+  if (input.issueKind === "invite" && (!input.createdByThisInvite || !input.neverSignedIn)) return false;
+  if (input.memberships.some((member) => member.role === "OWNER")) return false;
+  const here = input.memberships.find((member) => member.storeId === input.storeId);
+  if (!here || here.accessStatus === "DISABLED") return false;
+  if (input.callerRole === "OWNER") {
+    if (here.role !== "CO_OWNER_MANAGER" && here.role !== "CLERK") return false;
+  } else if (here.role !== "CLERK") {
+    return false;
+  }
+  const privileged = input.memberships.some((member) => member.role === "OWNER" || member.role === "CO_OWNER_MANAGER");
+  const firstTime = input.createdByThisInvite && input.neverSignedIn;
+  if (privileged && !firstTime) return false;
+  if (firstTime) return here.role === "CLERK" || (input.callerRole === "OWNER" && here.role === "CO_OWNER_MANAGER");
+  return here.role === "CLERK" && !privileged;
+}
+
 export function canCreateStaffHandoff(input: {
   callerSub: string;
   callerRole: string;
   targetSub: string;
   targetRole: string;
 }): boolean {
-  if (!input.callerSub || input.callerSub === input.targetSub) return false;
-  if (input.targetRole === "OWNER") return false;
-  if (input.callerRole === "OWNER") return input.targetRole === "CO_OWNER_MANAGER" || input.targetRole === "CLERK";
-  if (input.callerRole === "CO_OWNER_MANAGER") return input.targetRole === "CLERK";
-  return false;
+  return canIssueAccountLink({
+    callerSub: input.callerSub,
+    callerRole: input.callerRole,
+    targetSub: input.targetSub,
+    storeId: "store",
+    memberships: [{ storeId: "store", role: input.targetRole, accessStatus: "ACTIVE" }],
+    createdByThisInvite: false,
+    neverSignedIn: false,
+    issueKind: "handoff",
+  });
+}
+
+async function loadAccountLinkFacts(targetSub: string): Promise<{
+  memberships: AccountLinkMembership[];
+  neverSignedIn: boolean;
+}> {
+  const rows = await sql<{
+    store_id: string | null;
+    role: string | null;
+    access_status: string | null;
+    password_set: boolean;
+    has_session: boolean;
+  }>(
+    `select store_id::text as store_id, role, access_status, password_set, has_session
+       from app_private.staff_account_link_facts($1)`,
+    [targetSub],
+  );
+  const memberships = rows
+    .filter((row) => row.store_id && row.role)
+    .map((row) => ({
+      storeId: row.store_id as string,
+      role: row.role as string,
+      accessStatus: row.access_status || "ACTIVE",
+    }));
+  const passwordSet = rows.some((row) => row.password_set);
+  const hasSession = rows.some((row) => row.has_session);
+  return { memberships, neverSignedIn: !passwordSet && !hasSession };
+}
+
+export async function accountLinkAllowed(input: {
+  callerSub: string;
+  callerRole: string;
+  targetSub: string;
+  storeId: string;
+  createdByThisInvite?: boolean;
+  issueKind: "invite" | "handoff";
+}): Promise<boolean> {
+  const facts = await loadAccountLinkFacts(input.targetSub);
+  return canIssueAccountLink({
+    callerSub: input.callerSub,
+    callerRole: input.callerRole,
+    targetSub: input.targetSub,
+    storeId: input.storeId,
+    memberships: facts.memberships,
+    createdByThisInvite: Boolean(input.createdByThisInvite),
+    neverSignedIn: facts.neverSignedIn,
+    issueKind: input.issueKind,
+  });
 }
 
 export async function createStaffHandoffLink(input: {
@@ -366,19 +464,17 @@ export async function createStaffHandoffLink(input: {
     [input.storeId, input.userSub],
   );
   if (!membership) return Response.json({ error: "That staff member was not found." }, { status: 404 });
-  if (!canCreateStaffHandoff({
-    callerSub: input.callerSub,
-    callerRole: input.callerRole,
-    targetSub: input.userSub,
-    targetRole: membership.role,
-  })) {
-    return Response.json({ error: "You cannot make a password link for that account." }, { status: 403 });
-  }
   if (membership.access_status === "DISABLED") {
     return Response.json({ error: "Turn access back on before making a link." }, { status: 400 });
   }
-  if (account.password_set && membership.access_status === "PENDING") {
-    return Response.json({ error: "That person already has a password. They can sign in and accept the invite." }, { status: 403 });
+  if (!(await accountLinkAllowed({
+    callerSub: input.callerSub,
+    callerRole: input.callerRole,
+    targetSub: input.userSub,
+    storeId: input.storeId,
+    issueKind: "handoff",
+  }))) {
+    return Response.json({ error: "You cannot make a password link for that account." }, { status: 403 });
   }
   const purpose = membership.access_status === "PENDING" || !account.password_set ? "INVITE" : "RESET";
   const token = await issueAuthToken(account.id, purpose, purpose === "INVITE" ? INVITE_HOURS : RESET_MINUTES / 60, input.storeId);
@@ -494,7 +590,7 @@ export async function inviteStaff(input: {
   emailRaw: string;
   displayName: string;
   role: string;
-}): Promise<{ ok: true; path?: string; existingAccount?: boolean } | Response> {
+}): Promise<{ ok: true; path?: string; existingAccount?: boolean; passwordSet?: boolean } | Response> {
   const email = normalizeEmail(input.emailRaw);
   if (!email.includes("@")) return Response.json({ error: "Enter a staff email address." }, { status: 400 });
   if (input.role !== "CO_OWNER_MANAGER" && input.role !== "CLERK") {
@@ -506,59 +602,69 @@ export async function inviteStaff(input: {
   if (input.role === "CO_OWNER_MANAGER" && input.callerRole !== "OWNER") {
     return Response.json({ error: "Only the owner can invite a manager." }, { status: 403 });
   }
-  let account = await accountByEmail(email);
-  if (account) {
-    const existing = await sqlOne<{ role: string }>(
-      `select role from store_memberships where user_sub = $1 and store_id = $2`,
-      [account.user_sub, input.storeId],
-    );
-    if (existing?.role === "OWNER") {
-      return Response.json({ error: "The store owner already has access. Invite a manager or clerk." }, { status: 400 });
-    }
-  }
-  if (!account) {
+  const claimed = await withTransaction(async () => {
     const userSub = `staff:${randomBytes(12).toString("hex")}`;
-    await sql(
-      `select app_private.staff_insert_account($1, $2, $3)`,
+    const row = await sqlOne<StaffAccount & { created: boolean }>(
+      `select id, email, user_sub, display_name, password_set, status, created
+         from app_private.staff_claim_invite_account($1, $2, $3)`,
       [email, userSub, input.displayName || email],
     );
-    account = await accountByEmail(email);
-  }
+    if (!row) return { error: Response.json({ error: "Could not add that staff member." }, { status: 500 }) };
+    if (row.status !== "ACTIVE") {
+      return { error: Response.json({ error: "That staff account is turned off." }, { status: 400 }) };
+    }
+    const existing = await sqlOne<{ role: string }>(
+      `select role from store_memberships where user_sub = $1 and store_id = $2`,
+      [row.user_sub, input.storeId],
+    );
+    if (existing?.role === "OWNER") {
+      return { error: Response.json({ error: "The store owner already has access. Invite a manager or clerk." }, { status: 400 }) };
+    }
+    if (row.user_sub === input.invitedBy) {
+      return { error: Response.json({ error: "You cannot invite your own account." }, { status: 403 }) };
+    }
+    const pending = await sqlOne<{ result: string }>(
+      `select app_private.staff_upsert_pending_invite($1::uuid, $2, $3, $4, $5) as result`,
+      [input.storeId, row.user_sub, input.role, input.displayName || row.display_name || email, input.callerRole],
+    );
+    if (pending?.result === "owner") {
+      return { error: Response.json({ error: "The store owner already has access. Invite a manager or clerk." }, { status: 400 }) };
+    }
+    if (pending?.result === "already_active") {
+      return { error: Response.json({ error: "That person already has access to this store." }, { status: 400 }) };
+    }
+    if (pending?.result === "disabled") {
+      return { error: Response.json({ error: "That person is turned off. Use Turn access back on." }, { status: 400 }) };
+    }
+    if (pending?.result === "forbidden_role") {
+      return { error: Response.json({ error: "You cannot change that person's role with an invite." }, { status: 403 }) };
+    }
+    if (pending?.result !== "pending") {
+      return { error: Response.json({ error: "Could not add that staff member." }, { status: 500 }) };
+    }
+    await sql(
+      `select app_private.staff_record_invite($1::uuid, $2::uuid, $3, $4, $5)`,
+      [input.storeId, row.id, email, input.role, input.invitedBy],
+    );
+    const allowed = await accountLinkAllowed({
+      callerSub: input.invitedBy,
+      callerRole: input.callerRole,
+      targetSub: row.user_sub,
+      storeId: input.storeId,
+      createdByThisInvite: row.created,
+      issueKind: "invite",
+    });
+    if (!allowed) return { account: row, path: undefined as string | undefined };
+    const token = await issueAuthToken(row.id, "INVITE", INVITE_HOURS, input.storeId);
+    return { account: row, path: `/reset-password?token=${encodeURIComponent(token)}` };
+  });
+  if ("error" in claimed && claimed.error) return claimed.error;
+  const account = claimed.account;
   if (!account) return Response.json({ error: "Could not add that staff member." }, { status: 500 });
-  if (account.status !== "ACTIVE") {
-    return Response.json({ error: "That staff account is turned off." }, { status: 400 });
+  if (!claimed.path) {
+    return { ok: true, existingAccount: true, passwordSet: account.password_set };
   }
-  if (account.user_sub === input.invitedBy) {
-    return Response.json({ error: "You cannot invite your own account." }, { status: 403 });
-  }
-  const pending = await sqlOne<{ result: string }>(
-    `select app_private.staff_upsert_pending_invite($1::uuid, $2, $3, $4, $5) as result`,
-    [input.storeId, account.user_sub, input.role, input.displayName || account.display_name || email, input.callerRole],
-  );
-  if (pending?.result === "owner") {
-    return Response.json({ error: "The store owner already has access. Invite a manager or clerk." }, { status: 400 });
-  }
-  if (pending?.result === "already_active") {
-    return Response.json({ error: "That person already has access to this store." }, { status: 400 });
-  }
-  if (pending?.result === "disabled") {
-    return Response.json({ error: "That person is turned off. Use Turn access back on." }, { status: 400 });
-  }
-  if (pending?.result === "forbidden_role") {
-    return Response.json({ error: "You cannot change that person's role with an invite." }, { status: 403 });
-  }
-  if (pending?.result !== "pending") {
-    return Response.json({ error: "Could not add that staff member." }, { status: 500 });
-  }
-  await sql(
-    `select app_private.staff_record_invite($1::uuid, $2::uuid, $3, $4, $5)`,
-    [input.storeId, account.id, email, input.role, input.invitedBy],
-  );
-  if (account.password_set) {
-    return { ok: true, existingAccount: true };
-  }
-  const token = await issueAuthToken(account.id, "INVITE", INVITE_HOURS, input.storeId);
-  const url = resetUrl(token);
+  const url = `${staffLinkOrigin()}${claimed.path}`;
   if (staffEmailDeliveryEnabled()) {
     await sendStaffMail({
       storeId: input.storeId,
@@ -574,7 +680,7 @@ export async function inviteStaff(input: {
     });
     return { ok: true };
   }
-  return { ok: true, path: `/reset-password?token=${encodeURIComponent(token)}` };
+  return { ok: true, path: claimed.path };
 }
 
 export { GENERIC_SIGN_IN, GENERIC_RESET, IN_PERSON_RESET };

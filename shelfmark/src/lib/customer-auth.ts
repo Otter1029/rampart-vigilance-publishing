@@ -59,7 +59,8 @@ function parsePasswordHash(stored: string | null): { salt: Buffer; hash: Buffer;
     const p = Number(parts[3]);
     const salt = Buffer.from(parts[4] ?? "", "base64url");
     const hash = Buffer.from(parts[5] ?? "", "base64url");
-    if (!Number.isInteger(n) || !Number.isInteger(r) || !Number.isInteger(p) || !salt.length || !hash.length) return null;
+    if (!Number.isInteger(n) || !Number.isInteger(r) || !Number.isInteger(p) || n < 2 || r < 1 || p < 1 || !salt.length || !hash.length) return null;
+    if (n > 2 ** 20 || r > 16 || p > 4 || (n & (n - 1)) !== 0) return null;
     return { salt, hash, n, r, p };
   }
   return null;
@@ -73,12 +74,17 @@ export async function hashPassword(password: string): Promise<string> {
 
 export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
   const parsed = parsePasswordHash(stored);
-  const derived = (await scrypt(
-    password,
-    parsed?.salt ?? DUMMY_SALT,
-    32,
-    { N: parsed?.n ?? SCRYPT_N, r: parsed?.r ?? SCRYPT_R, p: parsed?.p ?? SCRYPT_P, maxmem: SCRYPT_MAXMEM },
-  )) as Buffer;
+  let derived: Buffer;
+  try {
+    derived = (await scrypt(
+      password,
+      parsed?.salt ?? DUMMY_SALT,
+      32,
+      { N: parsed?.n ?? SCRYPT_N, r: parsed?.r ?? SCRYPT_R, p: parsed?.p ?? SCRYPT_P, maxmem: SCRYPT_MAXMEM },
+    )) as Buffer;
+  } catch {
+    derived = Buffer.alloc(32);
+  }
   if (!parsed) return false;
   return derived.length === parsed.hash.length && timingSafeEqual(derived, parsed.hash);
 }

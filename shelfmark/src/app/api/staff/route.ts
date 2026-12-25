@@ -3,7 +3,7 @@ import { sql, sqlOne } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { requireOwnerManager } from "@/lib/staff-roles";
-import { createStaffHandoffLink, inviteStaff } from "@/lib/staff-auth";
+import { accountLinkAllowed, createStaffHandoffLink, inviteStaff } from "@/lib/staff-auth";
 import { staffDisplayName, usableStaffName } from "@/lib/staff-display";
 import { staffEmailDeliveryEnabled } from "@/lib/staff-origin";
 import { withStaffStore } from "@/lib/staff-store";
@@ -41,8 +41,9 @@ export async function GET(request: Request) {
         order by case m.role when 'OWNER' then 0 when 'CO_OWNER_MANAGER' then 1 else 2 end, m.display_name nulls last`,
       [session.storeId],
     );
-    return json({
-      members: members.map((member) => ({
+    const visible = [];
+    for (const member of members) {
+      visible.push({
         user_sub: member.user_sub,
         display_name: staffDisplayName(usableStaffName(member.account_name) || member.membership_name, member.email),
         role: member.role,
@@ -50,7 +51,17 @@ export async function GET(request: Request) {
         status: member.status || "ACTIVE",
         password_set: Boolean(member.password_set),
         signed_in: member.user_sub === session.userSub,
-      })),
+        can_issue_link: await accountLinkAllowed({
+          callerSub: session.userSub,
+          callerRole: session.role,
+          targetSub: member.user_sub,
+          storeId: session.storeId,
+          issueKind: "handoff",
+        }),
+      });
+    }
+    return json({
+      members: visible,
       emailDelivery: staffEmailDeliveryEnabled(),
     });
   });
@@ -79,7 +90,9 @@ export async function POST(request: Request) {
       if (invited.existingAccount) {
         return json({
           ok: true,
-          message: "That person already has a CypressBound password. They can sign in and accept this store invite.",
+          message: invited.passwordSet
+            ? "That person already has a CypressBound password. They can sign in and accept this store invite."
+            : "That person already has a CypressBound account. They can sign in and accept this store invite.",
         });
       }
       if (invited.path) {

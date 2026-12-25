@@ -38,8 +38,8 @@ export async function POST(request: Request) {
   }
   if (customerPasswordNeedsRehash(account.password_hash)) {
     await sql(
-      `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null`,
-      [store.id, account.id, await hashPassword(password)],
+      `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null and password_hash = $4`,
+      [store.id, account.id, await hashPassword(password), account.password_hash],
     );
   }
   return sessionResponse(await issueCustomerSession(account.id, store.id));

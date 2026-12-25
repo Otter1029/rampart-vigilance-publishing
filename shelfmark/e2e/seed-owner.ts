@@ -15,6 +15,14 @@ const CLERK_A_EMAIL = "clerk-a-e2e@example.com";
 const CLERK_A_PASSWORD = "clerk-a-password-1";
 const MANAGER_EMAIL = "manager-e2e@example.com";
 const MANAGER_PASSWORD = "manager-password-1";
+const STORE_B_MANAGER_EMAIL = "manager-b-e2e@example.com";
+const STORE_B_MANAGER_PASSWORD = "store-b-manager-1";
+const STORE_C = "third-books-e2e";
+const MULTI_OWNER_EMAIL = "owner-c-e2e@example.com";
+const MULTI_OWNER_PASSWORD = "store-c-owner-1";
+const MULTI_OWNER_SUB = "staff:owner-c-e2e";
+const VIEWER_OWNER_EMAIL = "viewer-owner-e2e@example.com";
+const VIEWER_OWNER_SUB = "staff:viewer-owner-e2e";
 
 async function upsertStaff(email: string, userSub: string, displayName: string, password: string) {
   await sql(
@@ -79,6 +87,49 @@ async function main() {
      on conflict (user_sub, store_id) do update set role = 'OWNER', access_status = 'ACTIVE'`,
     [storeB.id],
   );
+  await upsertStaff(STORE_B_MANAGER_EMAIL, "staff:manager-b-e2e", "Store B Manager", STORE_B_MANAGER_PASSWORD);
+  await sql(
+    `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+     values ('staff:manager-b-e2e', $1, 'CO_OWNER_MANAGER', 'Store B Manager', 'ACTIVE')
+     on conflict (user_sub, store_id) do update set role = 'CO_OWNER_MANAGER', access_status = 'ACTIVE'`,
+    [storeB.id],
+  );
+
+  const storeC = await sqlOne<{ id: string }>(
+    `insert into stores (slug, display_name, legal_entity_name, address)
+     values ($1, 'Third Books', 'Third Books', '3 Main Street')
+     on conflict (slug) do update set display_name = excluded.display_name
+     returning id`,
+    [STORE_C],
+  );
+  if (!storeC) throw new Error("Store C is missing.");
+  await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [storeC.id]);
+  await seedStoreBranding(storeC.id, "Third Books", "3 Main Street");
+  await upsertStaff(MULTI_OWNER_EMAIL, MULTI_OWNER_SUB, "Store C Owner", MULTI_OWNER_PASSWORD);
+  await sql(
+    `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+     values ($1, $2, 'OWNER', 'Store C Owner', 'ACTIVE')
+     on conflict (user_sub, store_id) do update set role = 'OWNER', access_status = 'ACTIVE'`,
+    [MULTI_OWNER_SUB, storeC.id],
+  );
+  await sql(
+    `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+     values ($1, $2, 'CLERK', 'Store C Owner', 'ACTIVE')
+     on conflict (user_sub, store_id) do update set role = 'CLERK', access_status = 'ACTIVE'`,
+    [MULTI_OWNER_SUB, storeB.id],
+  );
+  await sql(
+    `insert into staff_accounts (email, user_sub, display_name, status)
+     values ($1, $2, 'Viewer Owner', 'ACTIVE')
+     on conflict (email) do update set user_sub = excluded.user_sub, display_name = excluded.display_name, status = 'ACTIVE', password_hash = null, password_set_at = null`,
+    [VIEWER_OWNER_EMAIL, VIEWER_OWNER_SUB],
+  );
+  await sql(
+    `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+     values ($1, $2, 'OWNER', 'Viewer Owner', 'ACTIVE')
+     on conflict (user_sub, store_id) do update set role = 'OWNER', access_status = 'ACTIVE'`,
+    [VIEWER_OWNER_SUB, storeC.id],
+  );
 
   const out = path.resolve("e2e/.seed.json");
   await mkdir(path.dirname(out), { recursive: true });
@@ -94,6 +145,12 @@ async function main() {
     clerkAPassword: CLERK_A_PASSWORD,
     managerEmail: MANAGER_EMAIL,
     managerPassword: MANAGER_PASSWORD,
+    storeBManagerEmail: STORE_B_MANAGER_EMAIL,
+    storeBManagerPassword: STORE_B_MANAGER_PASSWORD,
+    multiOwnerEmail: MULTI_OWNER_EMAIL,
+    multiOwnerSub: MULTI_OWNER_SUB,
+    viewerOwnerEmail: VIEWER_OWNER_EMAIL,
+    viewerOwnerSub: VIEWER_OWNER_SUB,
   }, null, 2));
 }
 
