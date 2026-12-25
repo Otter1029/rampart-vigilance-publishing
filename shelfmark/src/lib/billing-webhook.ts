@@ -1,0 +1,194 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { sql, sqlOne } from "./db";
+
+const TOLERANCE_SECONDS = 300;
+const STORE_ID_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function metadataStoreId(payload: Record<string, unknown>): { present: boolean; value: string; valid: boolean } {
+  const data = asRecord(payload.data);
+  const object = asRecord(data.object);
+  const metadata = asRecord(object.metadata);
+  if (typeof metadata.store_id !== "string" || metadata.store_id === "") {
+    return { present: false, value: "", valid: true };
+  }
+  return { present: true, value: metadata.store_id, valid: STORE_ID_UUID.test(metadata.store_id) };
+}
+
+export type StripeSignatureResult = { ok: true; timestamp: number } | { ok: false; reason: string };
+
+export function parseStripeSignature(header: string | null): { timestamp: number; signatures: string[] } | null {
+  if (!header) return null;
+  const parts = header.split(",").map((part) => part.trim()).filter(Boolean);
+  let timestamp = 0;
+  const signatures: string[] = [];
+  for (const part of parts) {
+    const [key, value] = part.split("=", 2);
+    if (key === "t" && value) timestamp = Number(value);
+    if (key === "v1" && value) signatures.push(value);
+  }
+  if (!Number.isFinite(timestamp) || timestamp <= 0 || signatures.length === 0) return null;
+  return { timestamp, signatures };
+}
+
+export function verifyStripeSignature(
+  secret: string,
+  rawBody: string,
+  header: string | null,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): StripeSignatureResult {
+  const parsed = parseStripeSignature(header);
+  if (!parsed) return { ok: false, reason: "missing_signature" };
+  if (Math.abs(nowSeconds - parsed.timestamp) > TOLERANCE_SECONDS) return { ok: false, reason: "timestamp_out_of_range" };
+  const expected = createHmac("sha256", secret).update(`${parsed.timestamp}.${rawBody}`).digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const matched = parsed.signatures.some((signature) => {
+    const got = Buffer.from(signature, "utf8");
+    return got.length === expectedBuf.length && timingSafeEqual(got, expectedBuf);
+  });
+  return matched ? { ok: true, timestamp: parsed.timestamp } : { ok: false, reason: "signature_mismatch" };
+}
+
+export function signStripePayload(secret: string, rawBody: string, timestamp = Math.floor(Date.now() / 1000)): string {
+  const signature = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
+  return `t=${timestamp},v1=${signature}`;
+}
+
+function summaryOf(payload: Record<string, unknown>): string {
+  const type = typeof payload.type === "string" ? payload.type : "unknown";
+  const id = typeof payload.id === "string" ? payload.id : "";
+  return `${type}${id ? ` ${id}` : ""}`.slice(0, 240);
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+async function storeIdForEvent(payload: Record<string, unknown>): Promise<string | null> {
+  const data = asRecord(payload.data);
+  const object = asRecord(data.object);
+  const metadata = asRecord(object.metadata);
+  const storeId = typeof metadata.store_id === "string" ? metadata.store_id : "";
+  if (storeId) {
+    if (!STORE_ID_UUID.test(storeId)) return null;
+    const row = await sqlOne<{ id: string }>(`select id from stores where id = $1`, [storeId]);
+    if (row) return row.id;
+  }
+  const customer = typeof object.customer === "string" ? object.customer : "";
+  if (customer) {
+    const row = await sqlOne<{ store_id: string }>(
+      `select store_id from store_subscriptions where stripe_customer_id = $1`,
+      [customer],
+    );
+    if (row) return row.store_id;
+  }
+  const subscription = typeof object.subscription === "string"
+    ? object.subscription
+    : typeof object.id === "string" && String(payload.type ?? "").startsWith("customer.subscription")
+      ? object.id
+      : "";
+  if (subscription) {
+    const row = await sqlOne<{ store_id: string }>(
+      `select store_id from store_subscriptions where stripe_subscription_id = $1`,
+      [subscription],
+    );
+    if (row) return row.store_id;
+  }
+  return null;
+}
+
+export async function ingestBillingWebhook(rawBody: string, sandbox: boolean): Promise<{
+  alreadyProcessed: boolean;
+  status: "PROCESSED" | "IGNORED" | "FAILED";
+  storeId: string | null;
+  invalidStoreId?: boolean;
+}> {
+  let payload: Record<string, unknown> = {};
+  try {
+    payload = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    return { alreadyProcessed: false, status: "FAILED", storeId: null };
+  }
+  const eventId = typeof payload.id === "string" ? payload.id : "";
+  const eventType = typeof payload.type === "string" ? payload.type : "unknown";
+  if (!eventId) return { alreadyProcessed: false, status: "FAILED", storeId: null };
+  const claimedStore = metadataStoreId(payload);
+  if (claimedStore.present && !claimedStore.valid) {
+    return { alreadyProcessed: false, status: "FAILED", storeId: null, invalidStoreId: true };
+  }
+
+  const existing = await sqlOne<{ id: string }>(
+    `select id from billing_webhook_events where stripe_event_id = $1`,
+    [eventId],
+  );
+  if (existing) return { alreadyProcessed: true, status: "PROCESSED", storeId: null };
+
+  try {
+    return await recordBillingWebhook(payload, eventId, eventType, sandbox);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/duplicate|unique/i.test(message)) return { alreadyProcessed: true, status: "PROCESSED", storeId: null };
+    throw error;
+  }
+}
+
+async function recordBillingWebhook(
+  payload: Record<string, unknown>,
+  eventId: string,
+  eventType: string,
+  sandbox: boolean,
+): Promise<{
+  alreadyProcessed: boolean;
+  status: "PROCESSED" | "IGNORED" | "FAILED";
+  storeId: string | null;
+}> {
+
+  const storeId = await storeIdForEvent(payload);
+  const data = asRecord(payload.data);
+  const object = asRecord(data.object);
+
+  if (storeId && (eventType === "invoice.paid" || eventType === "invoice.payment_succeeded")) {
+    const invoiceId = typeof object.id === "string" ? object.id : eventId;
+    const amount = typeof object.amount_paid === "number"
+      ? object.amount_paid
+      : typeof object.amount_due === "number"
+        ? object.amount_due
+        : 0;
+    await sql(
+      `insert into subscription_invoices (store_id, stripe_invoice_id, amount_cents, currency, status, period_start, period_end)
+       values ($1,$2,$3,$4,$5, to_timestamp($6), to_timestamp($7))
+       on conflict (stripe_invoice_id) do nothing`,
+      [
+        storeId,
+        invoiceId,
+        Math.max(0, Math.round(amount)),
+        typeof object.currency === "string" ? object.currency : "usd",
+        sandbox ? "SANDBOX_RECORDED" : "recorded",
+        typeof object.period_start === "number" ? object.period_start : null,
+        typeof object.period_end === "number" ? object.period_end : null,
+      ],
+    );
+  }
+
+  if (storeId && eventType.startsWith("customer.subscription")) {
+    const status = typeof object.status === "string" ? object.status.toUpperCase() : "";
+    const plan = status === "PAUSED" || status === "CANCELED" ? "PAUSED" : null;
+    if (plan) {
+      await sql(
+        `update store_subscriptions
+            set plan_tier = $2, billing_status = $3, white_label_enabled = false, custom_domain_enabled = false, updated_at = now()
+          where store_id = $1 and plan_tier <> 'PRO'`,
+        [storeId, plan, status || "PAUSED"],
+      );
+    }
+  }
+
+  const status = storeId ? "PROCESSED" : "IGNORED";
+  await sql(
+    `insert into billing_webhook_events (stripe_event_id, store_id, event_type, status, payload_summary, processed_at)
+     values ($1,$2,$3,$4,$5, now())`,
+    [eventId, storeId, eventType, status, `${sandbox ? "sandbox " : ""}${summaryOf(payload)}`],
+  );
+  return { alreadyProcessed: false, status, storeId };
+}
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

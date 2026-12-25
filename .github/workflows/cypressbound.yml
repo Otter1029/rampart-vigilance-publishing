@@ -1,0 +1,67 @@
+# © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+name: CypressBound
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: shelfmark
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shelfmark/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+        env:
+          CYPRESSBOUND_SINGLE_STORE_PILOT: "off"
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          M14_E2E_ARTIFACTS: /tmp/m14-auth-e2e
+          GIT_SHA: ${{ github.sha }}
+          E2E_RUN: "1"
+          CYPRESSBOUND_SINGLE_STORE_PILOT: "off"
+
+  postgres-auth:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: shelfmark
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cypressbound
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cypressbound"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/cypressbound
+      CYPRESSBOUND_SINGLE_STORE_PILOT: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shelfmark/package-lock.json
+      - run: npm ci
+      - run: node scripts/migrate.mjs
+      - run: npx vitest run --no-file-parallelism tests/m14-auth-postgres.test.ts tests/m14-auth-r3.test.ts
