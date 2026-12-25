@@ -327,12 +327,23 @@ export async function signOutStaff(request: Request): Promise<Response> {
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
 }
 
+async function lockAccountEmail(email: string): Promise<void> {
+  await sql(`select app_private.staff_lock_email($1)`, [email]);
+}
+
 async function issueAuthToken(accountId: string, purpose: "RESET" | "INVITE", hours: number, storeId: string | null): Promise<string> {
   const token = randomBytes(32).toString("base64url");
-  await sql(
-    `select app_private.staff_issue_token($1::uuid, $2, $3, $4, $5::uuid)`,
-    [accountId, purpose, hashToken(token), hours, storeId],
-  );
+  await withTransaction(async () => {
+    const email = (await sqlOne<{ email: string | null }>(
+      `select app_private.staff_account_email($1::uuid) as email`,
+      [accountId],
+    ))?.email ?? "";
+    await lockAccountEmail(email);
+    await sql(
+      `select app_private.staff_issue_token($1::uuid, $2, $3, $4, $5::uuid)`,
+      [accountId, purpose, hashToken(token), hours, storeId],
+    );
+  });
   return token;
 }
 
@@ -376,6 +387,24 @@ export function canIssueAccountLink(input: AccountLinkCheck): boolean {
   const firstTime = input.createdByThisInvite && input.neverSignedIn;
   if (privileged && !firstTime) return false;
   if (firstTime) return here.role === "CLERK" || (input.callerRole === "OWNER" && here.role === "CO_OWNER_MANAGER");
+  return here.role === "CLERK" && !privileged;
+}
+
+export function canRedeemStoreLink(input: {
+  storeId: string | null;
+  purpose: "INVITE" | "RESET";
+  memberships: AccountLinkMembership[];
+  neverSignedIn: boolean;
+}): boolean {
+  if (!input.storeId) return true;
+  if (input.memberships.length !== 1) return false;
+  const here = input.memberships[0];
+  if (!here || here.storeId !== input.storeId || here.accessStatus === "DISABLED") return false;
+  const privileged = here.role === "OWNER" || here.role === "CO_OWNER_MANAGER";
+  if (input.purpose === "INVITE") {
+    if (!input.neverSignedIn) return false;
+    return here.role === "CLERK" || privileged;
+  }
   return here.role === "CLERK" && !privileged;
 }
 
@@ -454,31 +483,34 @@ export async function createStaffHandoffLink(input: {
   if (input.userSub === input.callerSub) {
     return Response.json({ error: "You cannot make a password link for your own account." }, { status: 403 });
   }
-  const account = await accountBySub(input.userSub);
-  if (!account || account.status !== "ACTIVE") {
-    return Response.json({ error: "That staff member does not have a sign-in yet." }, { status: 400 });
-  }
-  const membership = await sqlOne<{ role: string; access_status: string }>(
-    `select role, coalesce(access_status, 'ACTIVE') as access_status
-       from store_memberships where store_id = $1 and user_sub = $2`,
-    [input.storeId, input.userSub],
-  );
-  if (!membership) return Response.json({ error: "That staff member was not found." }, { status: 404 });
-  if (membership.access_status === "DISABLED") {
-    return Response.json({ error: "Turn access back on before making a link." }, { status: 400 });
-  }
-  if (!(await accountLinkAllowed({
-    callerSub: input.callerSub,
-    callerRole: input.callerRole,
-    targetSub: input.userSub,
-    storeId: input.storeId,
-    issueKind: "handoff",
-  }))) {
-    return Response.json({ error: "You cannot make a password link for that account." }, { status: 403 });
-  }
-  const purpose = membership.access_status === "PENDING" || !account.password_set ? "INVITE" : "RESET";
-  const token = await issueAuthToken(account.id, purpose, purpose === "INVITE" ? INVITE_HOURS : RESET_MINUTES / 60, input.storeId);
-  return { path: `/reset-password?token=${encodeURIComponent(token)}` };
+  return withTransaction(async () => {
+    const account = await accountBySub(input.userSub);
+    if (!account || account.status !== "ACTIVE") {
+      return Response.json({ error: "That staff member does not have a sign-in yet." }, { status: 400 });
+    }
+    await lockAccountEmail(account.email);
+    const membership = await sqlOne<{ role: string; access_status: string }>(
+      `select role, coalesce(access_status, 'ACTIVE') as access_status
+         from store_memberships where store_id = $1 and user_sub = $2`,
+      [input.storeId, input.userSub],
+    );
+    if (!membership) return Response.json({ error: "That staff member was not found." }, { status: 404 });
+    if (membership.access_status === "DISABLED") {
+      return Response.json({ error: "Turn access back on before making a link." }, { status: 400 });
+    }
+    if (!(await accountLinkAllowed({
+      callerSub: input.callerSub,
+      callerRole: input.callerRole,
+      targetSub: input.userSub,
+      storeId: input.storeId,
+      issueKind: "handoff",
+    }))) {
+      return Response.json({ error: "You cannot make a password link for that account." }, { status: 403 });
+    }
+    const purpose = membership.access_status === "PENDING" || !account.password_set ? "INVITE" : "RESET";
+    const token = await issueAuthToken(account.id, purpose, purpose === "INVITE" ? INVITE_HOURS : RESET_MINUTES / 60, input.storeId);
+    return { path: `/reset-password?token=${encodeURIComponent(token)}` };
+  });
 }
 
 export async function createInitialOwnerPasswordLink(storeId: string, userSub: string): Promise<{ path: string }> {
@@ -491,7 +523,10 @@ export async function createInitialOwnerPasswordLink(storeId: string, userSub: s
     [storeId, userSub],
   );
   if (membership?.role !== "OWNER") throw new Error("Owner membership is missing.");
-  const token = await issueAuthToken(account.id, "INVITE", INVITE_HOURS, storeId);
+  const token = await withTransaction(async () => {
+    await lockAccountEmail(account.email);
+    return issueAuthToken(account.id, "INVITE", INVITE_HOURS, storeId);
+  });
   return { path: `/reset-password?token=${encodeURIComponent(token)}` };
 }
 
@@ -510,7 +545,10 @@ export async function requestPasswordReset(request: Request, emailRaw: string): 
   }
   const account = email ? await accountByEmail(email) : null;
   if (account && account.status === "ACTIVE" && (await staffAccessAllowed(account.user_sub))) {
-    const token = await issueAuthToken(account.id, "RESET", RESET_MINUTES / 60, null);
+    const token = await withTransaction(async () => {
+      await lockAccountEmail(account.email);
+      return issueAuthToken(account.id, "RESET", RESET_MINUTES / 60, null);
+    });
     const url = resetUrl(token);
     const intro = account.password_set
       ? "Use this link to choose a new CypressBound password."
@@ -530,16 +568,56 @@ export async function requestPasswordReset(request: Request, emailRaw: string): 
   return Response.json({ ok: true, message, emailDelivery: true }, { headers: { "cache-control": "private, no-store" } });
 }
 
+const BLOCKED_LINK = "This link can no longer be used. That account now has access at another store, is an owner or manager, or has already signed in. Sign in if you already have a password, or ask the store owner for help.";
+
 export async function consumePasswordToken(token: string, password: string): Promise<Response> {
   if (!passwordLooksValid(password)) {
     return Response.json({ error: "Use a password with at least 10 characters." }, { status: 400 });
   }
   const passwordHash = await hashPassword(password);
-  const row = await sqlOne<{ result: string }>(
-    `select app_private.staff_consume_password_token($1, $2) as result`,
-    [hashToken(token), passwordHash],
-  );
-  if (row?.result !== "ok") {
+  const tokenHash = hashToken(token);
+  const result = await withTransaction(async () => {
+    const factsRow = await sqlOne<{
+      email: string;
+      user_sub: string;
+      store_id: string | null;
+      purpose: "INVITE" | "RESET";
+      usable: boolean;
+    }>(
+      `select email, user_sub, store_id::text as store_id, purpose, usable
+         from app_private.staff_token_redeem_facts($1)`,
+      [tokenHash],
+    );
+    if (!factsRow?.email) return "invalid";
+    await lockAccountEmail(factsRow.email);
+    const lockedFacts = await sqlOne<{ usable: boolean }>(
+      `select usable from app_private.staff_token_redeem_facts($1)`,
+      [tokenHash],
+    );
+    if (!lockedFacts?.usable) return "invalid";
+    if (factsRow.store_id) {
+      const facts = await loadAccountLinkFacts(factsRow.user_sub);
+      if (!canRedeemStoreLink({
+        storeId: factsRow.store_id,
+        purpose: factsRow.purpose,
+        memberships: facts.memberships,
+        neverSignedIn: facts.neverSignedIn,
+      })) {
+        const account = await accountBySub(factsRow.user_sub);
+        if (account) await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
+        return "blocked";
+      }
+    }
+    const row = await sqlOne<{ result: string }>(
+      `select app_private.staff_consume_password_token($1, $2) as result`,
+      [tokenHash, passwordHash],
+    );
+    return row?.result ?? "invalid";
+  });
+  if (result === "blocked") {
+    return Response.json({ error: BLOCKED_LINK }, { status: 400 });
+  }
+  if (result !== "ok") {
     return Response.json({ error: "That reset link is no longer valid. Ask for a new one." }, { status: 400 });
   }
   return Response.json({ ok: true }, { headers: { "cache-control": "private, no-store" } });
@@ -603,6 +681,7 @@ export async function inviteStaff(input: {
     return Response.json({ error: "Only the owner can invite a manager." }, { status: 403 });
   }
   const claimed = await withTransaction(async () => {
+    await lockAccountEmail(email);
     const userSub = `staff:${randomBytes(12).toString("hex")}`;
     const row = await sqlOne<StaffAccount & { created: boolean }>(
       `select id, email, user_sub, display_name, password_set, status, created
@@ -613,6 +692,7 @@ export async function inviteStaff(input: {
     if (row.status !== "ACTIVE") {
       return { error: Response.json({ error: "That staff account is turned off." }, { status: 400 }) };
     }
+    await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [row.id]);
     const existing = await sqlOne<{ role: string }>(
       `select role from store_memberships where user_sub = $1 and store_id = $2`,
       [row.user_sub, input.storeId],

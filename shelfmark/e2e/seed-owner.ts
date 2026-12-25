@@ -55,6 +55,28 @@ async function main() {
   if (!owner) throw new Error("Owner staff account is missing.");
   const link = await createInitialOwnerPasswordLink(flagship.id, owner.user_sub);
 
+  const setupStore = await sqlOne<{ id: string }>(
+    `insert into stores (slug, display_name, legal_entity_name, address)
+     values ('setup-books-e2e', 'Setup Books', 'Setup Books', '4 Main Street')
+     on conflict (slug) do update set display_name = excluded.display_name
+     returning id`,
+  );
+  if (!setupStore) throw new Error("Setup store is missing.");
+  await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [setupStore.id]);
+  await seedStoreBranding(setupStore.id, "Setup Books", "4 Main Street");
+  await sql(
+    `insert into staff_accounts (email, user_sub, display_name, status)
+     values ('setup-owner-e2e@example.com', 'staff:setup-owner-e2e', 'Setup Owner', 'ACTIVE')
+     on conflict (email) do update set user_sub = excluded.user_sub, display_name = excluded.display_name, status = 'ACTIVE', password_hash = null, password_set_at = null`,
+  );
+  await sql(
+    `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+     values ('staff:setup-owner-e2e', $1, 'OWNER', 'Setup Owner', 'ACTIVE')
+     on conflict (user_sub, store_id) do update set role = 'OWNER', access_status = 'ACTIVE'`,
+    [setupStore.id],
+  );
+  const setupLink = await createInitialOwnerPasswordLink(setupStore.id, "staff:setup-owner-e2e");
+
   await upsertStaff(CLERK_A_EMAIL, "staff:clerk-a-e2e", "Store A Clerk", CLERK_A_PASSWORD);
   await sql(
     `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
@@ -137,6 +159,8 @@ async function main() {
     ownerEmail: OWNER_LOGIN_EMAIL,
     ownerSetPasswordPath: link.path,
     ownerUserSub: owner.user_sub,
+    setupEmail: "setup-owner-e2e@example.com",
+    setupPath: setupLink.path,
     store: STORE,
     storeB: STORE_B,
     storeBOwnerEmail: STORE_B_OWNER_EMAIL,

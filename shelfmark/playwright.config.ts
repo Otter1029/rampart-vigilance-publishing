@@ -2,6 +2,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const artifacts = process.env.M14_E2E_ARTIFACTS || "/opt/cursor/artifacts/m14-auth-e2e";
+const gitSha = process.env.GIT_SHA || "uncommitted";
+const runId = process.env.E2E_RUN || "1";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,7 +13,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [["list"], ["json", { outputFile: `${artifacts}/playwright-report.json` }]],
+  reporter: [["list"], ["json", { outputFile: `${artifacts}/playwright-report-${gitSha}-run${runId}.json` }]],
   outputDir: `${artifacts}/test-results`,
   use: {
     baseURL: "http://127.0.0.1:43124",

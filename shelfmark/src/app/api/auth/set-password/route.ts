@@ -1,8 +1,8 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { readJson } from "@/lib/http";
+import { readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { ensureStoreReady } from "@/lib/seed";
-import { setSignedInPassword } from "@/lib/staff-auth";
+import { consumePasswordToken, setSignedInPassword } from "@/lib/staff-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,10 @@ export async function POST(request: Request) {
   }
   await ensureStoreReady();
   const body = await readJson(request);
+  const token = text(body.token);
+  if (token) {
+    return consumePasswordToken(token, typeof body.password === "string" ? body.password : "");
+  }
   return setSignedInPassword(
     request,
     typeof body.password === "string" ? body.password : "",
