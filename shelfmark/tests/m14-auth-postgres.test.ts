@@ -184,7 +184,7 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
     if (!singleStorePilotOn()) expect(usableForB).toBe(0);
   }, 120000);
 
-  it("rejects store B's kept link after store A invites the same new email", async () => {
+  it("keeps store B's original link after store A invites the same new email", async () => {
     const flagship = await restoreDevOwner();
     process.env.CURSOR_APP_ID = "test-app";
     const storeB = await makeStore("pg-stale-store-b", "user:dev");
@@ -220,16 +220,31 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
     }
     expect(fromA instanceof Response).toBe(false);
     if (!(fromA instanceof Response)) expect(fromA.path).toBeUndefined();
+    const account = await sqlOne<{ id: string; user_sub: string; password_hash: string | null }>(
+      `select id, user_sub, password_hash from staff_accounts where email = $1`,
+      [email],
+    );
+    const unused = await sqlOne<{ n: string }>(
+      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null and store_id is not null`,
+      [account!.id],
+    );
+    expect(unused?.n).toBe("1");
     const redeemed = await sqlOne<{ result: string }>(
       `select app_private.staff_consume_password_token($1, $2) as result`,
       [hashToken(tokenB), await hashPassword("stale-link-password")],
     );
-    expect(redeemed?.result).not.toBe("ok");
-    const account = await sqlOne<{ password_hash: string | null }>(
+    expect(redeemed?.result).toBe("ok");
+    const after = await sqlOne<{ password_hash: string | null }>(
       `select password_hash from staff_accounts where email = $1`,
       [email],
     );
-    expect(account?.password_hash).toBeNull();
+    expect(after?.password_hash).toBeTruthy();
+    const seats = await sql<{ store_id: string; access_status: string }>(
+      `select store_id, access_status from store_memberships where user_sub = $1`,
+      [account!.user_sub],
+    );
+    expect(seats.find((row) => row.store_id === storeB.id)?.access_status).toBe("ACTIVE");
+    expect(seats.find((row) => row.store_id === flagship!.id)?.access_status).toBe("PENDING");
   });
 
   it("keeps the cross-store link truth table", async () => {
