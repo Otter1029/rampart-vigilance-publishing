@@ -42,7 +42,7 @@ export function SignInGate() {
         setError(data.error || "That email or password did not match.");
         return;
       }
-      window.location.reload();
+      window.location.assign("/");
     } finally {
       setBusy(false);
     }
@@ -88,8 +88,8 @@ export function SignInGate() {
         </section>
       </main>
       <footer className="gate-footer">
-        <span>The Printed Page</span>
-        <span>610 Highway 39, Unit B, Ingram, TX 78025</span>
+        <span>{BRAND.displayName}</span>
+        <span>Staff sign-in for independent bookstores</span>
       </footer>
     </div>
   );

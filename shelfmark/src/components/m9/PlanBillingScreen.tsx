@@ -63,7 +63,8 @@ export function PlanBillingScreen({
       <section className="card">
         <p className="sandbox-banner">{data.sandbox_label}</p>
         <h1>Plan & Billing</h1>
-        <p className="muted">Live card charges stay held. This ledger is sandbox-only until launch.</p>
+        <p>Founder pricing is $49 a month or $499 a year for early independent bookstores.</p>
+        <p className="muted">Live card charges stay held. This ledger is sandbox-only until launch. This screen does not start a paid checkout.</p>
         {isNativeShell() ? <p className="muted">{NATIVE_BILLING_NOTICE}</p> : null}
         <div className="insights-tabs" role="tablist" aria-label="Billing sections">
           <button className={tab === "billing" ? "active" : ""} type="button" role="tab" aria-selected={tab === "billing"} onClick={() => setTab("billing")}>Plan & Billing</button>

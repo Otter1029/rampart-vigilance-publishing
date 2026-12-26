@@ -501,4 +501,51 @@ footer {
   }
   main { padding-bottom: calc(188px + env(safe-area-inset-bottom)); }
 }
+
+.front-door {
+  min-height: 100vh;
+  max-width: 100%;
+  overflow-x: hidden;
+  background: #FAF8F4;
+  color: #18221D;
+}
+.front-door-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  background: #143628;
+  color: #F6F2E8;
+  border-bottom: 3px solid #B6862C;
+}
+.front-door-top strong,
+.front-door h1,
+.front-door h2 {
+  font-family: var(--font-serif);
+}
+.front-door-top strong { display: block; font-size: 1.35rem; }
+.front-door-kicker { margin: 0 0 2px; color: #C59B27; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.front-door-signin { background: transparent; color: #F6F2E8; border-color: #C59B27; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.front-door-main { width: min(1080px, 100%); margin: 0 auto; padding: 36px 20px 48px; display: grid; gap: 28px; }
+.front-door-hero { display: grid; gap: 12px; max-width: 720px; }
+.front-door h1 { margin: 0; color: #143628; font-size: clamp(2rem, 4vw, 3.2rem); line-height: 1.15; font-weight: 600; }
+.front-door-lead { margin: 0; font-size: 1.12rem; line-height: 1.55; }
+.front-door-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.front-door-primary { background: #173B2D; border-color: #173B2D; color: #F6F2E8; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; padding: 10px 18px; }
+.front-door-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: #F6F2E8; border: 1px solid #C59B27; line-height: 1.5; }
+.front-door-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.front-door-card { background: #fffdf8; border: 1px solid #e2d8c8; border-top: 3px solid #B6862C; border-radius: 16px; padding: 16px; }
+.front-door-card h2 { margin: 0 0 8px; color: #173B2D; font-size: 1.2rem; }
+.front-door-card p { margin: 0; line-height: 1.5; }
+.front-door-pricing { background: #173B2D; color: #F6F2E8; border-radius: 18px; padding: 24px; border: 1px solid #B6862C; }
+.front-door-pricing .eyebrow { color: #C59B27; }
+.front-door-pricing h2 { margin: 6px 0 10px; font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.front-door-pricing p { margin: 0; line-height: 1.55; }
+.front-door-footer { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 18px; color: #6d6458; border-top: 1px solid #e2d8c8; }
+@media (max-width: 800px) {
+  .front-door-top { padding: 16px; }
+  .front-door-main { padding: 24px 16px 36px; }
+  .front-door-grid { grid-template-columns: 1fr; }
+}
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

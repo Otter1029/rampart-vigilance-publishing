@@ -53,8 +53,8 @@ export default function ResetPasswordPage() {
         </section>
       </main>
       <footer className="gate-footer">
-        <span>The Printed Page</span>
-        <span>610 Highway 39, Unit B, Ingram, TX 78025</span>
+        <span>{BRAND.displayName}</span>
+        <span>Staff account help</span>
       </footer>
     </div>
   );

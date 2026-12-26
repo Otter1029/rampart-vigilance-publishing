@@ -52,13 +52,24 @@ function csrfHeaders() {
   };
 }
 
+async function openStaffSignIn(page: Page) {
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in to CypressBound" })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Run the bookstore from one warm, simple place." })).toBeVisible();
+}
+
 async function ensureOwnerPassword(page: Page) {
   const data = await seed();
   await page.goto("/");
-  const signInHeading = page.getByRole("heading", { name: "Sign in to CypressBound" });
+  const frontDoor = page.getByRole("heading", { name: "Run the bookstore from one warm, simple place." });
   const signedIn = page.getByRole("button", { name: "Sign out" });
-  await expect(signInHeading.or(signedIn)).toBeVisible();
-  if (await signInHeading.isVisible()) {
+  await expect(frontDoor.or(signedIn)).toBeVisible();
+  if (await frontDoor.isVisible()) {
+    await openStaffSignIn(page);
     await signIn(page, data.ownerEmail, OWNER_PASSWORD);
     const signInError = page.getByText("That email or password did not match.");
     await expect(signedIn.or(signInError)).toBeVisible();
@@ -69,7 +80,7 @@ async function ensureOwnerPassword(page: Page) {
       data: { token, password: OWNER_PASSWORD },
     });
     expect(saved.status()).toBe(200);
-    await page.goto("/");
+    await openStaffSignIn(page);
     await signIn(page, data.ownerEmail, OWNER_PASSWORD);
   }
   await expect(signedIn).toBeVisible();
@@ -103,31 +114,45 @@ test("owner sets the first password from the setup link", async ({ page, context
   await page.screenshot({ path: `${ARTIFACTS}/01-owner-set-password.png`, fullPage: true });
 });
 
+test("signed-out visitors see the public front door and store APIs stay closed", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Run the bookstore from one warm, simple place." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "$49 a month or $499 a year" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Staff sign in" }).first()).toBeVisible();
+  await expect(page.getByText("610 Highway 39")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+  const bootstrap = await request.get("/api/bootstrap");
+  expect(bootstrap.status()).toBe(401);
+  await page.getByRole("link", { name: "Staff sign in" }).first().click();
+  await expect(page.getByRole("heading", { name: "Sign in to CypressBound" })).toBeVisible();
+});
+
 test("wrong password is rejected", async ({ page }) => {
   const data = await seed();
   await ensureOwnerPassword(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, data.ownerEmail, "wrong-password-1");
   await expect(page.getByText("That email or password did not match.")).toBeVisible();
 });
 
 test("forgot password asks the owner or manager when mail is off", async ({ page }) => {
   const data = await seed();
-  await page.goto("/");
+  await openStaffSignIn(page);
   await page.getByRole("button", { name: "Forgot password?" }).click();
   await expect(page.getByText("Account help")).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(data.ownerEmail);
   await page.getByRole("button", { name: "Ask for a reset" }).click();
-  await expect(page.getByText("Ask your store owner or manager to reset your password.")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Ask your store owner or manager to reset your password.");
   await page.screenshot({ path: `${ARTIFACTS}/02-forgot-password.png`, fullPage: true });
 });
 
 test("sign out stays signed out after reload", async ({ page }) => {
   await ensureOwnerPassword(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in to CypressBound" })).toBeVisible();
+  await signOut(page);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Sign in to CypressBound" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run the bookstore from one warm, simple place." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
 });
 
 test("owner invite copies a one-time clerk link and hides owner handoff", async ({ page, context }) => {
@@ -160,7 +185,8 @@ test("owner changes a signed-in password with the current password", async ({ pa
   await staffCard.getByRole("button", { name: "Save password" }).click();
   await expect(page.getByText("Password saved. Use it the next time you sign in.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, data.ownerEmail, OWNER_PASSWORD);
   await expect(page.getByText("That email or password did not match.")).toBeVisible();
   await signIn(page, data.ownerEmail, OWNER_PASSWORD_NEXT);
@@ -203,7 +229,8 @@ test("clerk cannot open staff management", async ({ page }) => {
   });
   expect(saved.status()).toBe(200);
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, "clerk-scope-e2e@example.com", "clerk-password-1");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Store settings" }).click();
@@ -225,11 +252,13 @@ test("owner can turn off a clerk, switch with a PIN, and a stale clerk session i
   })).status()).toBe(200);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, email, "clerk-password-1");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   const clerkCookies = await context.cookies();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
 
   await signIn(page, data.ownerEmail, OWNER_PASSWORD);
   await openSettings(page);
@@ -246,7 +275,8 @@ test("owner can turn off a clerk, switch with a PIN, and a stale clerk session i
   await expect(page.getByRole("banner")).toContainText("clerk ");
   await page.screenshot({ path: `${ARTIFACTS}/05-pin-switch.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, email, "clerk-password-1");
   await expect(page.getByText("That email or password did not match.")).toBeVisible();
 
@@ -257,13 +287,13 @@ test("owner can turn off a clerk, switch with a PIN, and a stale clerk session i
   const bare = await request.get(`/api/bootstrap?store=${data.store}`);
   expect(bare.status()).toBe(401);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in to CypressBound" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run the bookstore from one warm, simple place." })).toBeVisible();
   await page.screenshot({ path: `${ARTIFACTS}/06-signed-out.png`, fullPage: true });
 });
 
 test("manager cannot hand off the owner", async ({ page }) => {
   const data = await seed();
-  await page.goto("/");
+  await openStaffSignIn(page);
   await signIn(page, data.managerEmail, data.managerPassword);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await openSettings(page);
@@ -287,7 +317,7 @@ function inviteBodyHasSecret(body: Record<string, unknown>): boolean {
 
 test("store B invite of an existing clerk or owner returns no link and the invitee accepts after signing in", async ({ page }) => {
   const data = await seed();
-  await page.goto("/");
+  await openStaffSignIn(page);
   await signIn(page, data.storeBOwnerEmail, data.storeBOwnerPassword);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await openSettings(page);
@@ -329,11 +359,13 @@ test("store B invite of an existing clerk or owner returns no link and the invit
   expect(ownerHandoff.status()).toBe(403);
   expect(inviteBodyHasSecret(await ownerHandoff.json() as Record<string, unknown>)).toBe(false);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, data.clerkAEmail, data.storeBOwnerPassword);
   await expect(page.getByText("That email or password did not match.")).toBeVisible();
   await ensureOwnerPassword(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, data.ownerEmail, data.storeBOwnerPassword);
   await expect(page.getByText("That email or password did not match.")).toBeVisible();
   await signIn(page, data.clerkAEmail, data.clerkAPassword);
@@ -342,7 +374,8 @@ test("store B invite of an existing clerk or owner returns no link and the invit
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.screenshot({ path: `${ARTIFACTS}/08-cross-store-accept.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, data.ownerEmail, OWNER_PASSWORD);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Accept invite" })).toBeVisible();
@@ -350,7 +383,7 @@ test("store B invite of an existing clerk or owner returns no link and the invit
 
 test("store B manager cannot take over a multi-store owner or a viewer-only owner", async ({ page }) => {
   const data = await seed();
-  await page.goto("/");
+  await openStaffSignIn(page);
   await signIn(page, data.storeBOwnerEmail, data.storeBOwnerPassword);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   const firstInvite = await page.request.post(`/api/staff?store=${data.storeB}`, {
@@ -359,8 +392,8 @@ test("store B manager cannot take over a multi-store owner or a viewer-only owne
   });
   expect([200, 400]).toContain(firstInvite.status());
   expect(inviteBodyHasSecret(await firstInvite.json() as Record<string, unknown>)).toBe(false);
-  await page.getByRole("button", { name: "Sign out" }).click();
-
+  await signOut(page);
+  await openStaffSignIn(page);
   await signIn(page, data.storeBManagerEmail, data.storeBManagerPassword);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await openSettings(page);

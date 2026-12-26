@@ -4,7 +4,6 @@
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { useEffect, useState } from "react";
 import { OnboardingWizard } from "@/components/m9/OnboardingWizard";
-import { SignInGate } from "@/components/SignInGate";
 
 export default function OnboardingPage() {
   const [state, setState] = useState<{
@@ -42,7 +41,10 @@ export default function OnboardingPage() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load onboarding."));
   }, []);
 
-  if (signedOut) return <SignInGate />;
+  if (signedOut) {
+    if (typeof window !== "undefined") window.location.replace("/sign-in");
+    return <main className="shell"><p className="muted">Opening staff sign-in…</p></main>;
+  }
   if (error) return <main className="shell"><div className="banner">{error}</div></main>;
   if (!state) return <main className="shell"><p className="muted">Loading bookstore setup…</p></main>;
   return (

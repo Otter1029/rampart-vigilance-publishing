@@ -27,7 +27,6 @@ import { CatalogImportExportCard } from "./m7/CatalogImportExportCard";
 import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
 import { InsightsReorderScreen } from "./m8/InsightsReorderScreen";
 import { OnboardingWizard } from "./m9/OnboardingWizard";
-import { SignInGate } from "./SignInGate";
 import { PendingInvitesCard, type PendingInvite } from "./PendingInvitesCard";
 import { StaffManagementCard } from "./StaffManagementCard";
 import { storeWebAddressFromName } from "@/lib/store-web-address";
@@ -433,7 +432,12 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   }, [boot, storeQuery, screen]);
 
   if (signedOut) {
-    return <SignInGate />;
+    if (typeof window !== "undefined") window.location.replace("/");
+    return (
+      <div className="shell gate-shell">
+        <main className="gate-main"><p className="muted">Opening the front door…</p></main>
+      </div>
+    );
   }
 
   if (!boot && !onboarding && !error) {
@@ -515,8 +519,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           <button className="btn customers-pin" type="button" onClick={() => setLinksOpen(true)}>Links</button>
           <button className="btn" type="button" onClick={() => {
             void csrfFetch("/api/auth/sign-out", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(() => {
-              setBoot(null);
-              setSignedOut(true);
+              window.location.assign("/");
             }).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not sign out."));
           }}>Sign out</button>
           {boot?.viewer.simulated ? <span className="sandbox-pill">SANDBOX</span> : null}
