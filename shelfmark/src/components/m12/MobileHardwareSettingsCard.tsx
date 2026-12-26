@@ -23,11 +23,15 @@ export function MobileHardwareSettingsCard({
   storeQuery,
   role,
   storeId,
+  storeName,
+  storeAddress,
   onError,
 }: {
   storeQuery: string;
   role: string;
   storeId: string;
+  storeName: string;
+  storeAddress: string;
   onError: (value: string) => void;
 }) {
   const canManage = role === "OWNER" || role === "CO_OWNER_MANAGER";
@@ -86,12 +90,12 @@ export function MobileHardwareSettingsCard({
         <button className="btn" type="button" onClick={() => {
           setTestReceipt(true);
           void mobileHardwareBridge.printReceipt({
-            storeName: "The Printed Page",
-            address: "610 Highway 39, Unit B, Ingram, TX 78025",
+            storeName,
+            address: storeAddress,
             orderRef: "TEST-PRINT",
             lines: [{ text: "Receipt printer test", align: "center" }],
             totalLabel: "Test print",
-            footer: "The Printed Page",
+            footer: storeName,
           }).then((result) => {
             if (result.mode === "browser" && !printOnce.current) {
               printOnce.current = true;
@@ -201,8 +205,8 @@ export function MobileHardwareSettingsCard({
       {testReceipt ? (
         <ReceiptSheet receipt={{
           order_ref: "TEST-PRINT",
-          store_name: "The Printed Page",
-          store_address: "610 Highway 39, Unit B, Ingram, TX 78025",
+          store_name: storeName,
+          store_address: storeAddress,
           created_at: new Date().toISOString(),
           subtotal_cents: 0,
           tax_cents: 0,
@@ -211,7 +215,7 @@ export function MobileHardwareSettingsCard({
           change_due_cents: 0,
           tenders: [],
           lines: [{ title: "Receipt printer test", sku: null, qty: 1, unit_price_cents: 0, line_total_cents: 0 }],
-          footer: "The Printed Page",
+          footer: storeName,
         }} />
       ) : null}
     </section>

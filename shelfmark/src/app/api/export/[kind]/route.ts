@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { withSession } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
-import { abebooksCsv, amazonCsv, ebayCsv, ingramCsv, squareCsv, type CatalogExportRow } from "@/lib/exports";
+import { abebooksCsv, amazonCsv, ebayCsv, ingramCsv, squareCsv, storeExportLocation, type CatalogExportRow } from "@/lib/exports";
 import { exportedCellsAreSafe } from "@/lib/export-validate";
 import { csvResponse, isUuid, json } from "@/lib/http";
 import { loadSquareConfig } from "@/lib/square";
@@ -31,7 +31,13 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
       );
     }
     if (kind === "amazon") return safeCsv("amazon-listings.tsv", amazonCsv(items), "text/tab-separated-values; charset=utf-8");
-    if (kind === "ebay") return safeCsv("ebay-listings.csv", ebayCsv(items, "Ingram, TX"));
+    if (kind === "ebay") {
+      const place = await sqlOne<{ city: string | null; region: string | null; address: string }>(
+        `select city, region, address from stores where id = $1`,
+        [session.store.id],
+      );
+      return safeCsv("ebay-listings.csv", ebayCsv(items, storeExportLocation(place ?? { address: session.store.address })));
+    }
     if (kind === "abebooks") return safeCsv("abebooks-listings.tsv", abebooksCsv(items), "text/tab-separated-values; charset=utf-8");
     if (kind === "ingram") {
       const poId = new URL(request.url).searchParams.get("po") ?? "";

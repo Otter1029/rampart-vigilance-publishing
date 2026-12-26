@@ -305,7 +305,16 @@ export const EBAY_HEADERS = [
   "Location",
 ];
 
-export function ebayCsv(items: CatalogExportRow[], location = "Ingram, TX"): string {
+export function storeExportLocation(input: { city?: string | null; region?: string | null; address?: string | null }): string {
+  const city = input.city?.trim() ?? "";
+  const region = input.region?.trim() ?? "";
+  if (city && region) return `${city}, ${region}`;
+  if (city) return city;
+  if (region) return region;
+  return input.address?.trim() || "";
+}
+
+export function ebayCsv(items: CatalogExportRow[], location = ""): string {
   const rows = channelRows(items, "EBY")
     .filter((item) => listingImages(item).length > 0 || delist(item))
     .map((item) => {

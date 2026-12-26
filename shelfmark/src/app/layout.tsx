@@ -10,7 +10,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: brandTitle("The Printed Page"),
+  title: brandTitle(),
   description: "Inventory, used-book intake, purchasing, and Square export for independent bookstores. Rampart Vigilance Publishing LLC.",
   manifest: "/manifest.webmanifest",
   icons: {

@@ -454,7 +454,7 @@ async function dispatchProvider(input: {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        from: process.env.NEWSLETTER_FROM_EMAIL?.trim() || "newsletter@localhost",
+        from: process.env.NEWSLETTER_FROM_EMAIL?.trim() || "CypressBound <newsletter@cypressbound.com>",
         to: [recipient.email],
         subject: input.subject,
         html: input.htmlFor(recipient.unsubscribeUrl),

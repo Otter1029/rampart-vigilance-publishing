@@ -17,7 +17,7 @@ type Provider = {
 };
 
 const LABELS: Record<Provider["provider"], { title: string; copy: string }> = {
-  SQUARE: { title: "Square", copy: "Keep The Printed Page on the existing Square register and catalog sync." },
+  SQUARE: { title: "Square", copy: "Keep this store on the existing Square register and catalog sync." },
   STRIPE_CONNECT: { title: "Stripe Connect & Terminal", copy: "Sandbox Terminal readers such as WisePOS E. Live charges stay gated." },
   EXTERNAL_TERMINAL: { title: "External Terminal (BYOP)", copy: "Ring the sale on a bank terminal, then record the approval code here." },
   CLOVER_REST_PAY: { title: "Clover REST Pay Display", copy: "Send the sale to the paired Clover counter display. Live charges stay gated." },

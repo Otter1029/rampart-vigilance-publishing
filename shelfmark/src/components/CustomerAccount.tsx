@@ -45,9 +45,9 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
   const [avatarUrl, setAvatarUrl] = useState("");
   const [channels, setChannels] = useState<ChannelPill[]>([]);
   const [brand, setBrand] = useState({
-    displayName: "The Printed Page",
-    address: "610 Highway 39, Unit B, Ingram, TX 78025",
-    email: "info@theprintedpage-ingram.com",
+    displayName: "This bookstore",
+    address: "",
+    email: "",
     logoUrl: null as string | null,
     showPoweredBy: true,
     poweredByUrl: `https://cypressbound.com?ref=${encodeURIComponent(storeSlug)}`,
@@ -86,9 +86,9 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
       .then((response) => response.json())
       .then((data: { displayName?: string; address?: string; email?: string | null; logoUrl?: string | null; showPoweredBy?: boolean; poweredByUrl?: string; primary?: string; accent?: string; surface?: string; ink?: string }) => {
         setBrand({
-          displayName: data.displayName || "The Printed Page",
-          address: data.address || "610 Highway 39, Unit B, Ingram, TX 78025",
-          email: data.email || "info@theprintedpage-ingram.com",
+          displayName: data.displayName || "This bookstore",
+          address: data.address || "",
+          email: data.email || "",
           logoUrl: data.logoUrl ?? null,
           showPoweredBy: data.showPoweredBy !== false,
           poweredByUrl: data.poweredByUrl || `https://cypressbound.com?ref=${encodeURIComponent(storeSlug)}`,
@@ -294,7 +294,7 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
         }}>Save interests</button>
       </section>
       <section className="card">
-        <h2>In-Stock Picks at The Printed Page</h2>
+        <h2>In-Stock Picks at {brand.displayName}</h2>
         {picks.length === 0 ? <p className="muted">No in-stock picks match these interests yet.</p> : null}
         {picks.map((pick) => (
           <div key={pick.id} className="toolbar">

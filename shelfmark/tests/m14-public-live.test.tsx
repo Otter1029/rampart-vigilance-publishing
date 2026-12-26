@@ -204,6 +204,36 @@ describe("account deletion and store closure", () => {
     await sql(`delete from stores where id = $1`, [store!.id]);
   });
 
+  it("requires a store slug for a customer magic link and keeps mail defaults off Tenant #1", async () => {
+    await ensureStoreReady();
+    const { POST } = await import("../src/app/api/v1/customer/auth/magic-link/route");
+    const missing = await POST(new Request("http://127.0.0.1:43123/api/v1/customer/auth/magic-link", {
+      method: "POST",
+      headers: originHeaders({ "x-real-ip": "192.0.2.55" }),
+      body: JSON.stringify({ email: "reader@example.com" }),
+    }));
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ error: "Choose the store for this sign-in link." });
+
+    const mail = await readFile(path.join(ROOT, "src/lib/staff-mail.ts"), "utf8");
+    const layout = await readFile(path.join(ROOT, "src/app/layout.tsx"), "utf8");
+    const account = await readFile(path.join(ROOT, "src/components/CustomerAccount.tsx"), "utf8");
+    const hardware = await readFile(path.join(ROOT, "src/components/m12/MobileHardwareSettingsCard.tsx"), "utf8");
+    const payments = await readFile(path.join(ROOT, "src/components/m11/PaymentsSettingsCard.tsx"), "utf8");
+    const square = await readFile(path.join(ROOT, "src/lib/square.ts"), "utf8");
+    const exportsLib = await readFile(path.join(ROOT, "src/lib/exports.ts"), "utf8");
+    expect(layout).toContain("brandTitle()");
+    expect(layout).not.toContain("The Printed Page");
+    expect(mail).toContain('process.env.STAFF_MAIL_FROM?.trim() || "CypressBound <noreply@cypressbound.com>"');
+    expect(mail).not.toContain("beth.t@example.com");
+    expect(mail).not.toContain("The Printed Page");
+    for (const source of [account, hardware, payments, square, exportsLib]) {
+      expect(source).not.toContain("The Printed Page");
+      expect(source).not.toContain("Ingram, TX");
+      expect(source).not.toContain("610 Highway 39");
+    }
+  });
+
   it("rate-limits password reset attempts by proxy IP", async () => {
     await ensureStoreReady();
     const { POST } = await import("../src/app/api/auth/reset-password/route");

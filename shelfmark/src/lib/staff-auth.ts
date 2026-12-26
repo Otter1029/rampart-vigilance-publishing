@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { getIdentity, type VerifiedIdentity } from "../../cursor/identity";
 import { sql, sqlOne, withTransaction } from "./db";
 import { clientIp, takePersistedRateLimit } from "./rate-limit";
-import { sendStaffMail, staffMailHtml } from "./staff-mail";
+import { sendStaffMail, staffMailHtml, staffMailStore } from "./staff-mail";
 import { staffDisplayName, usableStaffName } from "./staff-display";
 import { staffEmailDeliveryEnabled, staffLinkOrigin } from "./staff-origin";
 import { PILOT_OTHER_STORE, belongsToAnotherStore, singleStorePilotOn } from "./pilot";
@@ -593,15 +593,19 @@ export async function requestPasswordReset(request: Request, emailRaw: string): 
     const intro = account.password_set
       ? "Use this link to choose a new CypressBound password."
       : "Use this link to set your CypressBound password for the first time.";
+    const store = await staffMailStore(null, account.user_sub);
+    const footer = [store.name, store.address].filter(Boolean).join("\n");
     await sendStaffMail({
       to: account.email,
       subject: account.password_set ? "Reset your CypressBound password" : "Set your CypressBound password",
-      text: `${intro}\n\n${url}\n\nThe Printed Page\n610 Highway 39, Unit B, Ingram, TX 78025`,
+      text: `${intro}\n\n${url}\n\n${footer}`,
       html: staffMailHtml({
         heading: account.password_set ? "Reset your password" : "Set your password",
         intro,
         actionLabel: account.password_set ? "Reset password" : "Set your password",
         actionUrl: url,
+        storeName: store.name,
+        storeAddress: store.address,
       }),
     });
   }
@@ -791,16 +795,20 @@ export async function inviteStaff(input: {
   }
   const url = `${staffLinkOrigin()}${claimed.path}`;
   if (staffEmailDeliveryEnabled()) {
+    const store = await staffMailStore(input.storeId);
+    const footer = [store.name, store.address].filter(Boolean).join("\n");
     await sendStaffMail({
       storeId: input.storeId,
       to: email,
       subject: "You are invited to CypressBound",
-      text: `Set your password to join the store.\n\n${url}\n\nThe Printed Page\n610 Highway 39, Unit B, Ingram, TX 78025`,
+      text: `Set your password to join the store.\n\n${url}\n\n${footer}`,
       html: staffMailHtml({
         heading: "Set your password",
         intro: "You were invited to CypressBound. Use this link to set your password.",
         actionLabel: "Set your password",
         actionUrl: url,
+        storeName: store.name,
+        storeAddress: store.address,
       }),
     });
     return { ok: true };

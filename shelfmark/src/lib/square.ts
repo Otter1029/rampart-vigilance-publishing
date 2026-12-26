@@ -20,10 +20,11 @@ export async function loadSquareConfig(storeId: string): Promise<SquareConfig> {
     square_environment: string;
     square_location_id: string | null;
     square_location_name: string;
+    display_name: string;
     is_flagship: boolean;
   }>(
     `select st.square_access_token, st.square_webhook_signature_key, st.google_books_api_key, st.square_environment,
-            s.square_location_id, s.square_location_name, s.is_flagship
+            s.square_location_id, s.square_location_name, s.display_name, s.is_flagship
      from stores s
      join store_settings st on st.store_id = s.id
      where s.id = $1`,
@@ -33,7 +34,7 @@ export async function loadSquareConfig(storeId: string): Promise<SquareConfig> {
   return {
     accessToken: decryptSecret(row?.square_access_token) || (flagshipEnv ? process.env.SQUARE_ACCESS_TOKEN?.trim() || null : null),
     locationId: row?.square_location_id || (flagshipEnv ? process.env.SQUARE_LOCATION_ID?.trim() || null : null),
-    locationName: row?.square_location_name || "The Printed Page",
+    locationName: row?.square_location_name || row?.display_name || "Bookstore",
     webhookKey: decryptSecret(row?.square_webhook_signature_key) || (flagshipEnv ? process.env.SQUARE_WEBHOOK_SIGNATURE_KEY?.trim() || null : null),
     environment: row?.square_environment || "production",
     googleBooksKey: decryptSecret(row?.google_books_api_key) || (flagshipEnv ? process.env.GOOGLE_BOOKS_API_KEY?.trim() || null : null),

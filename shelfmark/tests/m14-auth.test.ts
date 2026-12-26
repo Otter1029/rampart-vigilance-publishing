@@ -350,6 +350,8 @@ describe("milestone 14 staff sign-in", () => {
         || rel.startsWith("/v1/webhooks/")
         || rel.startsWith("/v1/customer/")
         || rel.startsWith("/auth/")
+        || rel === "/health/route.ts"
+        || rel === "/ready/route.ts"
         || rel === "/v1/auth/refresh/route.ts";
     });
     const guarded = routes.filter((file) => !open.includes(file));

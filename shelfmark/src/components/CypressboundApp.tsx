@@ -1561,7 +1561,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
       {tab === "store" ? (
     <div className="grid-2">
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
-      <MobileHardwareSettingsCard storeQuery={storeQuery} role={boot.role} storeId={boot.store.id} onError={onError} />
+      <MobileHardwareSettingsCard storeQuery={storeQuery} role={boot.role} storeId={boot.store.id} storeName={boot.branding?.display_name || boot.store.display_name} storeAddress={boot.store.address} onError={onError} />
       <StaffManagementCard storeQuery={storeQuery} role={boot.role} onError={onError} />
       <WebsiteSocialsCard storeQuery={storeQuery} onError={onError} />
       <PartnerLinksCard storeQuery={storeQuery} role={boot.role} onError={onError} />

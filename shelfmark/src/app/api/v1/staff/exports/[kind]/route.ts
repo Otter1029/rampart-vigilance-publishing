@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
-import { abebooksCsv, amazonCsv, ebayCsv, squareCsv, type CatalogExportRow } from "@/lib/exports";
+import { abebooksCsv, amazonCsv, ebayCsv, squareCsv, storeExportLocation, type CatalogExportRow } from "@/lib/exports";
 import { exportedCellsAreSafe, validateExportRows, type ExportKind } from "@/lib/export-validate";
 import { csvResponse, json } from "@/lib/http";
 import { loadSquareConfig } from "@/lib/square";
@@ -48,7 +48,11 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
       filename = "amazon-listings.tsv";
       contentType = "text/tab-separated-values; charset=utf-8";
     } else if (kind === "ebay") {
-      body = ebayCsv(items, "Ingram, TX");
+      const place = await sqlOne<{ city: string | null; region: string | null; address: string }>(
+        `select city, region, address from stores where id = $1`,
+        [session.storeId],
+      );
+      body = ebayCsv(items, storeExportLocation(place ?? { address: session.address }));
       filename = "ebay-listings.csv";
     } else {
       body = abebooksCsv(items);
