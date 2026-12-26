@@ -1,6 +1,7 @@
 -- © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 -- P1 fixes after Milestone 12: one Clover merchant belongs to one store,
 -- webhook routing uses that owner, and staff account deletion is transactional.
+-- Staff login tables arrive in 030. Migration 040 finishes login removal and store closure.
 
 CREATE TABLE IF NOT EXISTS public.store_clover_merchants (
   merchant_id text PRIMARY KEY CHECK (char_length(merchant_id) BETWEEN 1 AND 64),
@@ -49,6 +50,9 @@ UPDATE public.store_clover_devices d
 
 ALTER TABLE public.account_deletion_requests
   ADD COLUMN IF NOT EXISTS completed_at timestamptz;
+
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS closed_at timestamptz;
 
 CREATE OR REPLACE FUNCTION app_private.claim_clover_merchant(p_store_id uuid, p_merchant_id text)
 RETURNS text
@@ -166,6 +170,7 @@ AS $$
 DECLARE
   owned record;
   owner_count integer;
+  store_closed timestamptz;
 BEGIN
   IF p_user_sub IS NULL OR btrim(p_user_sub) = '' THEN
     status := 'BLOCKED';
@@ -201,13 +206,18 @@ BEGIN
      WHERE remaining.store_id = owned.store_id
        AND remaining.role = 'OWNER';
 
-    IF owner_count <= 1 THEN
+    SELECT s.closed_at
+      INTO store_closed
+      FROM public.stores s
+     WHERE s.id = owned.store_id;
+
+    IF owner_count <= 1 AND store_closed IS NULL THEN
       INSERT INTO public.account_deletion_requests (user_sub, store_id, status, note)
       VALUES (
         p_user_sub,
         coalesce(p_store_id, owned.store_id),
         'BLOCKED_SOLE_OWNER',
-        'Assign another store owner before deleting your account.'
+        'Assign another store owner or close the store before deleting your account.'
       );
       status := 'BLOCKED';
       code := 'SOLE_OWNER';

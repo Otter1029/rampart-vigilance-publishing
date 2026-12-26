@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { csrfFetch } from "@/lib/csrf-fetch";
+import { LegalLinks } from "@/components/LegalLinks";
 
 export function SignupGate({ pilotOn }: { pilotOn: boolean }) {
   const [name, setName] = useState("");
@@ -79,7 +80,7 @@ export function SignupGate({ pilotOn }: { pilotOn: boolean }) {
                 </label>
                 <label className="field span setup-check">
                   <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-                  I agree to the terms and privacy notice.
+                  I agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy notice</a>.
                 </label>
               </div>
               {error ? <p className="field-error">{error}</p> : null}
@@ -96,6 +97,7 @@ export function SignupGate({ pilotOn }: { pilotOn: boolean }) {
       <footer className="gate-footer">
         <span>{BRAND.displayName}</span>
         <span>Independent bookstore operations</span>
+        <LegalLinks />
       </footer>
     </div>
   );

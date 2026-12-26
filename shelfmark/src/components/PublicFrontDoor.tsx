@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { BRAND } from "@/lib/brand";
+import { LegalLinks } from "@/components/LegalLinks";
 
 const HIGHLIGHTS = [
   {
@@ -81,6 +82,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
       <footer className="front-door-footer">
         <span>{BRAND.displayName}</span>
         <span>Independent bookstore operations</span>
+        <LegalLinks />
       </footer>
     </div>
   );

@@ -1,0 +1,221 @@
+// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { signAccessToken } from "../src/lib/api-auth";
+import { sql, sqlOne } from "../src/lib/db";
+import { clientIp } from "../src/lib/rate-limit";
+import { ensureStoreReady } from "../src/lib/seed";
+import { clearTenantContext } from "../src/lib/tenant-context";
+import PrivacyPage from "../src/app/privacy/page";
+import TermsPage from "../src/app/terms/page";
+
+const ROOT = path.resolve(__dirname, "..");
+
+function originHeaders(extra: Record<string, string> = {}) {
+  return {
+    "content-type": "application/json",
+    origin: "http://127.0.0.1:43123",
+    host: "127.0.0.1:43123",
+    "x-cypressbound-csrf": "cypressbound",
+    ...extra,
+  };
+}
+
+describe("public launch pages and health", () => {
+  it("renders terms and privacy for Rampart Vigilance Publishing LLC", () => {
+    const terms = renderToStaticMarkup(<TermsPage />);
+    const privacy = renderToStaticMarkup(<PrivacyPage />);
+    for (const html of [terms, privacy]) {
+      expect(html).toContain("Rampart Vigilance Publishing LLC");
+      expect(html).toContain("Texas");
+      expect(html).toContain("CypressBound");
+      expect(html).toContain("info@cypressbound.com");
+      expect(html).toContain('href="/terms"');
+      expect(html).toContain('href="/privacy"');
+      expect(html).not.toContain("The Printed Page");
+      expect(html).not.toContain("610 Highway 39");
+    }
+    expect(terms).toContain("Terms of Service");
+    expect(privacy).toContain("Privacy Policy");
+  });
+
+  it("links the legal pages from the front door, sign-in, and sign-up", async () => {
+    const door = await readFile(path.join(ROOT, "src/components/PublicFrontDoor.tsx"), "utf8");
+    const gate = await readFile(path.join(ROOT, "src/components/SignInGate.tsx"), "utf8");
+    const signup = await readFile(path.join(ROOT, "src/components/SignupGate.tsx"), "utf8");
+    for (const source of [door, gate, signup]) {
+      expect(source).toContain("LegalLinks");
+    }
+    expect(signup).toContain('href="/terms"');
+    expect(signup).toContain('href="/privacy"');
+  });
+
+  it("returns liveness and a database readiness ping without secrets", async () => {
+    const { GET: health } = await import("../src/app/api/health/route");
+    const live = await health();
+    expect(live.status).toBe(200);
+    expect(await live.json()).toEqual({ ok: true });
+
+    await ensureStoreReady();
+    const { GET: ready } = await import("../src/app/api/ready/route");
+    const ping = await ready();
+    expect(ping.status).toBe(200);
+    const body = await ping.json() as Record<string, unknown>;
+    expect(body).toEqual({ ok: true, db: "ok" });
+    expect(JSON.stringify(body)).not.toMatch(/password|secret|stack|postgres/i);
+  });
+
+  it("prefers the proxy IP and the rightmost forwarded hop", () => {
+    const spoofed = new Request("http://127.0.0.1/api/health", {
+      headers: { "x-forwarded-for": "203.0.113.9, 198.51.100.4", "x-real-ip": "192.0.2.8" },
+    });
+    expect(clientIp(spoofed)).toBe("192.0.2.8");
+    const forwarded = new Request("http://127.0.0.1/api/health", {
+      headers: { "x-forwarded-for": "203.0.113.9, 198.51.100.4" },
+    });
+    expect(clientIp(forwarded)).toBe("198.51.100.4");
+  });
+});
+
+describe("account deletion and store closure", () => {
+  it("deletes a clerk login, sessions, and unused links right away", async () => {
+    await ensureStoreReady();
+    clearTenantContext();
+    const store = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('live-clerk-delete', 'Clerk Delete Books', 'Clerk Delete Books', '2 Main Street')
+       on conflict (slug) do update set display_name = excluded.display_name
+       returning id`,
+    );
+    const ownerSub = "user:live-owner";
+    const clerkSub = "user:live-clerk";
+    await sql(
+      `insert into store_memberships (user_sub, store_id, role, display_name)
+       values ($1,$2,'OWNER','Owner'), ($3,$2,'CLERK','Clerk')
+       on conflict (user_sub, store_id) do update set role = excluded.role`,
+      [ownerSub, store!.id, clerkSub],
+    );
+    const account = await sqlOne<{ id: string }>(
+      `insert into staff_accounts (email, user_sub, display_name, password_hash, status)
+       values ('clerk-live@example.com', $1, 'Clerk', 'scrypt$test', 'ACTIVE')
+       on conflict (user_sub) do update set email = excluded.email, status = 'ACTIVE', display_name = 'Clerk'
+       returning id`,
+      [clerkSub],
+    );
+    await sql(
+      `insert into staff_sessions (account_id, token_hash, expires_at, store_id)
+       values ($1, $2, now() + interval '1 day', $3)`,
+      [account!.id, `session-${randomUUID()}`, store!.id],
+    );
+    await sql(
+      `insert into staff_auth_tokens (account_id, purpose, token_hash, expires_at, store_id)
+       values ($1, 'RESET', $2, now() + interval '1 hour', $3)`,
+      [account!.id, `token-${randomUUID()}`, store!.id],
+    );
+
+    const token = await signAccessToken(clerkSub, "sid-live-clerk");
+    const { POST } = await import("../src/app/api/v1/account/deletion/route");
+    const response = await POST(new Request("http://127.0.0.1:43123/api/v1/account/deletion", {
+      method: "POST",
+      headers: originHeaders({
+        authorization: `Bearer ${token}`,
+        "x-store-id": store!.id,
+        "idempotency-key": randomUUID(),
+      }),
+      body: JSON.stringify({ confirm: true }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ data: { status: "COMPLETED" } });
+
+    const deleted = await sqlOne<{ status: string; email: string; display_name: string }>(
+      `select status, email, display_name from staff_accounts where id = $1`,
+      [account!.id],
+    );
+    expect(deleted?.status).toBe("DISABLED");
+    expect(deleted?.display_name).toBe("Deleted account");
+    expect(deleted?.email).toMatch(/^deleted\+/);
+    const sessions = await sqlOne<{ n: string }>(
+      `select count(*)::text as n from staff_sessions where account_id = $1 and revoked_at is null`,
+      [account!.id],
+    );
+    const tokens = await sqlOne<{ n: string }>(
+      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and revoked_at is null and used_at is null`,
+      [account!.id],
+    );
+    expect(sessions?.n).toBe("0");
+    expect(tokens?.n).toBe("0");
+    const membership = await sqlOne(`select id from store_memberships where user_sub = $1`, [clerkSub]);
+    expect(membership).toBeNull();
+
+    await sql(`delete from staff_auth_tokens where account_id = $1`, [account!.id]);
+    await sql(`delete from staff_sessions where account_id = $1`, [account!.id]);
+    await sql(`delete from staff_accounts where id = $1`, [account!.id]);
+    await sql(`delete from account_deletion_requests where store_id = $1`, [store!.id]);
+    await sql(`delete from stores where id = $1`, [store!.id]);
+  });
+
+  it("lets a sole owner delete the login after the store is closed", async () => {
+    await ensureStoreReady();
+    clearTenantContext();
+    const store = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('live-sole-close', 'Sole Close Books', 'Sole Close Books', '3 Main Street')
+       on conflict (slug) do update set display_name = excluded.display_name, closed_at = null
+       returning id`,
+    );
+    const ownerSub = "user:live-sole";
+    await sql(
+      `insert into store_memberships (user_sub, store_id, role, display_name)
+       values ($1,$2,'OWNER','Sole Owner')
+       on conflict (user_sub, store_id) do update set role = 'OWNER'`,
+      [ownerSub, store!.id],
+    );
+    const token = await signAccessToken(ownerSub, "sid-live-sole");
+    const { POST: closeStore } = await import("../src/app/api/v1/account/store-closure/route");
+    const closed = await closeStore(new Request("http://127.0.0.1:43123/api/v1/account/store-closure", {
+      method: "POST",
+      headers: originHeaders({
+        authorization: `Bearer ${token}`,
+        "x-store-id": store!.id,
+      }),
+      body: JSON.stringify({ confirm: true }),
+    }));
+    expect(closed.status).toBe(200);
+    const row = await sqlOne<{ closed_at: string | null }>(`select closed_at::text from stores where id = $1`, [store!.id]);
+    expect(row?.closed_at).toBeTruthy();
+
+    const { POST: deleteAccount } = await import("../src/app/api/v1/account/deletion/route");
+    const deleted = await deleteAccount(new Request("http://127.0.0.1:43123/api/v1/account/deletion", {
+      method: "POST",
+      headers: originHeaders({
+        authorization: `Bearer ${token}`,
+        "x-store-id": store!.id,
+        "idempotency-key": randomUUID(),
+      }),
+      body: JSON.stringify({ confirm: true }),
+    }));
+    expect(deleted.status).toBe(200);
+
+    await sql(`delete from store_closure_requests where store_id = $1`, [store!.id]);
+    await sql(`delete from account_deletion_requests where store_id = $1`, [store!.id]);
+    await sql(`delete from stores where id = $1`, [store!.id]);
+  });
+
+  it("rate-limits password reset attempts by proxy IP", async () => {
+    await ensureStoreReady();
+    const { POST } = await import("../src/app/api/auth/reset-password/route");
+    let limited = false;
+    for (let i = 0; i < 14; i += 1) {
+      const response = await POST(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
+        method: "POST",
+        headers: originHeaders({ "x-real-ip": "192.0.2.44" }),
+        body: JSON.stringify({ token: "short", password: "long-enough-password" }),
+      }));
+      if (response.status === 429) limited = true;
+    }
+    expect(limited).toBe(true);
+  });
+});

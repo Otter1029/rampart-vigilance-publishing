@@ -6,10 +6,15 @@ import { setTenantContext } from "@/lib/tenant-context";
 import { resolveStoreWebAddress } from "@/lib/store-web-address";
 import { storeWebAddressTaken } from "@/lib/onboarding-flagship";
 import { PILOT_NO_SIGNUPS, singleStorePilotOn } from "@/lib/pilot";
+import { rejectIfIpLimited } from "@/lib/rate-limit";
+import { ensureStoreReady } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+    await ensureStoreReady();
+    const limited = await rejectIfIpLimited(request, "stores-ip", 12);
+    if (limited) return limited;
     return withSession(request, async (session) => {
     const blocked = assertWritable(session);
     if (blocked) return blocked;

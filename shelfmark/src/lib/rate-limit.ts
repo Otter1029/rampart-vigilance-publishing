@@ -52,8 +52,22 @@ export async function takePersistedRateLimit(key: string, limit: number, now = D
 }
 
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "local";
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const hops = request.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean) ?? [];
+  const rightmost = hops[hops.length - 1];
+  return rightmost || "local";
+}
+
+export async function rejectIfIpLimited(
+  request: Request,
+  bucket: string,
+  limit: number,
+  windowMs = 15 * 60_000,
+): Promise<Response | null> {
+  const ok = await takePersistedRateLimit(`${bucket}:${clientIp(request)}`, limit, Date.now(), windowMs);
+  if (ok) return null;
+  return Response.json({ error: "Too many tries. Wait a few minutes and try again." }, { status: 429 });
 }
 
 export async function allowPublicRequest(storeSlug: string, ip: string, now = Date.now()): Promise<boolean> {

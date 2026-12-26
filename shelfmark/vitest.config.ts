@@ -12,6 +12,9 @@ export default defineConfig({
     },
     exclude: ["**/node_modules/**", "**/e2e/**"],
   },
+  esbuild: {
+    jsx: "automatic",
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

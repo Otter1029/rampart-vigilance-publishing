@@ -298,6 +298,12 @@ footer {
 .gate-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .gate-actions .btn { min-height: 44px; }
 .gate-footer { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 12px 18px 18px; line-height: 1.4; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.legal-links a { color: #173B2D; }
+.legal-main { display: grid; place-items: start center; padding: 32px 18px 48px; }
+.legal-card { width: min(720px, 100%); background: #fffdf8; border-color: #C59B27; }
+.legal-card h1, .legal-card h2 { color: #143628; font-family: var(--font-serif); }
+.legal-card p, .legal-card li { line-height: 1.55; }
 .staff-management-card ul { margin: 12px 0; padding-left: 18px; display: grid; gap: 8px; }
 .staff-management-card .field.span { margin-top: 8px; }
 .signed-in-as { margin: 0 0 4px; font-weight: 700; color: #143628; }

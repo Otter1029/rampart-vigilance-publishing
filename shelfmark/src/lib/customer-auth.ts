@@ -5,6 +5,7 @@ import { sql, sqlOne } from "./db";
 import { customerJwtSecret } from "./api-auth";
 import { deriveSigningKey } from "./secrets";
 import { runWithTenant } from "./tenant-context";
+import { clientIp } from "./rate-limit";
 
 const scrypt = promisify(scryptCb) as (
   password: string,
@@ -205,7 +206,6 @@ export function unsubscribeToken(storeId: string, email: string): string {
 }
 
 export function ipHash(request: Request): string {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  return createHash("sha256").update(ip).digest("hex");
+  return createHash("sha256").update(clientIp(request)).digest("hex");
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

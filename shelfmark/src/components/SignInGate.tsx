@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { csrfFetch } from "@/lib/csrf-fetch";
+import { LegalLinks } from "@/components/LegalLinks";
 
 export function SignInGate() {
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
@@ -91,6 +92,7 @@ export function SignInGate() {
       <footer className="gate-footer">
         <span>{BRAND.displayName}</span>
         <span>Independent bookstore operations</span>
+        <LegalLinks />
       </footer>
     </div>
   );

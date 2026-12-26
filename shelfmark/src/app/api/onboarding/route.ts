@@ -11,6 +11,7 @@ import { ensureOwnerStaffAccount, resolveRequestIdentity } from "@/lib/staff-aut
 import { claimFlagshipStore, flagshipIsOpen, flagshipStoreStatus, storeWebAddressTaken } from "@/lib/onboarding-flagship";
 import { mutationGuard } from "@/lib/request-guard";
 import { PILOT_NO_SIGNUPS, singleStorePilotOn } from "@/lib/pilot";
+import { rejectIfIpLimited } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   await ensureStoreReady();
+  const limited = await rejectIfIpLimited(request, "onboarding-ip", 12);
+  if (limited) return limited;
   const identity = await resolveRequestIdentity(request);
   if (identity instanceof Response) return identity;
   const blocked = await mutationGuard(request);
