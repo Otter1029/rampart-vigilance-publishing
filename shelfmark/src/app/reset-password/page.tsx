@@ -36,7 +36,7 @@ export default function ResetPasswordPage() {
       <header className="topbar">
         <div className="brand">
           <strong>{BRAND.displayName}</strong>
-          <span>The Printed Page</span>
+          <span>Independent bookstore operations</span>
         </div>
       </header>
       <main className="gate-main">
@@ -54,7 +54,7 @@ export default function ResetPasswordPage() {
       </main>
       <footer className="gate-footer">
         <span>{BRAND.displayName}</span>
-        <span>Staff account help</span>
+        <span>Independent bookstore operations</span>
       </footer>
     </div>
   );

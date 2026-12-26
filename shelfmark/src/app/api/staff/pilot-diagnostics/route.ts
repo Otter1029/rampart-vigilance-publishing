@@ -17,8 +17,12 @@ function commitSha(): string {
 
 export async function GET(request: Request) {
   return withStaffStore(request, false, async (session) => {
-    if (session.role !== "OWNER") {
-      return json({ error: "Only the store owner can read the pilot safety check." }, 403);
+    const flagship = await sqlOne<{ is_flagship: boolean }>(
+      `select is_flagship from stores where id = $1`,
+      [session.storeId],
+    );
+    if (session.role !== "OWNER" || !flagship?.is_flagship) {
+      return json({ error: "Only the flagship store owner can read the pilot safety check." }, 403);
     }
     const counts = await sqlOne<{ active_store_count: string; multi_store_pending_token_count: string }>(
       `select active_store_count::text, multi_store_pending_token_count::text

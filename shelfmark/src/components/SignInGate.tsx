@@ -89,7 +89,7 @@ export function SignInGate() {
       </main>
       <footer className="gate-footer">
         <span>{BRAND.displayName}</span>
-        <span>Staff sign-in for independent bookstores</span>
+        <span>Independent bookstore operations</span>
       </footer>
     </div>
   );

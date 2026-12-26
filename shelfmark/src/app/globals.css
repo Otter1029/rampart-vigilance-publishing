@@ -536,7 +536,7 @@ footer {
 .front-door-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: #F6F2E8; border: 1px solid #C59B27; line-height: 1.5; }
 .front-door-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .front-door-card { background: #fffdf8; border: 1px solid #e2d8c8; border-top: 3px solid #B6862C; border-radius: 16px; padding: 16px; }
-.front-door-card h2 { margin: 0 0 8px; color: #173B2D; font-size: 1.2rem; }
+.front-door-card h2 { margin: 0 0 8px; color: #173B2D; font-size: 1.2rem; font-family: var(--font-serif); }
 .front-door-card p { margin: 0; line-height: 1.5; }
 .front-door-pricing { background: #173B2D; color: #F6F2E8; border-radius: 18px; padding: 24px; border: 1px solid #B6862C; }
 .front-door-pricing .eyebrow { color: #C59B27; }

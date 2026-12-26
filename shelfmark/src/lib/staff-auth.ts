@@ -404,9 +404,9 @@ export function canRedeemStoreLink(input: {
   neverSignedIn: boolean;
 }): boolean {
   if (!input.storeId) return true;
-  if (input.memberships.length !== 1) return false;
-  const here = input.memberships[0];
-  if (!here || here.storeId !== input.storeId || here.accessStatus === "DISABLED") return false;
+  const here = input.memberships.find((member) => member.storeId === input.storeId);
+  if (!here || here.accessStatus === "DISABLED") return false;
+  if (input.memberships.some((member) => member.storeId !== input.storeId && member.accessStatus === "ACTIVE")) return false;
   const privileged = here.role === "OWNER" || here.role === "CO_OWNER_MANAGER";
   if (input.purpose === "INVITE") {
     if (!input.neverSignedIn) return false;

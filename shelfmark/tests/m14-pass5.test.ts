@@ -190,6 +190,36 @@ describe("sign-in pass 5 closure", () => {
       headers: headers({ cookie: cookieFrom(clerkSigned) }),
     }));
     expect(clerk.status).toBe(403);
+
+    await sql(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('pass5-other-store', 'Other Store', 'Other Store', '2 Main Street')
+       on conflict (slug) do update set display_name = excluded.display_name`,
+    );
+    const other = await sqlOne<{ id: string }>(`select id from stores where slug = 'pass5-other-store'`);
+    await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [other!.id]);
+    await sql(
+      `insert into staff_accounts (email, user_sub, display_name, status, password_hash, password_set_at)
+       values ('pass5-other-owner@example.com', 'staff:pass5-other-owner', 'Other Owner', 'ACTIVE', $1, now())
+       on conflict (email) do update set password_hash = excluded.password_hash, status = 'ACTIVE'`,
+      [await hashPassword("pass5-other-owner-1")],
+    );
+    await sql(
+      `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+       values ('staff:pass5-other-owner', $1, 'OWNER', 'Other Owner', 'ACTIVE')
+       on conflict (user_sub, store_id) do update set role = 'OWNER', access_status = 'ACTIVE'`,
+      [other!.id],
+    );
+    const otherSigned = await POST(new Request("http://127.0.0.1:43123/api/auth/sign-in", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ email: "pass5-other-owner@example.com", password: "pass5-other-owner-1" }),
+    }));
+    expect(otherSigned.status).toBe(200);
+    const otherOwner = await GET(new Request("http://127.0.0.1:43123/api/staff/pilot-diagnostics?store=pass5-other-store", {
+      headers: headers({ cookie: cookieFrom(otherSigned) }),
+    }));
+    expect(otherOwner.status).toBe(403);
   });
 
   it("rejects a Square sale that is not in US dollars", async () => {

@@ -284,9 +284,12 @@ describe("cross-store takeover and hardening", () => {
     const tokens = await sqlOne<{ n: string }>(
       `select count(*)::text as n from staff_auth_tokens t
          join staff_accounts a on a.id = t.account_id
-        where a.email = 'race-new@example.com' and t.used_at is null and t.store_id is not null`,
+        where a.email = 'race-new@example.com'
+          and t.used_at is null
+          and t.revoked_at is null
+          and t.store_id is not null`,
     );
-    expect(tokens?.n).toBe("0");
+    expect(tokens?.n).toBe("1");
     const issued = pathA || pathB || "";
     const token = issued.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
     const { POST: reset } = await import("../src/app/api/auth/reset-password/route");
@@ -295,12 +298,21 @@ describe("cross-store takeover and hardening", () => {
       headers: headers(),
       body: JSON.stringify({ token, password: "race-password-1" }),
     }));
-    expect(redeemed.status).toBe(400);
-    const accountAfter = await sqlOne<{ password_hash: string | null }>(
-      `select password_hash from staff_accounts where email = 'race-new@example.com'`,
+    expect(redeemed.status, await redeemed.clone().text()).toBe(200);
+    const accountAfter = await sqlOne<{ password_hash: string | null; user_sub: string }>(
+      `select password_hash, user_sub from staff_accounts where email = 'race-new@example.com'`,
     );
-    expect(accountAfter?.password_hash).toBeNull();
-    expect(winnerStore).toBeTruthy();
+    expect(accountAfter?.password_hash).toBeTruthy();
+    const winnerSeat = await sqlOne<{ access_status: string }>(
+      `select access_status from store_memberships where user_sub = $1 and store_id = $2`,
+      [accountAfter!.user_sub, winnerStore],
+    );
+    const otherSeat = await sqlOne<{ access_status: string }>(
+      `select access_status from store_memberships where user_sub = $1 and store_id <> $2`,
+      [accountAfter!.user_sub, winnerStore],
+    );
+    expect(winnerSeat?.access_status).toBe("ACTIVE");
+    expect(otherSeat?.access_status).toBe("PENDING");
   });
 
   it("keeps a PIN locked when the device cookie is missing or invalid", async () => {

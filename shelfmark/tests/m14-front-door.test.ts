@@ -11,6 +11,7 @@ describe("public front door", () => {
     const home = await readFile(path.join(ROOT, "src/app/page.tsx"), "utf8");
     const billing = await readFile(path.join(ROOT, "src/components/m9/PlanBillingScreen.tsx"), "utf8");
     const gate = await readFile(path.join(ROOT, "src/components/SignInGate.tsx"), "utf8");
+    const reset = await readFile(path.join(ROOT, "src/app/reset-password/page.tsx"), "utf8");
 
     expect(door).toContain("$49 a month or $499 a year");
     expect(door).toContain("Staff sign in");
@@ -27,6 +28,11 @@ describe("public front door", () => {
     expect(home).toContain("CypressboundApp");
     expect(billing).toContain("$49 a month or $499 a year");
     expect(gate).not.toContain("610 Highway 39");
+    expect(gate).toContain("Independent bookstore operations");
+    expect(gate).not.toContain("The Printed Page");
+    expect(reset).toContain("Independent bookstore operations");
+    expect(reset).not.toContain("The Printed Page");
+    expect(reset).not.toContain("610 Highway 39");
   });
 
   it("still rejects store APIs when nobody is signed in", async () => {

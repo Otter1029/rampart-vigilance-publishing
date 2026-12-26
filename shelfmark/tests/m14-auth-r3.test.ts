@@ -117,7 +117,7 @@ describe("staff link redeem checks", () => {
     await resetPersistedRateLimits();
   });
 
-  it("rejects store A's kept invite link after store B invites the same new email as manager", async () => {
+  it("keeps store A's invite link after store B invites the same new email as manager", async () => {
     const flagship = await restoreDevOwner();
     const ownerCookie = await signInOwner();
     process.env.CURSOR_APP_ID = "test-app";
@@ -167,35 +167,33 @@ describe("staff link redeem checks", () => {
     expect(bodyB.token).toBeUndefined();
 
     const unused = await sqlOne<{ n: string }>(
-      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and store_id is not null`,
+      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null and store_id is not null`,
       [account!.id],
     );
-    expect(unused?.n).toBe("0");
+    expect(unused?.n).toBe("1");
 
     const used = await redeem(tokenA, "taken-over-password");
-    expect(used.status).toBe(400);
-    const usedBody = await used.json() as { error?: string };
-    expect(usedBody.error).toMatch(/no longer/);
+    expect(used.status, await used.clone().text()).toBe(200);
     const after = await sqlOne<{ password_hash: string | null }>(`select password_hash from staff_accounts where id = $1`, [account!.id]);
-    expect(after?.password_hash).toBeNull();
+    expect(after?.password_hash).toBeTruthy();
 
     const signed = await signIn(email, "taken-over-password");
-    expect(signed.status).toBe(401);
+    expect(signed.status).toBe(200);
 
     const accept = await sqlOne<{ result: string }>(
       `select app_private.staff_accept_pending_invite($1, $2::uuid) as result`,
       [account!.user_sub, storeB.id],
     );
-    expect(accept?.result).toBe("password_required");
+    expect(accept?.result).toBe("ok");
     const manager = await sqlOne<{ access_status: string }>(
       `select access_status from store_memberships where user_sub = $1 and store_id = $2`,
       [account!.user_sub, storeB.id],
     );
-    expect(manager?.access_status).toBe("PENDING");
+    expect(manager?.access_status).toBe("ACTIVE");
     expect(ownerCookie).toBeTruthy();
   });
 
-  it("rejects an outstanding handoff link after an existing user gets a second store membership", async () => {
+  it("keeps an outstanding handoff link after an existing user gets a pending second store invite", async () => {
     const flagship = await restoreDevOwner();
     const ownerCookie = await signInOwner();
     process.env.CURSOR_APP_ID = "test-app";
@@ -244,21 +242,17 @@ describe("staff link redeem checks", () => {
     expect((await second.json() as { path?: string }).path).toBeUndefined();
 
     const unused = await sqlOne<{ n: string }>(
-      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and store_id is not null`,
+      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null and store_id is not null`,
       [clerk!.id],
     );
-    expect(unused?.n).toBe("0");
+    expect(unused?.n).toBe("1");
 
-    const before = await sqlOne<{ password_hash: string }>(`select password_hash from staff_accounts where id = $1`, [clerk!.id]);
-    const blocked = await redeem(handoffToken, "replacement-password");
-    expect(blocked.status).toBe(400);
-    const after = await sqlOne<{ password_hash: string }>(`select password_hash from staff_accounts where id = $1`, [clerk!.id]);
-    expect(after?.password_hash).toBe(before?.password_hash);
-    expect((await signIn(email, "existing-clerk-1")).status).toBe(200);
-    expect((await signIn(email, "replacement-password")).status).toBe(401);
+    const kept = await redeem(handoffToken, "replacement-password");
+    expect(kept.status, await kept.clone().text()).toBe(200);
+    expect((await signIn(email, "replacement-password")).status).toBe(200);
   });
 
-  it("rejects a still-unused store link when redeem finds another membership", async () => {
+  it("keeps a still-unused store link when the other store seat is only pending", async () => {
     const flagship = await restoreDevOwner();
     await signInOwner();
     process.env.CURSOR_APP_ID = "test-app";
@@ -288,20 +282,48 @@ describe("staff link redeem checks", () => {
       `select app_private.staff_issue_token($1::uuid, 'INVITE', $2, 72, $3::uuid)`,
       [account!.id, hashToken(raw), flagship!.id],
     );
-    const blocked = await redeem(raw, "use-time-password");
+    const kept = await redeem(raw, "use-time-password");
+    expect(kept.status, await kept.clone().text()).toBe(200);
+    const after = await sqlOne<{ password_hash: string | null }>(`select password_hash from staff_accounts where id = $1`, [account!.id]);
+    expect(after?.password_hash).toBeTruthy();
+  });
+
+  it("rejects a still-unused store link when redeem finds another active store", async () => {
+    const flagship = await restoreDevOwner();
+    await signInOwner();
+    process.env.CURSOR_APP_ID = "test-app";
+    const storeB = await makeStore("r3-store-active", "r3-owner-active@example.com", "staff:r3-owner-active", "store-active-owner-1");
+    const email = "r3-active-other@example.com";
+    const invited = await inviteStaff({
+      request: new Request("http://127.0.0.1:43123/api/staff"),
+      storeId: flagship!.id,
+      invitedBy: "user:dev",
+      callerRole: "OWNER",
+      emailRaw: email,
+      displayName: "Active Other",
+      role: "CLERK",
+    });
+    expect(!(invited instanceof Response) && invited.path).toBeTruthy();
+    const account = await sqlOne<{ id: string; user_sub: string }>(
+      `select id, user_sub from staff_accounts where email = $1`,
+      [email],
+    );
+    await sql(
+      `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+       values ($1, $2, 'CLERK', 'Active Other', 'ACTIVE')`,
+      [account!.user_sub, storeB.id],
+    );
+    const raw = randomBytes(32).toString("base64url");
+    await sql(
+      `select app_private.staff_issue_token($1::uuid, 'INVITE', $2, 72, $3::uuid)`,
+      [account!.id, hashToken(raw), flagship!.id],
+    );
+    const blocked = await redeem(raw, "active-other-password");
     expect(blocked.status).toBe(400);
     const body = await blocked.json() as { error?: string };
     expect(body.error).toContain("another store");
     const after = await sqlOne<{ password_hash: string | null }>(`select password_hash from staff_accounts where id = $1`, [account!.id]);
     expect(after?.password_hash).toBeNull();
-
-    const { POST: setPassword } = await import("../src/app/api/auth/set-password/route");
-    const viaSet = await setPassword(new Request("http://127.0.0.1:43123/api/auth/set-password", {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ token: raw, password: "use-time-password" }),
-    }));
-    expect(viaSet.status).toBe(400);
   });
 
   it("returns the existing pending membership when the same store invites twice at once", async () => {

@@ -335,6 +335,66 @@ describe("single-store pilot safety net", () => {
     expect(unused?.n).toBe("1");
   });
 
+  it("keeps the original store link when store B invites an existing account and the pilot is off", async () => {
+    setPilot("off");
+    const flagship = await restoreDevOwner();
+    await signInOwner();
+    process.env.CURSOR_APP_ID = "test-app";
+    const storeB = await makeStore("pilot-keep-link", "pilot-keep-owner@example.com", "staff:pilot-keep-owner", "store-keep-owner-1");
+    const email = "pilot-keep-clerk@example.com";
+    const fromA = await inviteStaff({
+      request: new Request("http://127.0.0.1:43123/api/staff"),
+      storeId: flagship!.id,
+      invitedBy: "user:dev",
+      callerRole: "OWNER",
+      emailRaw: email,
+      displayName: "Keep Clerk",
+      role: "CLERK",
+    });
+    const tokenA = !(fromA instanceof Response) ? fromA.path ?? "" : "";
+    expect(tokenA).toContain("/reset-password?token=");
+    const token = tokenA.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
+    const { POST: redeem } = await import("../src/app/api/auth/reset-password/route");
+    expect((await redeem(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ token, password: "keep-clerk-password" }),
+    }))).status).toBe(200);
+
+    const { POST: staff } = await import("../src/app/api/staff/route");
+    const ownerCookie = await signInOwner();
+    const handoff = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
+      method: "POST",
+      headers: headers({ cookie: ownerCookie }),
+      body: JSON.stringify({ action: "handoff", user_sub: (await sqlOne<{ user_sub: string }>(`select user_sub from staff_accounts where email = $1`, [email]))!.user_sub }),
+    }));
+    expect(handoff.status, await handoff.clone().text()).toBe(200);
+    const handoffToken = ((await handoff.json() as { path?: string }).path ?? "").match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
+    expect(handoffToken).not.toBe("");
+
+    const ownerB = await signIn("pilot-keep-owner@example.com", "store-keep-owner-1");
+    const fromB = await staff(new Request("http://127.0.0.1:43123/api/staff?store=pilot-keep-link", {
+      method: "POST",
+      headers: headers({ cookie: ownerB }),
+      body: JSON.stringify({ action: "invite", email, display_name: "Keep Clerk", role: "CLERK" }),
+    }));
+    expect(fromB.status, await fromB.clone().text()).toBe(200);
+    expect((await fromB.json() as { path?: string }).path).toBeUndefined();
+    const account = await sqlOne<{ id: string }>(`select id from staff_accounts where email = $1`, [email]);
+    const unused = await sqlOne<{ n: string }>(
+      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null`,
+      [account!.id],
+    );
+    expect(unused?.n).toBe("1");
+    const kept = await redeem(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ token: handoffToken, password: "keep-clerk-password-2" }),
+    }));
+    expect(kept.status, await kept.clone().text()).toBe(200);
+    expect(storeB.id).toBeTruthy();
+  });
+
   it("keeps the original store link when a cross-store invite is refused with the pilot off", async () => {
     setPilot("off");
     const flagship = await restoreDevOwner();
