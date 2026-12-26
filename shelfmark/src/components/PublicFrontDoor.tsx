@@ -48,7 +48,8 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
             CypressBound helps an independent bookstore keep inventory straight, buy used books, ring the counter, receive wholesale boxes, follow special orders, and write to readers.
           </p>
           <div className="front-door-actions">
-            <a className="btn primary front-door-primary" href="/sign-in">Staff sign in</a>
+            {pilotOn ? null : <a className="btn primary front-door-primary" href="/signup">Open your bookstore account</a>}
+            <a className={pilotOn ? "btn primary front-door-primary" : "btn front-door-primary"} href="/sign-in">Staff sign in</a>
           </div>
           {pilotOn ? (
             <p className="front-door-note">
@@ -56,7 +57,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
             </p>
           ) : (
             <p className="front-door-note">
-              Staff who already have an account can sign in. This page does not open a store or take a payment.
+              Open a bookstore account, then choose the founder plan at $49 a month or $499 a year. This page does not charge a card.
             </p>
           )}
         </section>

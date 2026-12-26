@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sqlOne } from "./db";
 import { json } from "./http";
+import { singleStorePilotOn } from "./pilot";
 
 export type PlanTier = "TRIAL" | "STANDARD" | "PRO" | "PAUSED";
 
@@ -55,13 +56,28 @@ export async function loadEntitlements(storeId: string): Promise<StoreEntitlemen
     [storeId],
   );
   if (!row) {
-    const fallback = entitlementsForPlan("STANDARD");
+    const fallback = entitlementsForPlan("TRIAL");
     return {
       storeId,
       ...fallback,
-      billingStatus: "UNCONFIGURED",
+      billingStatus: "TRIALING",
       trialEndsAt: null,
       currentPeriodEnd: null,
+    };
+  }
+  const store = await sqlOne<{ is_flagship: boolean }>(`select is_flagship from stores where id = $1`, [storeId]);
+  const grandfathered = Boolean(store?.is_flagship) && singleStorePilotOn();
+  const trialExpired = row.plan_tier === "TRIAL"
+    && Boolean(row.trial_ends_at)
+    && Date.parse(row.trial_ends_at ?? "") <= Date.now();
+  if (!grandfathered && trialExpired) {
+    const pausedPlan = entitlementsForPlan("PAUSED", Number(row.seats_used ?? 0));
+    return {
+      storeId,
+      ...pausedPlan,
+      billingStatus: "PAUSED",
+      trialEndsAt: row.trial_ends_at,
+      currentPeriodEnd: row.current_period_end,
     };
   }
   const paused = row.plan_tier === "PAUSED" || row.billing_status === "PAUSED";

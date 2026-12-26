@@ -15,6 +15,8 @@ describe("public front door", () => {
 
     expect(door).toContain("$49 a month or $499 a year");
     expect(door).toContain("Staff sign in");
+    expect(door).toContain("Open your bookstore account");
+    expect(door).toContain('href="/signup"');
     expect(door).toContain('href="/sign-in"');
     expect(door).toContain("Inventory and barcode scanning");
     expect(door).toContain("Used-book trade-ins");

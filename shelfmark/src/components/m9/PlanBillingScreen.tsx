@@ -49,12 +49,43 @@ export function PlanBillingScreen({
 }) {
   const [tab, setTab] = useState<"billing" | "readiness">("billing");
   const [data, setData] = useState<BillingPayload | null>(null);
+  const [billingNote, setBillingNote] = useState("");
 
   useEffect(() => {
     api<BillingPayload>(`/api/v1/staff/billing?${storeQuery}`)
       .then(setData)
       .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load plan and billing."));
   }, [storeQuery, onError]);
+
+  async function startCheckout(interval: "month" | "year") {
+    setBillingNote("");
+    const response = await csrfFetch(`/api/v1/staff/billing/checkout?${storeQuery}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ interval }),
+    });
+    const payload = await response.json().catch(() => ({})) as { error?: string; url?: string };
+    if (!response.ok || !payload.url) {
+      setBillingNote(payload.error || "Founder checkout is not set up yet.");
+      return;
+    }
+    window.location.assign(payload.url);
+  }
+
+  async function openPortal() {
+    setBillingNote("");
+    const response = await csrfFetch(`/api/v1/staff/billing/portal?${storeQuery}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const payload = await response.json().catch(() => ({})) as { error?: string; url?: string };
+    if (!response.ok || !payload.url) {
+      setBillingNote(payload.error || "The billing portal is not set up yet.");
+      return;
+    }
+    window.location.assign(payload.url);
+  }
 
   if (!data) return <section className="card"><h1>Plan & Billing</h1><p className="muted">Loading entitlements…</p></section>;
 
@@ -64,7 +95,15 @@ export function PlanBillingScreen({
         <p className="sandbox-banner">{data.sandbox_label}</p>
         <h1>Plan & Billing</h1>
         <p>Founder pricing is $49 a month or $499 a year for early independent bookstores.</p>
-        <p className="muted">Live card charges stay held. This ledger is sandbox-only until launch. This screen does not start a paid checkout.</p>
+        <p className="muted">Founder checkout opens only after Stripe is set up. If it is not set up, the store stays on its current plan and no card is charged.</p>
+        {isNativeShell() ? null : (
+          <div className="toolbar">
+            <button className="btn" type="button" onClick={() => { void startCheckout("month"); }}>Choose monthly founder plan</button>
+            <button className="btn" type="button" onClick={() => { void startCheckout("year"); }}>Choose yearly founder plan</button>
+            <button className="btn" type="button" onClick={() => { void openPortal(); }}>Open billing portal</button>
+          </div>
+        )}
+        {billingNote ? <p className="banner match" role="status">{billingNote}</p> : null}
         {isNativeShell() ? <p className="muted">{NATIVE_BILLING_NOTICE}</p> : null}
         <div className="insights-tabs" role="tablist" aria-label="Billing sections">
           <button className={tab === "billing" ? "active" : ""} type="button" role="tab" aria-selected={tab === "billing"} onClick={() => setTab("billing")}>Plan & Billing</button>

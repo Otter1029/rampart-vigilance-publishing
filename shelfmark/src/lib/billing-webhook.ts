@@ -170,17 +170,73 @@ async function recordBillingWebhook(
     );
   }
 
-  if (storeId && eventType.startsWith("customer.subscription")) {
-    const status = typeof object.status === "string" ? object.status.toUpperCase() : "";
-    const plan = status === "PAUSED" || status === "CANCELED" ? "PAUSED" : null;
-    if (plan) {
+  if (storeId && eventType === "checkout.session.completed") {
+    const customer = typeof object.customer === "string" ? object.customer : "";
+    const subscription = typeof object.subscription === "string" ? object.subscription : "";
+    await sql(
+      `update store_subscriptions
+          set stripe_customer_id = coalesce(nullif($2, ''), stripe_customer_id),
+              stripe_subscription_id = coalesce(nullif($3, ''), stripe_subscription_id),
+              plan_tier = case when plan_tier = 'PRO' then plan_tier else 'STANDARD' end,
+              seat_limit = case when plan_tier = 'PRO' then seat_limit else 5 end,
+              billing_status = 'ACTIVE',
+              updated_at = now()
+        where store_id = $1`,
+      [storeId, customer, subscription],
+    );
+  }
+
+  if (storeId && (eventType === "customer.subscription.created" || eventType === "customer.subscription.updated" || eventType === "customer.subscription.deleted")) {
+    const status = typeof object.status === "string" ? object.status.toLowerCase() : "";
+    const customer = typeof object.customer === "string" ? object.customer : "";
+    const subscription = typeof object.id === "string" ? object.id : "";
+    const ended = eventType === "customer.subscription.deleted" || status === "canceled" || status === "paused" || status === "unpaid" || status === "incomplete_expired";
+    const pastDue = status === "past_due";
+    if (ended) {
       await sql(
         `update store_subscriptions
-            set plan_tier = $2, billing_status = $3, white_label_enabled = false, custom_domain_enabled = false, updated_at = now()
-          where store_id = $1 and plan_tier <> 'PRO'`,
-        [storeId, plan, status || "PAUSED"],
+            set plan_tier = 'PAUSED',
+                billing_status = $2,
+                white_label_enabled = false,
+                custom_domain_enabled = false,
+                stripe_customer_id = coalesce(nullif($3, ''), stripe_customer_id),
+                stripe_subscription_id = coalesce(nullif($4, ''), stripe_subscription_id),
+                updated_at = now()
+          where store_id = $1`,
+        [storeId, status ? status.toUpperCase() : "CANCELED", customer, subscription],
+      );
+    } else if (pastDue) {
+      await sql(
+        `update store_subscriptions
+            set billing_status = 'PAST_DUE',
+                stripe_customer_id = coalesce(nullif($2, ''), stripe_customer_id),
+                stripe_subscription_id = coalesce(nullif($3, ''), stripe_subscription_id),
+                updated_at = now()
+          where store_id = $1`,
+        [storeId, customer, subscription],
+      );
+    } else if (status === "active" || status === "trialing") {
+      await sql(
+        `update store_subscriptions
+            set plan_tier = case when plan_tier = 'PRO' then 'PRO' else 'STANDARD' end,
+                seat_limit = case when plan_tier = 'PRO' then seat_limit else 5 end,
+                billing_status = 'ACTIVE',
+                stripe_customer_id = coalesce(nullif($2, ''), stripe_customer_id),
+                stripe_subscription_id = coalesce(nullif($3, ''), stripe_subscription_id),
+                updated_at = now()
+          where store_id = $1`,
+        [storeId, customer, subscription],
       );
     }
+  }
+
+  if (storeId && eventType === "invoice.payment_failed") {
+    await sql(
+      `update store_subscriptions
+          set billing_status = 'PAST_DUE', updated_at = now()
+        where store_id = $1`,
+      [storeId],
+    );
   }
 
   const status = storeId ? "PROCESSED" : "IGNORED";

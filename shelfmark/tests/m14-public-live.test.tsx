@@ -249,3 +249,136 @@ describe("account deletion and store closure", () => {
     expect(limited).toBe(true);
   });
 });
+
+describe("founder billing and Clover handshake", () => {
+  it("returns setup-needed checkout when Stripe is unset and records the founder lifecycle", async () => {
+    await ensureStoreReady();
+    clearTenantContext();
+    delete process.env.STRIPE_SECRET_KEY;
+    delete process.env.STRIPE_PRICE_FOUNDER_MONTHLY;
+    delete process.env.STRIPE_PRICE_FOUNDER_YEARLY;
+
+    const store = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('live-billing', 'Billing Books', 'Billing Books', '4 Main Street')
+       on conflict (slug) do update set display_name = excluded.display_name
+       returning id`,
+    );
+    await sql(
+      `insert into store_memberships (user_sub, store_id, role, display_name)
+       values ('user:live-billing', $1, 'OWNER', 'Billing Owner')
+       on conflict (user_sub, store_id) do update set role = 'OWNER'`,
+      [store!.id],
+    );
+    await sql(
+      `insert into store_subscriptions (store_id, plan_tier, seat_limit, billing_status, trial_ends_at)
+       values ($1, 'TRIAL', 3, 'TRIALING', now() + interval '14 days')
+       on conflict (store_id) do update set plan_tier = 'TRIAL', billing_status = 'TRIALING', trial_ends_at = now() + interval '14 days'`,
+      [store!.id],
+    );
+    const token = await signAccessToken("user:live-billing", "sid-live-billing");
+    const { POST: checkout } = await import("../src/app/api/v1/staff/billing/checkout/route");
+    const missing = await checkout(new Request("http://127.0.0.1:43123/api/v1/staff/billing/checkout", {
+      method: "POST",
+      headers: originHeaders({
+        authorization: `Bearer ${token}`,
+        "x-store-id": store!.id,
+      }),
+      body: JSON.stringify({ interval: "month" }),
+    }));
+    expect(missing.status).toBe(503);
+    expect(await missing.json()).toMatchObject({ setup_needed: true });
+
+    const { ingestBillingWebhook } = await import("../src/lib/billing-webhook");
+    const completed = await ingestBillingWebhook(JSON.stringify({
+      id: "evt_live_checkout",
+      type: "checkout.session.completed",
+      data: { object: { customer: "cus_live", subscription: "sub_live", metadata: { store_id: store!.id } } },
+    }), true);
+    expect(completed.status).toBe("PROCESSED");
+    expect(await sqlOne<{ plan_tier: string; billing_status: string; stripe_customer_id: string; stripe_subscription_id: string }>(
+      `select plan_tier, billing_status, stripe_customer_id, stripe_subscription_id from store_subscriptions where store_id = $1`,
+      [store!.id],
+    )).toMatchObject({
+      plan_tier: "STANDARD",
+      billing_status: "ACTIVE",
+      stripe_customer_id: "cus_live",
+      stripe_subscription_id: "sub_live",
+    });
+
+    await sql(`update store_subscriptions set plan_tier = 'PRO', billing_status = 'ACTIVE' where store_id = $1`, [store!.id]);
+    const failed = await ingestBillingWebhook(JSON.stringify({
+      id: "evt_live_failed",
+      type: "invoice.payment_failed",
+      data: { object: { customer: "cus_live", subscription: "sub_live", metadata: { store_id: store!.id } } },
+    }), true);
+    expect(failed.status).toBe("PROCESSED");
+    expect(await sqlOne<{ billing_status: string; plan_tier: string }>(
+      `select billing_status, plan_tier from store_subscriptions where store_id = $1`,
+      [store!.id],
+    )).toMatchObject({ billing_status: "PAST_DUE", plan_tier: "PRO" });
+
+    const canceled = await ingestBillingWebhook(JSON.stringify({
+      id: "evt_live_cancel",
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_live", customer: "cus_live", status: "canceled", metadata: { store_id: store!.id } } },
+    }), true);
+    expect(canceled.status).toBe("PROCESSED");
+    expect(await sqlOne<{ plan_tier: string }>(
+      `select plan_tier from store_subscriptions where store_id = $1`,
+      [store!.id],
+    )).toMatchObject({ plan_tier: "PAUSED" });
+
+    await sql(`delete from billing_webhook_events where store_id = $1`, [store!.id]);
+    await sql(`delete from store_subscriptions where store_id = $1`, [store!.id]);
+    await sql(`delete from store_memberships where store_id = $1`, [store!.id]);
+    await sql(`delete from stores where id = $1`, [store!.id]);
+  });
+
+  it("defaults a store with no subscription to trial and pauses an expired trial", async () => {
+    await ensureStoreReady();
+    clearTenantContext();
+    const { loadEntitlements } = await import("../src/lib/entitlements");
+    const bare = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('live-bare-plan', 'Bare Plan Books', 'Bare Plan Books', '5 Main Street')
+       on conflict (slug) do update set display_name = excluded.display_name
+       returning id`,
+    );
+    expect((await loadEntitlements(bare!.id)).planTier).toBe("TRIAL");
+
+    const expired = await sqlOne<{ id: string }>(
+      `insert into stores (slug, display_name, legal_entity_name, address)
+       values ('live-expired-trial', 'Expired Trial Books', 'Expired Trial Books', '6 Main Street')
+       on conflict (slug) do update set display_name = excluded.display_name
+       returning id`,
+    );
+    await sql(
+      `insert into store_subscriptions (store_id, plan_tier, seat_limit, billing_status, trial_ends_at)
+       values ($1, 'TRIAL', 3, 'TRIALING', now() - interval '1 day')
+       on conflict (store_id) do update set plan_tier = 'TRIAL', trial_ends_at = now() - interval '1 day'`,
+      [expired!.id],
+    );
+    expect((await loadEntitlements(expired!.id)).planTier).toBe("PAUSED");
+
+    const previousPilot = process.env.CYPRESSBOUND_SINGLE_STORE_PILOT;
+    process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = "on";
+    const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
+    expect((await loadEntitlements(flagship!.id)).planTier).toBe("PRO");
+    process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = previousPilot;
+
+    await sql(`delete from store_subscriptions where store_id = $1`, [expired!.id]);
+    await sql(`delete from stores where id in ($1, $2)`, [bare!.id, expired!.id]);
+  });
+
+  it("answers the Clover verification handshake before signature checks", async () => {
+    const { POST } = await import("../src/app/api/v1/webhooks/clover/route");
+    const response = await POST(new Request("http://127.0.0.1:43123/api/v1/webhooks/clover", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ verificationCode: "clover-check-123" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ verificationCode: "clover-check-123" });
+  });
+});
