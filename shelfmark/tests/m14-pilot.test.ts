@@ -117,7 +117,7 @@ describe("single-store pilot safety net", () => {
     expect(singleStorePilotOn()).toBe(false);
   });
 
-  it("blocks a cross-store invite, creates no membership, and cancels the other store's link", async () => {
+  it("blocks a cross-store invite, creates no membership, and leaves the original store link usable", async () => {
     setPilot("on");
     const flagship = await restoreDevOwner();
     await signInOwner();
@@ -167,7 +167,15 @@ describe("single-store pilot safety net", () => {
       `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null`,
       [account!.id],
     );
-    expect(unused?.n).toBe("0");
+    expect(unused?.n).toBe("1");
+    const token = tokenA.match(/token=([A-Za-z0-9_-]+)/)?.[1] ?? "";
+    const { POST: redeem } = await import("../src/app/api/auth/reset-password/route");
+    const saved = await redeem(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ token, password: "pilot-clerk-password" }),
+    }));
+    expect(saved.status, await saved.clone().text()).toBe(200);
   });
 
   it("still lets a cross-store invite wait for acceptance when the pilot flag is off", async () => {
@@ -275,7 +283,7 @@ describe("single-store pilot safety net", () => {
     expect(after?.n).toBe(before?.n);
   });
 
-  it("refuses handoff and reset when the account belongs to another store, and cancels those links", async () => {
+  it("refuses handoff and reset when the account belongs to another store, and leaves existing links in place", async () => {
     setPilot("off");
     const flagship = await restoreDevOwner();
     const ownerCookie = await signInOwner();
@@ -324,6 +332,44 @@ describe("single-store pilot safety net", () => {
       `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null`,
       [account!.id],
     );
-    expect(unused?.n).toBe("0");
+    expect(unused?.n).toBe("1");
+  });
+
+  it("keeps the original store link when a cross-store invite is refused with the pilot off", async () => {
+    setPilot("off");
+    const flagship = await restoreDevOwner();
+    await signInOwner();
+    process.env.CURSOR_APP_ID = "test-app";
+    const storeB = await makeStore("pilot-lockout-off", "pilot-lockout-off@example.com", "staff:pilot-lockout-off", "store-lockout-off-1");
+    const email = "pilot-lockout-clerk@example.com";
+    const fromA = await inviteStaff({
+      request: new Request("http://127.0.0.1:43123/api/staff"),
+      storeId: flagship!.id,
+      invitedBy: "user:dev",
+      callerRole: "OWNER",
+      emailRaw: email,
+      displayName: "Lockout Clerk",
+      role: "CLERK",
+    });
+    expect(fromA instanceof Response).toBe(false);
+    const tokenA = !(fromA instanceof Response) ? fromA.path ?? "" : "";
+    expect(tokenA).toContain("/reset-password?token=");
+
+    const refused = await inviteStaff({
+      request: new Request("http://127.0.0.1:43123/api/staff"),
+      storeId: storeB.id,
+      invitedBy: "staff:pilot-lockout-off",
+      callerRole: "CLERK",
+      emailRaw: email,
+      displayName: "Lockout Clerk",
+      role: "CLERK",
+    });
+    expect(refused instanceof Response).toBe(true);
+    const account = await sqlOne<{ id: string }>(`select id from staff_accounts where email = $1`, [email]);
+    const unused = await sqlOne<{ n: string }>(
+      `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null`,
+      [account!.id],
+    );
+    expect(unused?.n).toBe("1");
   });
 });

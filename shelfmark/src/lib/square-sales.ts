@@ -4,7 +4,17 @@ import { adjustQuantity } from "./inventory";
 import { loadSquareConfig } from "./square";
 import { queueReconciliation } from "./square-recon";
 
-type Money = { amount?: number };
+type Money = { amount?: number; currency?: string };
+
+export const SQUARE_USD_ONLY = "Square amounts must be in USD.";
+
+function assertSquareUsd(value: unknown): void {
+  if (!value || typeof value !== "object") return;
+  const money = value as Money;
+  if (typeof money.amount !== "number" || !Number.isFinite(money.amount)) return;
+  const currency = typeof money.currency === "string" ? money.currency.trim().toUpperCase() : "";
+  if (currency !== "USD") throw new Error(SQUARE_USD_ONLY);
+}
 
 export type SquareSaleLine = {
   variationId: string | null;
@@ -199,6 +209,9 @@ export async function recordSquareSale(storeId: string, payload: Record<string, 
   );
   if (existing) return { recorded: false, orderRef: existing.order_ref };
 
+  assertSquareUsd(payment.amount_money);
+  assertSquareUsd(payment.total_money);
+  assertSquareUsd(payment.tax_money);
   const total = Math.max(0, cents(payment.amount_money) || cents(payment.total_money));
   if (total < 1) return { recorded: false, orderRef: null };
   const tax = Math.min(total, Math.max(0, cents(payment.tax_money)));
@@ -316,6 +329,7 @@ export async function recordSquareRefund(storeId: string, payload: Record<string
     throw new Error("Square refund arrived before the matching sale.");
   }
 
+  assertSquareUsd(refund.amount_money);
   const amount = Math.max(0, cents(refund.amount_money));
   const details = await loadOrderDetails(storeId, payload);
   const refundLines = linesFromUnknown(refund.line_items);

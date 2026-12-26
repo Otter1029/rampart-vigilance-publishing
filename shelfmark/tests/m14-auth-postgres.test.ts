@@ -16,6 +16,9 @@ import {
 } from "../src/lib/staff-auth";
 import { resetPersistedRateLimits } from "../src/lib/rate-limit";
 import { seedStoreBranding } from "../src/lib/branding";
+import { singleStorePilotOn } from "../src/lib/pilot";
+
+const pilotAtLoad = process.env.CYPRESSBOUND_SINGLE_STORE_PILOT;
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const STORE = "the-printed-page-ingram";
@@ -78,6 +81,8 @@ function baseCheck(overrides: Partial<AccountLinkCheck> = {}): AccountLinkCheck 
 
 describe.skipIf(!databaseUrl)("postgres staff link races", () => {
   afterEach(async () => {
+    if (pilotAtLoad === undefined) delete (process.env as Record<string, string | undefined>).CYPRESSBOUND_SINGLE_STORE_PILOT;
+    else process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = pilotAtLoad;
     clearTenantContext();
     await sql(`reset role`).catch(() => undefined);
     await resetPersistedRateLimits();
@@ -156,7 +161,16 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
           callerRole: "OWNER",
         }),
       ]);
-      expect(inviteResult instanceof Response).toBe(false);
+      if (singleStorePilotOn()) {
+        expect(inviteResult instanceof Response).toBe(true);
+        const flagshipSeat = await sqlOne<{ n: string }>(
+          `select count(*)::text as n from store_memberships where user_sub = $1 and store_id = $2`,
+          [userSub, flagship!.id],
+        );
+        expect(flagshipSeat?.n).toBe("0");
+      } else {
+        expect(inviteResult instanceof Response).toBe(false);
+      }
       const handoffPath = !(handoffResult instanceof Response) ? handoffResult.path : "";
       if (handoffPath) {
         const token = tokenFromPath(handoffPath);
@@ -167,7 +181,7 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
         if (redeemed?.result === "ok") usableForB += 1;
       }
     }
-    expect(usableForB).toBe(0);
+    if (!singleStorePilotOn()) expect(usableForB).toBe(0);
   }, 120000);
 
   it("rejects store B's kept link after store A invites the same new email", async () => {
@@ -195,6 +209,15 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
       displayName: "Stale Link",
       role: "CO_OWNER_MANAGER",
     });
+    if (singleStorePilotOn()) {
+      expect(fromA instanceof Response).toBe(true);
+      const kept = await sqlOne<{ result: string }>(
+        `select app_private.staff_consume_password_token($1, $2) as result`,
+        [hashToken(tokenB), await hashPassword("stale-link-password")],
+      );
+      expect(kept?.result).toBe("ok");
+      return;
+    }
     expect(fromA instanceof Response).toBe(false);
     if (!(fromA instanceof Response)) expect(fromA.path).toBeUndefined();
     const redeemed = await sqlOne<{ result: string }>(
@@ -276,8 +299,12 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
       displayName: "Viewer Owner",
       role: "CLERK",
     });
-    expect(viewerInvite instanceof Response).toBe(false);
-    if (!(viewerInvite instanceof Response)) expect(viewerInvite.path).toBeUndefined();
+    if (singleStorePilotOn()) {
+      expect(viewerInvite instanceof Response).toBe(true);
+    } else {
+      expect(viewerInvite instanceof Response).toBe(false);
+      if (!(viewerInvite instanceof Response)) expect(viewerInvite.path).toBeUndefined();
+    }
 
     const clerkHandoff = await createStaffHandoffLink({
       storeId: storeB.id,
@@ -296,4 +323,64 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
     });
     expect(wrongStore instanceof Response).toBe(true);
   });
+
+  it("never lets an old link redeem when a membership insert overlaps the redeem", async () => {
+    const flagship = await restoreDevOwner();
+    const owner = await sqlOne<{ id: string }>(`select id from staff_accounts where email = $1`, [OWNER_LOGIN_EMAIL]);
+    await sql(`update staff_accounts set password_hash = $2, password_set_at = now() where id = $1`, [owner!.id, await hashPassword("printed-page-owner")]);
+    const storeB = await makeStore("pg-overlap-store-b", "user:dev");
+    for (let round = 0; round < 25; round += 1) {
+      const email = `pg-overlap-${round}@example.com`;
+      const invited = await inviteStaff({
+        request: new Request("http://127.0.0.1:43123/api/staff"),
+        storeId: flagship!.id,
+        invitedBy: "user:dev",
+        callerRole: "OWNER",
+        emailRaw: email,
+        displayName: "Overlap Clerk",
+        role: "CLERK",
+      });
+      const token = !(invited instanceof Response) ? tokenFromPath(invited.path) : "";
+      expect(token).not.toBe("");
+      const account = await sqlOne<{ id: string; user_sub: string }>(
+        `select id, user_sub from staff_accounts where email = $1`,
+        [email],
+      );
+      const passwordHash = await hashPassword(`overlap-password-${round}`);
+      const redeemClient = new pg.Client({ connectionString: databaseUrl });
+      const insertClient = new pg.Client({ connectionString: databaseUrl });
+      await redeemClient.connect();
+      await insertClient.connect();
+      try {
+        const [redeemed] = await Promise.all([
+          redeemClient.query<{ result: string }>(
+            `select app_private.staff_consume_password_token($1, $2) as result`,
+            [hashToken(token), passwordHash],
+          ),
+          insertClient.query(
+            `insert into store_memberships (user_sub, store_id, role, display_name, access_status)
+             values ($1, $2, 'CLERK', 'Overlap Clerk', 'PENDING')`,
+            [account!.user_sub, storeB.id],
+          ),
+        ]);
+        const again = await sqlOne<{ result: string }>(
+          `select app_private.staff_consume_password_token($1, $2) as result`,
+          [hashToken(token), await hashPassword("overlap-second-try")],
+        );
+        expect(again?.result).not.toBe("ok");
+        const saved = await sqlOne<{ password_hash: string | null }>(
+          `select password_hash from staff_accounts where id = $1`,
+          [account!.id],
+        );
+        if (redeemed.rows[0]?.result === "ok") {
+          expect(saved?.password_hash).toBe(passwordHash);
+        } else {
+          expect(saved?.password_hash).toBeNull();
+        }
+      } finally {
+        await redeemClient.end();
+        await insertClient.end();
+      }
+    }
+  }, 120000);
 });

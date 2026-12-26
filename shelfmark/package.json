@@ -10,7 +10,8 @@
     "lint": "eslint && node scripts/check-competitor-names.mjs && node scripts/check-dev-indicators.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
-    "test:postgres-auth": "vitest run --no-file-parallelism tests/m14-auth-postgres.test.ts tests/m14-auth-r3.test.ts"
+    "test:postgres-auth": "vitest run --no-file-parallelism tests/m14-auth-postgres.test.ts tests/m14-auth-r3.test.ts",
+    "test:postgres-pilot-on": "vitest run --config vitest.pilot-on.config.ts --no-file-parallelism tests/m14-auth-postgres.test.ts tests/m14-auth-r3.test.ts tests/m14-pilot.test.ts tests/m14-pass5.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

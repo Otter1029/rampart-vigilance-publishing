@@ -3,6 +3,8 @@ import { canApprove } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { loadEntitlements, requireOpenSeat } from "@/lib/entitlements";
 import { json, readJson, text } from "@/lib/http";
+import { insertGatedMembership } from "@/lib/membership-gate";
+import { PILOT_OTHER_STORE } from "@/lib/pilot";
 import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
@@ -78,14 +80,15 @@ export async function POST(request: Request) {
     if (role !== "CLERK" && role !== "CO_OWNER_MANAGER") {
       return json({ error: "Add a clerk or manager seat." }, 400);
     }
-    try {
-      await sql(
-        `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,$3,$4)`,
-        [userSub, session.storeId, role, text(body.display_name) || null],
-      );
-    } catch {
-      return json({ error: "That teammate is already on this store." }, 409);
-    }
+    const inserted = await insertGatedMembership({
+      userSub,
+      storeId: session.storeId,
+      role,
+      displayName: text(body.display_name) || null,
+    });
+    if (inserted === "pilot_blocked") return json({ error: PILOT_OTHER_STORE }, 409);
+    if (inserted === "exists") return json({ error: "That teammate is already on this store." }, 409);
+    if (inserted !== "ok") return json({ error: "Could not add that teammate." }, 400);
     return json({ ok: true, entitlements: await loadEntitlements(session.storeId) });
   });
 }

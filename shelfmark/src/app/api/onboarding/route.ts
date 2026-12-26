@@ -66,6 +66,7 @@ export async function POST(request: Request) {
       }
       if (existing) return json({ error: "This account already belongs to a store." }, 409);
       const claimed = await withTransaction(async (query) => {
+        await query(`select app_private.staff_lock_email($1)`, [viewerEmail]);
         return claimFlagshipStore(query, identity.sub, identity.name || null);
       });
       if (claimed === "ok") {

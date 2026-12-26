@@ -12,6 +12,9 @@ import {
 } from "../src/lib/staff-auth";
 import { resetPersistedRateLimits } from "../src/lib/rate-limit";
 import { seedStoreBranding } from "../src/lib/branding";
+import { singleStorePilotOn } from "../src/lib/pilot";
+
+const pilotAtLoad = process.env.CYPRESSBOUND_SINGLE_STORE_PILOT;
 
 const STORE = "the-printed-page-ingram";
 
@@ -107,6 +110,8 @@ async function redeem(token: string, password: string) {
 
 describe("staff link redeem checks", () => {
   afterEach(async () => {
+    if (pilotAtLoad === undefined) delete (process.env as Record<string, string | undefined>).CYPRESSBOUND_SINGLE_STORE_PILOT;
+    else process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = pilotAtLoad;
     clearTenantContext();
     await sql(`reset role`).catch(() => undefined);
     await resetPersistedRateLimits();
@@ -140,15 +145,27 @@ describe("staff link redeem checks", () => {
       headers: headers({ cookie: ownerB.cookie }),
       body: JSON.stringify({ action: "invite", email, display_name: "Kept Invite", role: "CO_OWNER_MANAGER" }),
     }));
+    const account = await sqlOne<{ id: string; user_sub: string; password_hash: string | null }>(
+      `select id, user_sub, password_hash from staff_accounts where email = $1`,
+      [email],
+    );
+    if (singleStorePilotOn()) {
+      expect(fromB.status, await fromB.clone().text()).toBe(409);
+      const unused = await sqlOne<{ n: string }>(
+        `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and revoked_at is null`,
+        [account!.id],
+      );
+      expect(unused?.n).toBe("1");
+      const kept = await redeem(tokenA, "kept-invite-password");
+      expect(kept.status, await kept.clone().text()).toBe(200);
+      expect(ownerCookie).toBeTruthy();
+      return;
+    }
     expect(fromB.status, await fromB.clone().text()).toBe(200);
     const bodyB = await fromB.json() as { path?: string; token?: string };
     expect(bodyB.path).toBeUndefined();
     expect(bodyB.token).toBeUndefined();
 
-    const account = await sqlOne<{ id: string; user_sub: string; password_hash: string | null }>(
-      `select id, user_sub, password_hash from staff_accounts where email = $1`,
-      [email],
-    );
     const unused = await sqlOne<{ n: string }>(
       `select count(*)::text as n from staff_auth_tokens where account_id = $1 and used_at is null and store_id is not null`,
       [account!.id],
@@ -217,6 +234,12 @@ describe("staff link redeem checks", () => {
       headers: headers({ cookie: ownerC.cookie }),
       body: JSON.stringify({ action: "invite", email, display_name: "Existing Clerk", role: "CLERK" }),
     }));
+    if (singleStorePilotOn()) {
+      expect(second.status).toBe(409);
+      const kept = await redeem(handoffToken, "replacement-password");
+      expect(kept.status, await kept.clone().text()).toBe(200);
+      return;
+    }
     expect(second.status).toBe(200);
     expect((await second.json() as { path?: string }).path).toBeUndefined();
 

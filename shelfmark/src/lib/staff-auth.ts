@@ -201,8 +201,6 @@ export async function acceptPendingStaffInvite(userSub: string, storeId: string)
   if (singleStorePilotOn()) {
     const facts = await loadAccountLinkFacts(userSub);
     if (belongsToAnotherStore(facts.memberships, storeId)) {
-      const account = await accountBySub(userSub);
-      if (account) await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
       return "pilot_blocked";
     }
   }
@@ -501,7 +499,6 @@ export async function createStaffHandoffLink(input: {
     if (singleStorePilotOn()) {
       const facts = await loadAccountLinkFacts(input.userSub);
       if (belongsToAnotherStore(facts.memberships, input.storeId)) {
-        await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
         return Response.json({ error: PILOT_OTHER_STORE }, { status: 403 });
       }
     }
@@ -560,10 +557,6 @@ export async function requestPasswordReset(request: Request, emailRaw: string): 
   if (account && singleStorePilotOn()) {
     const facts = await loadAccountLinkFacts(account.user_sub);
     if (facts.memberships.length > 1) {
-      await withTransaction(async () => {
-        await lockAccountEmail(account.email);
-        await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
-      });
       if (!staffEmailDeliveryEnabled()) {
         return Response.json({ ok: true, message, emailDelivery: false }, { headers: { "cache-control": "private, no-store" } });
       }
@@ -579,7 +572,6 @@ export async function requestPasswordReset(request: Request, emailRaw: string): 
       if (singleStorePilotOn()) {
         const facts = await loadAccountLinkFacts(account.user_sub);
         if (facts.memberships.length > 1) {
-          await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [account.id]);
           return "";
         }
       }
@@ -734,11 +726,9 @@ export async function inviteStaff(input: {
     if (singleStorePilotOn()) {
       const facts = await loadAccountLinkFacts(row.user_sub);
       if (belongsToAnotherStore(facts.memberships, input.storeId)) {
-        await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [row.id]);
         return { error: Response.json({ error: PILOT_OTHER_STORE }, { status: 409 }) };
       }
     }
-    await sql(`select app_private.staff_revoke_account_tokens($1::uuid)`, [row.id]);
     const existing = await sqlOne<{ role: string }>(
       `select role from store_memberships where user_sub = $1 and store_id = $2`,
       [row.user_sub, input.storeId],

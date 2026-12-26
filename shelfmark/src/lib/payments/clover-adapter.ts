@@ -60,8 +60,10 @@ export function verifyCloverSignature(secret: string, rawBody: string, signature
     const given = Buffer.from(givenHex, "utf8");
     return expected.length === given.length && timingSafeEqual(expected, given);
   }
-  // The current REST Pay webhook signs the raw body only and sends a hex digest.
-  // That header has no timestamp, so replay tolerance cannot be applied to it.
+  // Clover REST Pay webhooks sign the raw body only and send that digest as hex.
+  // The header has no timestamp field, and Clover does not document a timestamp
+  // for this legacy format, so a replay window cannot be required here.
+  // Hosted Checkout signatures above already require t= and reject a stale time.
   const expected = Buffer.from(signCloverPayload(secret, rawBody), "utf8");
   const given = Buffer.from(header.toLowerCase().replace(/^sha256=/, ""), "utf8");
   return expected.length === given.length && timingSafeEqual(expected, given);

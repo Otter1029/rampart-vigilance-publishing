@@ -7,7 +7,8 @@ import { PLAN_DEFAULTS } from "./entitlements";
 import { seedMilestone2 } from "./milestone2-seed";
 import { seedVendors } from "./seed";
 import { runWithTenant } from "./tenant-context";
-import { PILOT_NO_SIGNUPS, singleStorePilotOn } from "./pilot";
+import { lockMembershipEmail } from "./membership-gate";
+import { PILOT_NO_SIGNUPS, PILOT_OTHER_STORE, singleStorePilotOn } from "./pilot";
 
 export const ONBOARDING_STEPS = [
   "store_profile",
@@ -65,10 +66,13 @@ export async function provisionNewStore(input: ProvisionInput): Promise<Provisio
     );
     if (!store) throw new Error("Could not create the store.");
     await db.run(`insert into store_settings (store_id, sample_cleared) values ($1, $2)`, [store.id, input.sampleCatalog === false]);
-    await db.run(
-      `insert into store_memberships (user_sub, store_id, role, display_name) values ($1,$2,'OWNER',$3)`,
-      [input.userSub, store.id, input.displayName],
+    await lockMembershipEmail(input.userSub);
+    const membership = await db.one<{ result: string }>(
+      `select app_private.staff_insert_store_membership($1, $2::uuid, 'OWNER', $3, 'ACTIVE', $4) as result`,
+      [input.userSub, store.id, input.displayName, singleStorePilotOn()],
     );
+    if (membership?.result === "pilot_blocked") throw new Error(PILOT_OTHER_STORE);
+    if (membership?.result !== "ok") throw new Error("Could not add the store owner.");
     await seedVendors(store.id, db.run);
     const publicKey = await seedMilestone2(store.id, db);
     await seedStoreBranding(store.id, input.displayName, input.address, { one: db.one, exec: db.run }, {
