@@ -268,6 +268,15 @@ export async function resolveRequestIdentity(request: Request): Promise<RequestI
   return fromViewer(identity);
 }
 
+export async function startStaffSession(request: Request, accountId: string, body: Record<string, unknown> = { ok: true }): Promise<Response> {
+  await sql(`select app_private.staff_revoke_account_access($1::uuid)`, [accountId]);
+  const token = await issueSession(accountId);
+  const headers = new Headers({ "cache-control": "private, no-store", "content-type": "application/json" });
+  headers.append("set-cookie", staffCookie(request, token, SESSION_DAYS * 24 * 60 * 60));
+  headers.append("set-cookie", signedOutCookie(request, false));
+  return new Response(JSON.stringify(body), { status: 200, headers });
+}
+
 async function issueSession(accountId: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   await sql(

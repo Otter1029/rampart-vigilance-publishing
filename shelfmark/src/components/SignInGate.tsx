@@ -84,6 +84,7 @@ export function SignInGate() {
             <button className="btn" type="button" onClick={() => { setMode(mode === "forgot" ? "signin" : "forgot"); setError(""); setMessage(""); setEmail(""); setPassword(""); }}>
               {mode === "forgot" ? "Back to sign in" : "Forgot password?"}
             </button>
+            {mode === "signin" ? <a className="btn" href="/signup">Create a store account</a> : null}
           </div>
         </section>
       </main>

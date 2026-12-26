@@ -246,6 +246,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
   } | null>(null);
   const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
   const [signedOut, setSignedOut] = useState(false);
+  const [setupBanner, setSetupBanner] = useState(false);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
   const [checklist, setChecklist] = useState<ChecklistState>({});
@@ -382,7 +383,12 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         setSetupOpen(data.role === "OWNER" && !data.onboarding_completed_at);
       })
       .catch(() => setChecklistOpen(window.localStorage.getItem("cypressbound-checklist-dismissed") !== "1"));
-  }, [boot?.store.id]);
+    if (boot?.role === "OWNER") {
+      api<{ finished: boolean; savedForLater: boolean }>(`/api/setup?${storeQueryRef.current}`)
+        .then((data) => setSetupBanner(!data.finished))
+        .catch(() => setSetupBanner(false));
+    }
+  }, [boot?.store.id, boot?.role]);
 
   const markChecklist = useCallback((patch: ChecklistState) => {
     const current = checklistRef.current;
@@ -543,6 +549,11 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
           ) : null}
         </div>
       </header>
+      {setupBanner ? (
+        <p className="banner match setup-banner" role="status">
+          Welcome back. Store setup is still open. <a href="/setup">Continue setup</a>
+        </p>
+      ) : null}
       <nav className="nav">
         {([
           ["floor", "Floor inventory"],
