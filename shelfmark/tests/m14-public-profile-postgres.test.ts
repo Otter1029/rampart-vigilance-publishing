@@ -28,6 +28,8 @@ async function runRestrictedCheck(closedSlug: string): Promise<void> {
       PUBLIC_PROFILE_OPEN_SLUG: "the-printed-page-ingram",
       PUBLIC_PROFILE_CLOSED_SLUG: closedSlug,
       CYPRESSBOUND_SINGLE_STORE_PILOT: "off",
+      FORCE_COLOR: "0",
+      NO_COLOR: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -39,8 +41,9 @@ async function runRestrictedCheck(closedSlug: string): Promise<void> {
     output += String(chunk);
   });
   const code = await new Promise<number>((resolve) => child.on("exit", (value) => resolve(value ?? 1)));
-  expect(code, output).toBe(0);
-  expect(output).toMatch(/Tests\s+1 passed/);
+  const plain = output.replace(/\u001b\[[0-9;]*m/g, "");
+  expect(code, plain).toBe(0);
+  expect(plain).toMatch(/Tests\s+1 passed/);
 }
 
 describe.skipIf(!databaseUrl)("signed-out public store pages under cypressbound_app", () => {
