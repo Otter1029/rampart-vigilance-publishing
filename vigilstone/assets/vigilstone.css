@@ -585,7 +585,7 @@ textarea { min-height: 120px; resize: vertical; }
 }
 .preview-notice p { color: var(--white); }
 .preview-notice p:last-child { margin-bottom: 0; }
-.preview-notice a { color: var(--white); font-weight: 700; }
+.preview-notice a { color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
 .site-footer p.footer-honor { color: var(--gold); }
 @media (max-width: 900px) {
   .about-card { grid-template-columns: minmax(0, 1fr); }
