@@ -271,3 +271,28 @@ section.section{padding:80px 0}
 /* Technologies cards: align CTAs at the bottom */
 #technologies .card-cta{margin-top:auto;padding-top:24px}
 #cypressbound .vs-features,#vigilstone .vs-features{margin-bottom:18px}
+
+/* Recent store event line (RVP Retail) and pre-launch Shop / Merch note */
+.recent-event{font-size:16px;border-left:3px solid var(--gold);padding-left:14px;overflow-wrap:anywhere}
+.merch-prelaunch{font-size:16px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Compact mobile header and hero */
+@media(max-width:600px){
+ .site-header .header-inner{min-height:0;padding-block:8px 4px;gap:4px}
+ .site-header .brand img{width:40px;height:40px}
+ .site-header .brand{gap:10px;min-height:44px}
+ .site-header .brand-name span{margin-top:3px}
+ .site-header .nav{grid-template-columns:repeat(3,auto);gap:0 4px;border-top:1px solid var(--line)}
+ .site-header .nav a{min-height:44px;padding:4px 0;line-height:1.2}
+ .hero{padding-top:24px;padding-bottom:28px}
+ .hero .eyebrow{margin-bottom:10px}
+ .hero h1{margin-bottom:0}
+ .hero .lead{margin-top:14px;margin-bottom:0;line-height:1.45}
+ .hero .actions{margin-top:20px;gap:10px}
+}
+@media(max-width:350px){
+ .site-header .nav a{font-size:12.5px}
+ .hero .eyebrow{font-size:12px;letter-spacing:.06em}
+ .hero .eyebrow::before{width:16px;margin-right:8px}
+}
