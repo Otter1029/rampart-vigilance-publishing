@@ -4,8 +4,10 @@
 import { useEffect, useState } from "react";
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { showTurnOffAccess, staffDisplayName } from "@/lib/staff-display";
+import { EmployeeRecordsPanel } from "./EmployeeRecordsPanel";
 
 type Member = {
+  membership_id: string;
   user_sub: string;
   display_name: string;
   role: string;
@@ -14,6 +16,8 @@ type Member = {
   password_set: boolean;
   signed_in: boolean;
   can_issue_link: boolean;
+  job_title: string | null;
+  photo_url: string | null;
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -45,6 +49,8 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
   const [handoffKind, setHandoffKind] = useState<"invite" | "reset">("invite");
   const [password, setPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  const [recordsFor, setRecordsFor] = useState("");
+  const [titleDraft, setTitleDraft] = useState<Record<string, string>>({});
 
   const signedIn = members.find((member) => member.signed_in);
   const passwordAlreadySet = Boolean(signedIn?.password_set);
@@ -58,7 +64,6 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
   }
 
   useEffect(() => {
-    if (!manager) return;
     let cancelled = false;
     csrfFetch(`/api/staff?${storeQuery}`)
       .then(async (response) => {
@@ -75,9 +80,7 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
     return () => {
       cancelled = true;
     };
-  }, [manager, storeQuery, onError]);
-
-  if (!manager) return null;
+  }, [storeQuery, onError]);
 
   async function post(body: Record<string, unknown>, kind: "invite" | "reset" = "invite") {
     const response = await csrfFetch(`/api/staff?${storeQuery}`, {
@@ -108,21 +111,25 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
   return (
     <section className="card staff-management-card">
       <h2>Staff sign-in</h2>
-      <p className="muted">Add a manager or clerk by email. They set a password from the link. Clerks cannot change this list.</p>
-      {!emailDelivery ? <p className="muted">{NO_MAIL_COPY}</p> : null}
-      <div className="fields">
-        <label className="field">Name<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-        <label className="field">Email<input value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        <label className="field">Role
-          <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value)}>
-            <option value="CLERK">Clerk</option>
-            {role === "OWNER" ? <option value="CO_OWNER_MANAGER">Manager</option> : null}
-          </select>
-        </label>
-      </div>
-      <button className="btn copper" type="button" onClick={() => { void post({ action: "invite", email, display_name: displayName, role: inviteRole }, "invite").catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not invite that person.")); }}>
-        Send invite
-      </button>
+      <p className="muted">{manager ? "Add a manager or clerk by email. They set a password from the link. Clerks cannot change this list." : "People who work at this store. Employee records stay with the owner and managers."}</p>
+      {manager && !emailDelivery ? <p className="muted">{NO_MAIL_COPY}</p> : null}
+      {manager ? (
+        <>
+          <div className="fields">
+            <label className="field">Name<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+            <label className="field">Email<input value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+            <label className="field">Role
+              <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value)}>
+                <option value="CLERK">Clerk</option>
+                {role === "OWNER" ? <option value="CO_OWNER_MANAGER">Manager</option> : null}
+              </select>
+            </label>
+          </div>
+          <button className="btn copper" type="button" onClick={() => { void post({ action: "invite", email, display_name: displayName, role: inviteRole }, "invite").catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not invite that person.")); }}>
+            Send invite
+          </button>
+        </>
+      ) : null}
       {notice ? <p className="banner match" role="status">{notice}</p> : null}
       {handoff ? (
         <div className="banner match" role="status">
@@ -137,13 +144,19 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
       ) : null}
       <ul>
         {members.map((member) => (
-          <li key={member.user_sub}>
+          <li key={member.user_sub} className="staff-row">
+            {member.photo_url ? (
+              // Staff photos are served only to signed-in people at this store.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="staff-avatar" src={member.photo_url} alt="" referrerPolicy="no-referrer" />
+            ) : <span className="staff-avatar staff-avatar-empty" aria-hidden="true">{(member.display_name || "?").slice(0, 1)}</span>}
             <strong>{staffDisplayName(member.display_name, member.email)}</strong> · {ROLE_LABEL[member.role] || member.role}
+            {member.job_title ? ` · ${member.job_title}` : ""}
             {member.email ? ` · ${member.email}` : ""}
             {member.status === "DISABLED" ? " · turned off" : ""}
             {member.status === "PENDING" ? " · invite pending" : ""}
             {member.password_set ? "" : " · password not set yet"}
-            {member.role !== "OWNER" && member.status === "ACTIVE" ? (
+            {manager && member.role !== "OWNER" && member.status === "ACTIVE" ? (
               <span>
                 {" "}
                 <button className="btn" type="button" onClick={() => { void post({ action: "role", user_sub: member.user_sub, role: member.role === "CLERK" ? "CO_OWNER_MANAGER" : "CLERK" }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not change that role.")); }}>
@@ -151,7 +164,7 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
                 </button>
               </span>
             ) : null}
-            {canShowHandoff(member, emailDelivery) ? (
+            {manager && canShowHandoff(member, emailDelivery) ? (
               <span>
                 {" "}
                 <button className="btn" type="button" onClick={() => { void post({ action: "handoff", user_sub: member.user_sub }, member.status === "PENDING" || !member.password_set ? "invite" : "reset").catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not make that link.")); }}>
@@ -159,7 +172,7 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
                 </button>
               </span>
             ) : null}
-            {showTurnOffAccess(member) ? (
+            {manager && showTurnOffAccess(member) ? (
               <span>
                 {" "}
                 <button className="btn" type="button" onClick={() => { void post({ action: "deactivate", user_sub: member.user_sub }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not turn off that account.")); }}>
@@ -167,13 +180,65 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
                 </button>
               </span>
             ) : null}
-            {member.status === "DISABLED" && member.role !== "OWNER" ? (
+            {manager && member.status === "DISABLED" && member.role !== "OWNER" ? (
               <span>
                 {" "}
                 <button className="btn" type="button" onClick={() => { void post({ action: "reactivate", user_sub: member.user_sub }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not turn access back on.")); }}>
                   Turn access back on
                 </button>
               </span>
+            ) : null}
+            {manager ? (
+              <div className="staff-record-actions">
+                <label className="field">Job title
+                  <input
+                    value={titleDraft[member.membership_id] ?? member.job_title ?? ""}
+                    onChange={(event) => setTitleDraft({ ...titleDraft, [member.membership_id]: event.target.value })}
+                  />
+                </label>
+                <label className="btn upload-btn">
+                  {member.photo_url ? "Replace photo" : "Add photo"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    const body = new FormData();
+                    body.set("membership_id", member.membership_id);
+                    body.set("job_title", titleDraft[member.membership_id] ?? member.job_title ?? "");
+                    body.set("photo", file);
+                    void csrfFetch(`/api/v1/staff/employee-photos?${storeQuery}`, { method: "POST", body })
+                      .then(async (response) => {
+                        const data = await response.json().catch(() => ({})) as { error?: string };
+                        if (!response.ok) throw new Error(data.error || "Could not save that photo.");
+                        setNotice("Photo saved.");
+                        await load();
+                      })
+                      .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that photo."));
+                  }} />
+                </label>
+                <button className="btn" type="button" onClick={() => {
+                  const body = new FormData();
+                  body.set("membership_id", member.membership_id);
+                  body.set("job_title", titleDraft[member.membership_id] ?? member.job_title ?? "");
+                  void csrfFetch(`/api/v1/staff/employee-photos?${storeQuery}`, { method: "POST", body })
+                    .then(async (response) => {
+                      const data = await response.json().catch(() => ({})) as { error?: string };
+                      if (!response.ok) throw new Error(data.error || "Could not save that title.");
+                      setNotice("Title saved.");
+                      await load();
+                    })
+                    .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that title."));
+                }}>Save title</button>
+                <button className="btn" type="button" onClick={() => setRecordsFor(member.membership_id)}>Employee records</button>
+              </div>
+            ) : null}
+            {manager && recordsFor === member.membership_id ? (
+              <EmployeeRecordsPanel
+                storeQuery={storeQuery}
+                membershipId={member.membership_id}
+                personName={member.display_name}
+                onClose={() => setRecordsFor("")}
+                onError={onError}
+              />
             ) : null}
           </li>
         ))}

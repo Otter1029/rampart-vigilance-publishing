@@ -214,7 +214,10 @@ describe("milestone 14 staff sign-in", () => {
     const clerkList = await listStaff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
       headers: headers({ cookie: clerkCookie }),
     }));
-    expect(clerkList.status).toBe(403);
+    expect(clerkList.status).toBe(200);
+    const clerkBody = await clerkList.json() as { members?: Array<{ email: string | null; role: string }> };
+    expect(clerkBody.members?.some((member) => member.role === "CLERK")).toBe(true);
+    expect(clerkBody.members?.every((member) => member.email == null)).toBe(true);
 
     const promoted = await staff(new Request(`http://127.0.0.1:43123/api/staff?store=${STORE}`, {
       method: "POST",

@@ -21,9 +21,12 @@ async function ownerCount(storeId: string): Promise<number> {
 
 export async function GET(request: Request) {
   return withStaffStore(request, false, async (session) => {
-    const blocked = requireOwnerManager(session);
-    if (blocked) return blocked;
+    const manager = session.role === "OWNER" || session.role === "CO_OWNER_MANAGER";
+    if (session.role !== "CLERK" && !manager) {
+      return json({ error: "Staff access is required." }, 403);
+    }
     const members = await sql<{
+      id: string;
       user_sub: string;
       membership_name: string | null;
       account_name: string | null;
@@ -31,10 +34,13 @@ export async function GET(request: Request) {
       email: string | null;
       status: string | null;
       password_set: boolean | null;
+      job_title: string | null;
+      photo_mime: string | null;
     }>(
-      `select m.user_sub, m.display_name as membership_name, a.display_name as account_name, m.role, a.email,
+      `select m.id, m.user_sub, m.display_name as membership_name, a.display_name as account_name, m.role, a.email,
               coalesce(m.access_status, 'ACTIVE') as status,
-              (a.password_set_at is not null) as password_set
+              (a.password_set_at is not null) as password_set,
+              m.job_title, m.photo_mime
          from store_memberships m
          left join staff_accounts a on a.user_sub = m.user_sub
         where m.store_id = $1
@@ -44,20 +50,23 @@ export async function GET(request: Request) {
     const visible = [];
     for (const member of members) {
       visible.push({
+        membership_id: member.id,
         user_sub: member.user_sub,
         display_name: staffDisplayName(usableStaffName(member.account_name) || member.membership_name, member.email),
         role: member.role,
-        email: member.email,
+        email: manager ? member.email : null,
         status: member.status || "ACTIVE",
         password_set: Boolean(member.password_set),
         signed_in: member.user_sub === session.userSub,
-        can_issue_link: await accountLinkAllowed({
+        job_title: member.job_title,
+        photo_url: member.photo_mime ? `/api/v1/staff/employee-photos/${member.id}?store=${encodeURIComponent(session.storeSlug)}` : null,
+        can_issue_link: manager ? await accountLinkAllowed({
           callerSub: session.userSub,
           callerRole: session.role,
           targetSub: member.user_sub,
           storeId: session.storeId,
           issueKind: "handoff",
-        }),
+        }) : false,
       });
     }
     return json({

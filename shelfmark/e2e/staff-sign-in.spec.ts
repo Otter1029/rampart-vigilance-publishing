@@ -234,9 +234,13 @@ test("clerk cannot open staff management", async ({ page }) => {
   await signIn(page, "clerk-scope-e2e@example.com", "clerk-password-1");
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Store settings" }).click();
-  await expect(page.getByRole("heading", { name: "Staff sign-in" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send invite" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Employee records" })).toHaveCount(0);
   const clerkStaff = await page.request.get(`/api/staff?store=${data.store}`);
-  expect(clerkStaff.status()).toBe(403);
+  expect(clerkStaff.status()).toBe(200);
+  const clerkRecords = await page.request.get(`/api/v1/staff/employee-records?store=${data.store}`);
+  expect(clerkRecords.status()).toBe(403);
   await page.screenshot({ path: `${ARTIFACTS}/04-clerk-no-staff-management.png`, fullPage: true });
 });
 

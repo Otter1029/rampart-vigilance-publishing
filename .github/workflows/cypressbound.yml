@@ -64,7 +64,7 @@ jobs:
           cache-dependency-path: shelfmark/package-lock.json
       - run: npm ci
       - run: node scripts/migrate.mjs
-      - run: npx vitest run --no-file-parallelism tests/m14-auth-postgres.test.ts tests/m14-auth-r3.test.ts
+      - run: npx vitest run --no-file-parallelism tests/m14-auth-postgres.test.ts tests/m14-auth-r3.test.ts tests/m14-employee-records-postgres.test.ts
 
   postgres-pilot-on:
     runs-on: ubuntu-24.04

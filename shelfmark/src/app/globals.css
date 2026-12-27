@@ -588,6 +588,14 @@ footer {
 .public-store-hours, .public-store-social { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .public-store-back { margin: 0 0 12px; }
 .public-store-back a, .public-store-card a { color: var(--cb-brand-primary); }
+.staff-row { display: grid; gap: 8px; margin: 0 0 14px; }
+.staff-avatar { width: 48px; height: 48px; border-radius: 999px; object-fit: cover; background: #eef6f1; }
+.staff-avatar-empty { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #173B2D; }
+.staff-record-actions, .employee-records .toolbar, .employee-records .btn, .staff-management-card .btn, .staff-management-card .upload-btn { min-height: 48px; }
+.staff-record-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.employee-records { border: 1px solid #e2d8c8; border-radius: 12px; padding: 12px; background: #fffdf8; }
+.employee-records .btn, .employee-records a.btn, .staff-record-actions .btn { min-height: 48px; }
+.employee-records input, .employee-records select, .employee-records textarea, .staff-record-actions input { min-height: 48px; font-size: 16px; }
 @media (max-width: 430px) {
   .public-store { padding: 18px 14px 36px; }
   .setup-save-row { flex-direction: column; align-items: stretch; }
