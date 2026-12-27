@@ -246,3 +246,16 @@ section.section{padding:80px 0}
 .intake-card h2,.intake-card h3,.intake-card h4,.dark .intake-card h2,.dark .intake-card h3,.dark .intake-card h4,.intake-card .intake-panel h2,.intake-card .intake-panel h3,.intake-card .intake-panel h4{color:#173B2D}
 .intake-card :focus-visible,.dark .intake-card :focus-visible,.intake-card .intake-submit:focus-visible,.dark .intake-card .intake-submit:focus-visible,.intake-card .intake-actions [type=submit]:focus-visible{outline:3px solid #173B2D;outline-offset:2px;box-shadow:0 0 0 6px #C59B27}
 .intake-privacy{margin:12px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}
+
+/* RVP Venture Studio pricing update + The Printed Page store photo */
+.store-photo{margin:0 0 36px;border:1px solid var(--gold);border-radius:10px;overflow:hidden;background:var(--white);box-shadow:0 2px 10px rgba(23,59,45,.08)}
+.store-photo img{display:block;width:100%;height:auto;aspect-ratio:1200/444;object-fit:cover;object-position:center}
+.store-photo figcaption{padding:10px 16px;font-size:15px;line-height:1.5;color:var(--text);background:var(--white);border-top:1px solid var(--line)}
+.kickoff-note{margin:28px 0 0;padding:16px 20px;background:var(--tint);border-left:3px solid var(--gold);color:var(--text)}
+.alt .kickoff-note{background:var(--white)}
+.cobuild-note{color:var(--text)}
+.tech-single{grid-template-columns:minmax(0,1fr);max-width:720px}
+
+.nav a,.subnav a,.footer-nav a,.breadcrumbs a,.contact-links a,.more{display:inline-flex;align-items:center;min-height:44px}
+.nav a{justify-content:center}
+.site-footer address{margin:0 0 16px}
