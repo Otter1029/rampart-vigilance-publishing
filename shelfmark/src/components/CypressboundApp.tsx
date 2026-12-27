@@ -5,6 +5,8 @@ import { csrfFetch } from "@/lib/csrf-fetch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CameraScan } from "./CameraScan";
 import { BRAND } from "@/lib/brand";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
+import { storeVisualBranding } from "@/lib/store-branding";
 import { InboxScreen } from "./m2/InboxScreen";
 import { CustomerDrawer } from "./m2/CustomerDrawer";
 import { ChatPreviewScreen } from "./m2/ChatPreviewScreen";
@@ -452,7 +454,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       <div className="shell gate-shell">
         <header className="topbar">
           <div className="brand">
-            <strong>{BRAND.displayName}</strong>
+            <CypressBoundLogo variant="light" showWordmark />
             <span>Opening your bookstore account…</span>
           </div>
         </header>
@@ -466,7 +468,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       <div className="shell gate-shell">
         <header className="topbar">
           <div className="brand">
-            <strong>{BRAND.displayName}</strong>
+            <CypressBoundLogo variant="light" showWordmark />
             <span>Accept a store invite</span>
           </div>
         </header>
@@ -498,12 +500,16 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
       <header className="topbar">
         <div className="brand">
           <span className="brand-lockup">
-            {boot?.branding?.logo_url ? (
-              // Store logo bytes are served with a locked-down content policy.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="store-logo" src={boot.branding.logo_url} alt="" referrerPolicy="no-referrer" />
-            ) : null}
-            <strong>{boot?.branding?.display_name || BRAND.displayName}</strong>
+            <CypressBoundLogo variant="light" showWordmark />
+            {boot ? (() => {
+              const visual = storeVisualBranding(boot.store.slug, { uploadedLogoUrl: boot.branding?.logo_url });
+              const badge = boot.branding?.logo_url || (visual.monogram ? null : visual.logoLightUrl);
+              return badge ? (
+                // Store logo bytes are served with a locked-down content policy.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="store-logo store-logo-badge" src={badge} alt={boot.store.display_name} referrerPolicy="no-referrer" />
+              ) : null;
+            })() : null}
           </span>
           <span>{boot ? `${boot.branding?.display_name || boot.store.display_name} · ${boot.store.address}` : "Loading flagship store…"}</span>
         </div>

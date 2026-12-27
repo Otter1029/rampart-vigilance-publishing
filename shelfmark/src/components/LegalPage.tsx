@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
 import { LegalLinks } from "@/components/LegalLinks";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -8,7 +9,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
     <div className="shell gate-shell">
       <header className="topbar">
         <div className="brand">
-          <strong>{BRAND.displayName}</strong>
+          <CypressBoundLogo variant="light" showWordmark />
           <span>Independent bookstore operations</span>
         </div>
       </header>

@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BRAND } from "@/lib/brand";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { storeWebAddressFromName } from "@/lib/store-web-address";
 import {
@@ -94,7 +94,7 @@ export function StoreSetupWizard() {
     <div className="setup-shell">
       <header className="topbar">
         <div className="brand">
-          <strong>{BRAND.displayName}</strong>
+          <CypressBoundLogo variant="light" showWordmark />
           <span>Independent bookstore operations</span>
         </div>
       </header>

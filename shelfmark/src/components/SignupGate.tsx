@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { csrfFetch } from "@/lib/csrf-fetch";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
 import { LegalLinks } from "@/components/LegalLinks";
 
 export function SignupGate({ pilotOn }: { pilotOn: boolean }) {
@@ -41,7 +42,7 @@ export function SignupGate({ pilotOn }: { pilotOn: boolean }) {
     <div className="shell gate-shell">
       <header className="topbar">
         <div className="brand">
-          <strong>{BRAND.displayName}</strong>
+          <CypressBoundLogo variant="light" showWordmark />
           <span>Independent bookstore operations</span>
         </div>
       </header>

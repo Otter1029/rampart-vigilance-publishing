@@ -3,7 +3,7 @@
 
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { useState } from "react";
-import { BRAND } from "@/lib/brand";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
 import { storeWebAddressFromName } from "@/lib/store-web-address";
 
 const STEPS = [
@@ -107,7 +107,7 @@ export function OnboardingWizard({
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <strong>{BRAND.displayName}</strong>
+          <CypressBoundLogo variant="light" showWordmark />
           <span>Open a bookstore in a few guided steps</span>
         </div>
       </header>

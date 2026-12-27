@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { BRAND } from "@/lib/brand";
 import { csrfFetch } from "@/lib/csrf-fetch";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
 
 export default function ResetPasswordPage() {
   const [token, setToken] = useState("");
@@ -35,7 +36,7 @@ export default function ResetPasswordPage() {
     <div className="shell gate-shell">
       <header className="topbar">
         <div className="brand">
-          <strong>{BRAND.displayName}</strong>
+          <CypressBoundLogo variant="light" showWordmark />
           <span>Independent bookstore operations</span>
         </div>
       </header>

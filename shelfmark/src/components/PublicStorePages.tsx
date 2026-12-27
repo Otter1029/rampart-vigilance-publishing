@@ -1,4 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { PoweredByPill } from "@/components/m6/PoweredByPill";
+import { StorefrontHero } from "@/components/StorefrontHero";
 import { publicHoursLines, type PublicStoreProfile } from "@/lib/store-profile";
 
 const SOCIAL_LABEL: Record<string, string> = {
@@ -9,50 +11,60 @@ const SOCIAL_LABEL: Record<string, string> = {
   tiktok: "TikTok",
 };
 
-function StoreMark({ profile }: { profile: PublicStoreProfile }) {
-  if (!profile.logo_url) return null;
-  return (
-    // Public logo bytes are served with a locked-down content policy.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className="public-store-logo" src={profile.logo_url} alt="" referrerPolicy="no-referrer" />
-  );
-}
-
-export function PublicStorefront({ profile }: { profile: PublicStoreProfile }) {
+export function PublicStorefront({
+  profile,
+  showPoweredBy = true,
+  poweredByUrl,
+}: {
+  profile: PublicStoreProfile;
+  showPoweredBy?: boolean;
+  poweredByUrl: string;
+}) {
   const hours = publicHoursLines(profile);
   return (
     <main className="public-store">
-      <header className="public-store-hero">
-        <StoreMark profile={profile} />
-        <p className="eyebrow">Bookstore</p>
-        <h1>{profile.display_name}</h1>
-        {profile.tagline ? <p className="public-store-tagline">{profile.tagline}</p> : null}
-        <div className="public-store-actions">
-          <a className="btn primary" href={`/s/${profile.slug}/about`}>About this store</a>
-          <a className="btn" href={`/s/${profile.slug}/account`}>Reader account</a>
-        </div>
-      </header>
+      <StorefrontHero
+        slug={profile.slug}
+        displayName={profile.display_name}
+        uploadedLogoUrl={profile.logo_url}
+        tagline={profile.tagline}
+        eyebrow="Bookstore"
+      />
+      <div className="public-store-actions">
+        <a className="btn primary" href={`/s/${profile.slug}/about`}>About this store</a>
+        <a className="btn" href={`/s/${profile.slug}/account`}>Reader account</a>
+      </div>
       <section className="public-store-card">
         <h2>Visit</h2>
         <p>{profile.address}</p>
         {hours.length ? <p>{hours[0]}</p> : null}
       </section>
+      <PoweredByPill href={poweredByUrl} show={showPoweredBy} />
     </main>
   );
 }
 
-export function PublicStoreAbout({ profile }: { profile: PublicStoreProfile }) {
+export function PublicStoreAbout({
+  profile,
+  showPoweredBy = true,
+  poweredByUrl,
+}: {
+  profile: PublicStoreProfile;
+  showPoweredBy?: boolean;
+  poweredByUrl: string;
+}) {
   const hours = publicHoursLines(profile);
   const social = Object.entries(profile.social).filter((entry): entry is [string, string] => Boolean(entry[1]));
   return (
     <main className="public-store">
       <p className="public-store-back"><a href={`/s/${profile.slug}`}>Back to {profile.display_name}</a></p>
-      <header className="public-store-hero">
-        <StoreMark profile={profile} />
-        <p className="eyebrow">About the store</p>
-        <h1>{profile.display_name}</h1>
-        {profile.tagline ? <p className="public-store-tagline">{profile.tagline}</p> : null}
-      </header>
+      <StorefrontHero
+        slug={profile.slug}
+        displayName={profile.display_name}
+        uploadedLogoUrl={profile.logo_url}
+        tagline={profile.tagline}
+        eyebrow="About the store"
+      />
       {profile.about_text ? (
         <section className="public-store-card">
           <h2>Our story</h2>
@@ -83,7 +95,7 @@ export function PublicStoreAbout({ profile }: { profile: PublicStoreProfile }) {
           </ul>
         </section>
       ) : null}
+      <PoweredByPill href={poweredByUrl} show={showPoweredBy} />
     </main>
   );
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

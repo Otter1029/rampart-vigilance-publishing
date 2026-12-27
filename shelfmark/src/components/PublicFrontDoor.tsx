@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import Link from "next/link";
-import { BRAND } from "@/lib/brand";
+import { CypressBoundLogo } from "@/components/CypressBoundLogo";
 import { LegalLinks } from "@/components/LegalLinks";
 
 const HIGHLIGHTS = [
@@ -34,15 +34,17 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
   return (
     <div className="front-door">
       <header className="front-door-top">
-        <div>
+        <div className="front-door-brand">
+          <CypressBoundLogo variant="light" showWordmark />
           <p className="front-door-kicker">Independent bookstores</p>
-          <strong>{BRAND.displayName}</strong>
         </div>
         <a className="btn front-door-signin" href="/sign-in">Staff sign in</a>
       </header>
 
-      <main className="front-door-main">
-        <section className="front-door-hero">
+      <section className="front-door-hero">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="front-door-hero-photo" src="/images/cypressbound-hero-banner.jpg" alt="Warm bookstore interior with shelves, a lamp, and a window" />
+        <div className="front-door-hero-scrim">
           <p className="eyebrow">A calm desk for the shop floor</p>
           <h1>Run the bookstore from one warm, simple place.</h1>
           <p className="front-door-lead">
@@ -51,7 +53,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
           <div className="front-door-actions">
             {pilotOn ? null : <a className="btn primary front-door-primary" href="/signup">Open your bookstore account</a>}
             <a className={pilotOn ? "btn primary front-door-primary" : "btn front-door-primary"} href="/sign-in">Staff sign in</a>
-            <Link className="btn" href="/s/the-printed-page-ingram/about">See live bookstore example</Link>
+            <Link className="btn front-door-hero-link" href="/s/the-printed-page-ingram/about">See live bookstore example</Link>
           </div>
           {pilotOn ? (
             <p className="front-door-note">
@@ -62,6 +64,24 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
               Open a bookstore account, then choose the founder plan at $49 a month or $499 a year. This page does not charge a card.
             </p>
           )}
+        </div>
+      </section>
+
+      <main className="front-door-main">
+        <section className="front-door-flagship" aria-labelledby="flagship-heading">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="front-door-flagship-photo" src="/images/tpp-storefront-banner.jpg" alt="Bookstore counter and shelves at The Printed Page in Ingram, Texas" />
+          <div className="front-door-flagship-copy">
+            <p className="eyebrow">Live Flagship Bookstore</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="front-door-flagship-logo" src="/images/tpp-logo-white.png" alt="The Printed Page" />
+            <h2 id="flagship-heading">The Printed Page — Ingram, TX</h2>
+            <p>Walk through a live bookstore page, then come back to open your own shop.</p>
+            <div className="front-door-actions">
+              <Link className="btn primary front-door-primary" href="/s/the-printed-page-ingram">Visit the storefront</Link>
+              <Link className="btn" href="/s/the-printed-page-ingram/about">Read the store story</Link>
+            </div>
+          </div>
         </section>
 
         <section className="front-door-grid" aria-label="What CypressBound does">
@@ -83,7 +103,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
       </main>
 
       <footer className="front-door-footer">
-        <span>{BRAND.displayName}</span>
+        <CypressBoundLogo variant="dark" showWordmark />
         <span>Independent bookstore operations</span>
         <LegalLinks />
       </footer>
