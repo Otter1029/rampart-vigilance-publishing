@@ -160,6 +160,12 @@ describe("milestone 9 saas onboarding and billing", () => {
       email: "teammate@example.com",
       kind: "person",
       appVisibility: "team",
+      teamRole: "admin",
+    })).toBe(false);
+    expect(canIdentityClaimFlagship({
+      email: "teammate@example.com",
+      kind: "person",
+      appVisibility: "team",
       teamRole: "member",
     })).toBe(false);
     expect(canIdentityClaimFlagship({

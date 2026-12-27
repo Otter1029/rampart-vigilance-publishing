@@ -35,8 +35,12 @@ function isClientSource(file: string, text: string): boolean {
   return text.includes('"use client"') || text.includes("'use client'");
 }
 
+const previousOwnerEmails = process.env.FLAGSHIP_OWNER_EMAILS;
+
 async function restoreDevOwner() {
   clearTenantContext();
+  if (previousOwnerEmails === undefined) delete process.env.FLAGSHIP_OWNER_EMAILS;
+  else process.env.FLAGSHIP_OWNER_EMAILS = previousOwnerEmails;
   await ensureStoreReady();
   const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
   if (!flagship) return;
@@ -73,6 +77,7 @@ describe("CSRF header on browser writes", () => {
   });
 
   it("lets onboarding claim and create succeed with the CSRF header and rejects a missing header", async () => {
+    process.env.FLAGSHIP_OWNER_EMAILS = "dev@example.com";
     await ensureStoreReady();
     const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
     await sql(`delete from store_memberships where store_id = $1 or user_sub = $2`, [flagship!.id, "user:dev"]);

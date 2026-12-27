@@ -185,7 +185,7 @@ describe("P0 live fixes", () => {
     expect(spoofedLocal).toBe(false);
   });
 
-  it("lets allowlisted emails and verified team admins claim flagship, and blocks members and keys", () => {
+  it("lets only allowlisted owner emails claim flagship, and blocks team admins, members, and keys", () => {
     for (const email of [
       "aarontapley86@gmail.com",
       "aaron@rampartvigilance.com",
@@ -209,12 +209,12 @@ describe("P0 live fixes", () => {
       kind: "person",
       appVisibility: "team",
       teamRole: "admin",
-    })).toBe(true);
+    })).toBe(false);
     expect(canIdentityClaimFlagship({
       email: "owner@example.com",
       kind: "person",
       appVisibility: "private",
-    })).toBe(true);
+    })).toBe(false);
     expect(canIdentityClaimFlagship({
       email: "teammate@example.com",
       kind: "person",
@@ -234,7 +234,7 @@ describe("P0 live fixes", () => {
     })).toBe(false);
   });
 
-  it("returns signed-in email on onboarding and lets a team admin claim The Printed Page", async () => {
+  it("returns signed-in email on onboarding and lets only a listed owner email claim The Printed Page", async () => {
     delete process.env.FLAGSHIP_OWNER_EMAILS;
     await ensureStoreReady();
     const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
@@ -245,11 +245,22 @@ describe("P0 live fixes", () => {
     expect(loaded.status).toBe(200);
     expect(await loaded.json()).toMatchObject({
       member: false,
-      canClaimFlagship: true,
+      canClaimFlagship: false,
       viewerEmail: "dev@example.com",
       viewerName: "Dev Viewer",
     });
 
+    const blocked = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },
+      body: JSON.stringify({ action: "claim-flagship" }),
+    }));
+    expect(blocked.status).toBe(403);
+    expect(await blocked.json()).toMatchObject({ error: "This account cannot claim the flagship store." });
+
+    process.env.FLAGSHIP_OWNER_EMAILS = "dev@example.com";
+    const listed = await GET(new Request("http://127.0.0.1:43123/api/onboarding"));
+    expect(await listed.json()).toMatchObject({ canClaimFlagship: true, viewerEmail: "dev@example.com" });
     const claimed = await POST(new Request("http://127.0.0.1:43123/api/onboarding", {
       method: "POST",
       headers: { "content-type": "application/json", "x-cypressbound-csrf": "cypressbound" },

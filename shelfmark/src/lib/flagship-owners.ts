@@ -43,9 +43,7 @@ export function canIdentityClaimFlagship(
   identity: FlagshipClaimIdentity,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  if (canClaimFlagship(identity.email, env)) return true;
-  if (identity.kind !== "person") return false;
-  if (identity.appVisibility === "private") return true;
-  return identity.appVisibility === "team" && identity.teamRole === "admin";
+  if (identity.kind && identity.kind !== "person") return false;
+  return canClaimFlagship(identity.email, env);
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

@@ -26,9 +26,13 @@ async function flagshipId(): Promise<string> {
   return flagship!.id;
 }
 
+const previousOwnerEmails = process.env.FLAGSHIP_OWNER_EMAILS;
+
 async function restoreDevOwner() {
   await resetRole();
   clearTenantContext();
+  if (previousOwnerEmails === undefined) delete process.env.FLAGSHIP_OWNER_EMAILS;
+  else process.env.FLAGSHIP_OWNER_EMAILS = previousOwnerEmails;
   await ensureStoreReady();
   const id = await flagshipId();
   await sql(`delete from store_memberships where user_sub in ('user:dev', 'user:second-claimant')`);
@@ -53,6 +57,7 @@ describe("onboarding under cypressbound_app FORCE RLS", () => {
     );
     expect(forced?.forced).toBe(true);
 
+    process.env.FLAGSHIP_OWNER_EMAILS = "dev@example.com";
     const id = await flagshipId();
     await sql(`delete from store_memberships where store_id = $1 or user_sub = $2`, [id, "user:dev"]);
 

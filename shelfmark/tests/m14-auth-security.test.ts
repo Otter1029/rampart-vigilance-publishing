@@ -64,9 +64,13 @@ async function signInOwner(password = "printed-page-owner") {
   return cookieFrom(signed);
 }
 
+const previousOwnerEmails = process.env.FLAGSHIP_OWNER_EMAILS;
+
 afterEach(async () => {
   delete process.env.CURSOR_APP_ID;
   delete process.env.RESEND_API_KEY;
+  if (previousOwnerEmails === undefined) delete process.env.FLAGSHIP_OWNER_EMAILS;
+  else process.env.FLAGSHIP_OWNER_EMAILS = previousOwnerEmails;
   await resetPersistedRateLimits();
   await restoreDevOwner();
 });
@@ -726,6 +730,7 @@ describe("milestone 14 staff sign-in security", () => {
   });
 
   it("lets a signed-in owner claim or create a store before any membership exists", async () => {
+    process.env.FLAGSHIP_OWNER_EMAILS = "dev@example.com";
     await restoreDevOwner();
     const flagship = await sqlOne<{ id: string }>(`select id from stores where is_flagship = true`);
     await sql(`delete from store_memberships where store_id = $1 or user_sub = $2`, [flagship!.id, "user:dev"]);
