@@ -88,10 +88,31 @@ describe("store setup phase 1", () => {
     expect(after?.n).toBe(before?.n);
   });
 
+  it("refuses store sign-up when the published app has no signed-in viewer", async () => {
+    process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = "off";
+    process.env.CURSOR_APP_ID = "test-app";
+    await ensureStoreReady();
+    const { POST } = await import("../src/app/api/auth/signup/route");
+    const before = await sqlOne<{ n: string }>(`select count(*)::text as n from stores`);
+    const response = await POST(new Request("http://127.0.0.1:43123/api/auth/signup", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        name: "Unsigned Owner",
+        email: "unsigned-owner@example.com",
+        password: "unsigned-owner-password",
+        confirm: "unsigned-owner-password",
+        agreed: true,
+      }),
+    }));
+    expect(response.status).toBe(401);
+    const after = await sqlOne<{ n: string }>(`select count(*)::text as n from stores`);
+    expect(after?.n).toBe(before?.n);
+  });
+
   it("creates an owner account and saves store details when the pilot is off", async () => {
     process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = "off";
     await ensureStoreReady();
-    process.env.CURSOR_APP_ID = "test-app";
     const { POST } = await import("../src/app/api/auth/signup/route");
     const created = await POST(new Request("http://127.0.0.1:43123/api/auth/signup", {
       method: "POST",
