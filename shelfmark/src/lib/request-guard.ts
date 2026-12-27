@@ -146,7 +146,10 @@ export async function mutationGuard(request: Request): Promise<Response | null> 
   const url = new URL(request.url);
   if (isPublicApi(url.pathname)) return null;
   const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
-  const avatar = url.pathname.includes("/avatar") || url.pathname.includes("/branding/logo");
+  const avatar = url.pathname.includes("/avatar")
+    || url.pathname.includes("/branding/logo")
+    || url.pathname.includes("/employee-photos")
+    || url.pathname.includes("/employee-records");
   if (type === "text/plain") {
     return Response.json({ error: "Send application/json.", code: "UNSUPPORTED_MEDIA_TYPE" }, { status: 415 });
   }

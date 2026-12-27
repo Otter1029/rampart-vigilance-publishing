@@ -7,6 +7,7 @@ import { sql, sqlOne } from "../src/lib/db";
 import { ensureStoreReady } from "../src/lib/seed";
 import { ensureOwnerStaffAccount, hashPassword, OWNER_LOGIN_EMAIL } from "../src/lib/staff-auth";
 import { clearTenantContext } from "../src/lib/tenant-context";
+import { mutationGuard } from "../src/lib/request-guard";
 
 const STORE = "the-printed-page-ingram";
 const PNG = Buffer.from(
@@ -60,6 +61,31 @@ afterEach(() => {
 });
 
 describe("employee photos and records", () => {
+  it("lets the app upload employee photos and record files", async () => {
+    const photo = await mutationGuard(new Request("http://127.0.0.1:43123/api/v1/staff/employee-photos?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: {
+        origin: "http://127.0.0.1:43123",
+        host: "127.0.0.1:43123",
+        "content-type": "multipart/form-data; boundary=abc",
+        "x-cypressbound-csrf": "cypressbound",
+      },
+      body: "--abc--",
+    }));
+    const record = await mutationGuard(new Request("http://127.0.0.1:43123/api/v1/staff/employee-records?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: {
+        origin: "http://127.0.0.1:43123",
+        host: "127.0.0.1:43123",
+        "content-type": "multipart/form-data; boundary=abc",
+        "x-cypressbound-csrf": "cypressbound",
+      },
+      body: "--abc--",
+    }));
+    expect(photo).toBeNull();
+    expect(record).toBeNull();
+  });
+
   it("forces row security on employee records", async () => {
     await restoreDevOwner();
     const forced = await sqlOne<{ relrowsecurity: boolean; relforcerowsecurity: boolean }>(
