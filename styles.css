@@ -185,3 +185,64 @@ section.section{padding:80px 0}
  .contact-links .email-link{font-size:13px;font-weight:600}
  #intake .email-link{font-size:13px}
 }
+
+/* RVP Venture Studio 2-tier web intake */
+.contact-layout{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:40px;align-items:start}
+.contact-layout>*{min-width:0}
+.contact-more{margin-top:20px}
+.contact-full-intake{margin-top:24px;padding-top:20px;border-top:1px solid #789080}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--green)}
+.btn.gold:hover{background:#D8B452;color:var(--green)}
+.intake-wrap{max-width:920px}
+.intake-card{background:var(--white);color:var(--text);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:6px;padding:28px;min-width:0}
+.intake-card h3{font-size:28px}
+.security-banner{background:var(--tint);border:1px solid var(--gold);border-left:5px solid var(--gold);border-radius:4px;padding:14px 16px;margin:0 0 20px;font-size:16px;color:var(--text)}
+.security-banner p{margin:0}
+.security-banner p+p{margin-top:6px}
+.intake-form{position:relative}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.form-grid>*{min-width:0}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field.full{grid-column:1 / -1}
+.field label,.field-label{font-weight:600;color:var(--green);font-size:16px}
+.req{font-weight:400;color:var(--muted);font-size:14px}
+.help{margin:0;font-size:14px;color:var(--muted)}
+.intake-form input[type=text],.intake-form input[type=email],.intake-form input[type=tel],.intake-form select,.intake-form textarea{width:100%;max-width:100%;min-height:48px;padding:10px 12px;border:1px solid #9C927A;border-radius:4px;background:#fff;color:var(--text);font:inherit;font-size:16px}
+.intake-form textarea{resize:vertical;min-height:96px}
+.intake-form input:focus-visible,.intake-form select:focus-visible,.intake-form textarea:focus-visible{outline:3px solid var(--green);outline-offset:2px;box-shadow:0 0 0 6px var(--gold)}
+.form-section{border:0;padding:0;margin:0 0 28px;min-width:0}
+.form-section legend{font-family:var(--serif);font-size:26px;color:var(--green);padding:0 0 8px;margin-bottom:14px;border-bottom:1px solid var(--line);width:100%}
+.choice-row,.choice-grid{display:flex;flex-wrap:wrap;gap:10px}
+.choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.choice{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--cream);font-weight:400!important;color:var(--text)!important;cursor:pointer;min-width:0}
+.choice input{width:20px;height:20px;margin:0;accent-color:var(--green);flex-shrink:0}
+.hp-field{position:absolute!important;left:-10000px!important;top:auto;width:1px;height:1px;overflow:hidden}
+.intake-actions{margin-top:20px;display:flex;flex-wrap:wrap;gap:12px}
+.intake-actions .btn{cursor:pointer;font-family:inherit}
+.intake-actions .btn[disabled]{opacity:.7;cursor:progress}
+.intake-error{color:#8A1C1C;font-weight:600;margin:16px 0 0}
+.intake-error:empty{display:none}
+.intake-panel{background:var(--white);color:var(--text);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:6px;padding:24px;margin-top:16px}
+.intake-card .intake-panel{background:var(--tint)}
+.intake-panel h3{font-size:26px}
+.intake-panel .btn{cursor:pointer;font-family:inherit}
+.intake-ref{font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:860px){
+ .contact-layout{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ .intake-card{padding:20px 16px}
+ .form-grid,.choice-grid{grid-template-columns:1fr}
+ .intake-actions .btn,.contact-full-intake .btn{width:100%}
+}
+
+.intake-panel .actions .btn{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .intake-panel .actions{flex-direction:column;align-items:stretch}
+ .intake-panel .actions .btn{width:100%}
+}
+
+.intake-card h2,.intake-card h3,.intake-card h4,.dark .intake-card h2,.dark .intake-card h3,.dark .intake-card h4,.intake-card .intake-panel h2,.intake-card .intake-panel h3,.intake-card .intake-panel h4{color:#173B2D}
+.intake-card :focus-visible,.dark .intake-card :focus-visible,.intake-card .intake-submit:focus-visible,.dark .intake-card .intake-submit:focus-visible,.intake-card .intake-actions [type=submit]:focus-visible{outline:3px solid #173B2D;outline-offset:2px;box-shadow:0 0 0 6px #C59B27}
+.intake-privacy{margin:12px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}
