@@ -329,3 +329,50 @@ mark.confirm-bracket{background:#FFF1B8;color:#5A3D00;border:1px solid var(--gol
 .footer-legal{margin-top:18px;padding-top:8px;border-top:1px solid #789080;display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;font-size:15px}
 .footer-legal a{display:inline-flex;align-items:center;min-height:44px}
 .footer-legal .draft-tag{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--gold);border-radius:4px;padding:2px 6px;color:var(--cream)}
+
+/* Vigilstone brand identity: scoped to the Vigilstone showcase card */
+#vigilstone{
+ --vigilstone-navy:#0F2342;
+ --vigilstone-red:#9E1B24;
+ --vigilstone-white:#F8F9FB;
+ --vigilstone-gold:#C9A23F;
+ background:var(--vigilstone-white);
+ color:var(--vigilstone-navy);
+ border:2px solid var(--vigilstone-navy);
+ border-bottom:5px solid var(--vigilstone-gold);
+ padding-top:0;
+ overflow:hidden;
+}
+#vigilstone .vigilstone-header{margin:0 -28px 20px;background:var(--vigilstone-navy);color:var(--vigilstone-white);border-bottom:3px solid var(--vigilstone-gold)}
+#vigilstone .vigilstone-ribbon{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:12px;background:var(--vigilstone-white);border-bottom:2px solid var(--vigilstone-white)}
+#vigilstone .vigilstone-ribbon span:nth-child(1){background:var(--vigilstone-red)}
+#vigilstone .vigilstone-ribbon span:nth-child(2){background:var(--vigilstone-white)}
+#vigilstone .vigilstone-ribbon span:nth-child(3){background:var(--vigilstone-navy)}
+#vigilstone .vigilstone-ribbon span:nth-child(4){background:var(--vigilstone-gold)}
+#vigilstone .vigilstone-header-inner{padding:22px 28px 24px}
+#vigilstone .vigilstone-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+#vigilstone .badge.vigilstone-status,#vigilstone .vigilstone-pill{display:inline-block;max-width:100%;margin:0;padding:5px 12px;border-radius:999px;font-size:13px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+#vigilstone .badge.vigilstone-status{background:var(--vigilstone-gold);border:1px solid var(--vigilstone-gold);color:var(--vigilstone-navy)}
+#vigilstone .vigilstone-pill{background:var(--vigilstone-red);border:1px solid var(--vigilstone-white);color:var(--vigilstone-white)}
+#vigilstone h3,#vigilstone .vigilstone-header .vs-tagline{color:var(--vigilstone-white)}
+#vigilstone h3{font-size:36px;margin-bottom:10px}
+#vigilstone .vigilstone-header .vs-tagline{margin-bottom:0}
+#vigilstone p,#vigilstone li{color:var(--vigilstone-navy)}
+#vigilstone .vigilstone-positioning{border-left:4px solid var(--vigilstone-red);padding-left:14px;font-weight:600}
+#vigilstone .vs-sub,#vigilstone .price-list strong{color:var(--vigilstone-navy)}
+#vigilstone .vs-features li::marker{color:var(--vigilstone-red)}
+#vigilstone .price-list li{border-bottom-color:var(--vigilstone-gold)}
+#vigilstone .vigilstone-owner{border-top:1px solid var(--vigilstone-gold);padding-top:12px}
+#vigilstone .btn.secondary{background:var(--vigilstone-navy);border-color:var(--vigilstone-navy);color:var(--vigilstone-white);max-width:100%}
+#vigilstone .btn.secondary:hover{background:var(--vigilstone-red);border-color:var(--vigilstone-red);color:var(--vigilstone-white)}
+#vigilstone :focus-visible{outline:3px solid var(--vigilstone-navy);outline-offset:3px;box-shadow:0 0 0 6px var(--vigilstone-gold)}
+@media(max-width:600px){
+ #vigilstone .vigilstone-header{margin-inline:-22px}
+ #vigilstone .vigilstone-header-inner{padding:20px 22px}
+}
+@media(max-width:350px){
+ #vigilstone .vigilstone-header{margin-inline:-18px}
+ #vigilstone .vigilstone-header-inner{padding:18px}
+ #vigilstone h3{font-size:32px}
+ #vigilstone .badge.vigilstone-status,#vigilstone .vigilstone-pill{padding:5px 10px;font-size:12px}
+}
