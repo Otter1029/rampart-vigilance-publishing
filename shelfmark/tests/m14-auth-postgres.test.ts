@@ -126,11 +126,10 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
     expect(account?.password_hash).toBe(passwordHash);
   }, 60000);
 
-  it("gives store B no usable link across 25 invite and handoff races", async () => {
+  it("keeps a store B handoff issued before the other store invite is only pending", async () => {
     const flagship = await restoreDevOwner();
     process.env.CURSOR_APP_ID = "test-app";
     const storeB = await makeStore("pg-race-store-b", "user:dev");
-    let usableForB = 0;
     for (let round = 0; round < 25; round += 1) {
       const email = `pg-handoff-race-${round}@example.com`;
       const userSub = `staff:pg-handoff-race-${round}`;
@@ -168,20 +167,33 @@ describe.skipIf(!databaseUrl)("postgres staff link races", () => {
           [userSub, flagship!.id],
         );
         expect(flagshipSeat?.n).toBe("0");
-      } else {
-        expect(inviteResult instanceof Response).toBe(false);
+        continue;
       }
+      expect(inviteResult instanceof Response).toBe(false);
+      if (!(inviteResult instanceof Response)) expect(inviteResult.path).toBeUndefined();
+      const seats = await sql<{ store_id: string; access_status: string }>(
+        `select store_id, access_status from store_memberships where user_sub = $1`,
+        [userSub],
+      );
+      expect(seats.find((row) => row.store_id === storeB.id)?.access_status).toBe("ACTIVE");
+      expect(seats.find((row) => row.store_id === flagship!.id)?.access_status).toBe("PENDING");
       const handoffPath = !(handoffResult instanceof Response) ? handoffResult.path : "";
-      if (handoffPath) {
-        const token = tokenFromPath(handoffPath);
-        const redeemed = await sqlOne<{ result: string }>(
-          `select app_private.staff_consume_password_token($1, $2) as result`,
-          [hashToken(token), await hashPassword("handoff-race-password")],
-        );
-        if (redeemed?.result === "ok") usableForB += 1;
+      if (!handoffPath) {
+        expect(handoffResult instanceof Response).toBe(true);
+        continue;
       }
+      const redeemed = await sqlOne<{ result: string }>(
+        `select app_private.staff_consume_password_token($1, $2) as result`,
+        [hashToken(tokenFromPath(handoffPath)), await hashPassword("handoff-race-password")],
+      );
+      expect(redeemed?.result).toBe("ok");
+      const after = await sql<{ store_id: string; access_status: string }>(
+        `select store_id, access_status from store_memberships where user_sub = $1`,
+        [userSub],
+      );
+      expect(after.find((row) => row.store_id === storeB.id)?.access_status).toBe("ACTIVE");
+      expect(after.find((row) => row.store_id === flagship!.id)?.access_status).toBe("PENDING");
     }
-    if (!singleStorePilotOn()) expect(usableForB).toBe(0);
   }, 120000);
 
   it("keeps store B's original link after store A invites the same new email", async () => {
