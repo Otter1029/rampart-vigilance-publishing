@@ -110,11 +110,11 @@
   </script>
   <link rel="stylesheet" href="/vigilstone/assets/vigilstone.css">
 </head>
-<body>
+<body id="top">
   <a class="skip-link" href="#main">Skip to main content</a>
-  <div class="ribbon">COMING Q3 2027 · EARLY-ACCESS WAITLIST PREVIEW</div>
+  <div class="ribbon">COMING Q3 2027</div>
 
-  <header class="site-header" id="top">
+  <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="#top" aria-label="Vigilstone, back to top">
         <img class="logo-wide" src="/vigilstone/assets/vigilstone-logo-light.svg" width="1027" height="256" alt="Vigilstone wordmark beside a shield containing a compass star">
@@ -135,8 +135,8 @@
 
   <main id="main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
-      <img class="hero-photo" src="/vigilstone/assets/vs-hero-terrain.webp" width="1600" height="900" alt="Mist drifting over a quiet river at dawn beneath a warm, clouded sky">
-      <div class="wrap hero-inner">
+      <div class="wrap hero-layout">
+      <div class="hero-inner">
         <p class="eyebrow">COMING Q3 2027</p>
         <h1 id="hero-title">One iPhone app, two kinds of field work.</h1>
         <p class="lede">Keep cases, evidence, missions and check-ins in one place, with the timestamps, hashes and audit trail that show what was recorded and when.</p>
@@ -144,15 +144,18 @@
           <a class="btn btn-primary" href="#waitlist">Join the Early Access Waitlist</a>
           <a class="btn btn-ghost" href="#features">See the product suite</a>
         </div>
-        <p class="hero-meta">Field records for private investigators and search-and-rescue teams. Vigilstone is not an emergency service.</p>
+        <p class="hero-meta">Field records for private investigators and search-and-rescue teams.<br>Vigilstone is not an emergency service.</p>
+      </div>
+      <figure class="hero-frame">
+        <img class="hero-photo" src="/vigilstone/assets/vs-hero-terrain.webp" width="1600" height="900" alt="Mist drifting over a quiet river at dawn beneath a warm, clouded sky">
+      </figure>
       </div>
     </section>
 
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="wrap">
         <div class="section-head">
-          <p class="kicker">Product</p>
-          <h2 id="features-title">Product</h2>
+          <h2 id="features-title">Case work and search missions, kept in one record.</h2>
           <p>Vigilstone keeps case work and search missions organized in one iPhone app. Each organization is either a PI agency or a SAR team, with separate organization data.</p>
         </div>
 
@@ -162,7 +165,7 @@
         </div>
 
         <div class="mode-panel" role="tabpanel" id="investigation-mode" aria-labelledby="tab-pi">
-          <img src="/vigilstone/assets/vs-case-records.webp" width="1200" height="800" alt="Overhead view of an open notebook, pencil, camera, and laptop on a clean desk">
+          <img src="/vigilstone/assets/vs-case-records.webp" loading="lazy" width="1200" height="800" alt="Overhead view of an open notebook, pencil, camera, and laptop on a clean desk">
           <div class="mode-copy">
             <h3>Private Investigation Mode</h3>
             <p>Cases, subjects and timed surveillance logs in one record, with evidence hashes and a logged custody trail.</p>
@@ -171,17 +174,22 @@
               <li><strong>Record subjects.</strong> Names, aliases, date of birth and a description, kept with the case.</li>
               <li><strong>Log surveillance.</strong> Timed entries with location and activity, and an optional GPS stamp with the accuracy your device reported.</li>
               <li><strong>Add evidence.</strong> Photos, video, audio files and documents. Vigilstone calculates a SHA-256 hash on your device before upload and stores it with the record.</li>
-              <li><strong>Keep the custody trail.</strong> Collected, uploaded, verified, downloaded and transferred events go to an append-only, hash-chained log, and you can ask the server to re-hash the stored file.</li>
-              <li><strong>Export the report.</strong> A PDF with the case summary, subjects, surveillance timeline, and an evidence manifest listing hashes and custody events.</li>
-              <li><strong>Review the audit log.</strong> Owners and administrators can see and export who did what in the organization.</li>
             </ol>
+            <details class="more-steps">
+              <summary>More investigation steps</summary>
+              <ol start="5">
+                <li><strong>Keep the custody trail.</strong> Collected, uploaded, verified, downloaded and transferred events go to an append-only, hash-chained log, and you can ask the server to re-hash the stored file.</li>
+                <li><strong>Export the report.</strong> A PDF with the case summary, subjects, surveillance timeline, and an evidence manifest listing hashes and custody events.</li>
+                <li><strong>Review the audit log.</strong> Owners and administrators can see and export who did what in the organization.</li>
+              </ol>
+            </details>
             <p>Investigation organizations require an authenticator app (TOTP two-factor sign-in). PI sessions sign out after 30 minutes idle.</p>
             <p class="note">Vigilstone does not provide legal advice and does not verify licenses. A Vigilstone report is a record of what is in Vigilstone. It is not a certification of authenticity and makes no claim about admissibility. Use Vigilstone lawfully and within your license; consult your attorney.</p>
           </div>
         </div>
 
         <div class="mode-panel" role="tabpanel" id="sar-mode" aria-labelledby="tab-sar" hidden>
-          <img src="/vigilstone/assets/vs-field-sar-ops.webp" width="1200" height="800" alt="Open compass and pencil resting on a printed topographic map">
+          <img src="/vigilstone/assets/vs-field-sar-ops.webp" loading="lazy" width="1200" height="800" alt="Open compass and pencil resting on a printed topographic map">
           <div class="mode-copy">
             <h3>Search &amp; Rescue Mode</h3>
             <p>Missions with a roster, status check-ins and one timestamped mission log, plus a map of opted-in teammates' positions.</p>
@@ -190,17 +198,21 @@
               <li><strong>Build the roster.</strong> Assign organization members to the mission.</li>
               <li><strong>Check in.</strong> Members set a status: en route, on scene, searching, returning, safe or stood down. Each change is timestamped in the mission log.</li>
               <li><strong>See the map.</strong> A USGS topographic basemap with your position, the mission base, and the markers, lines and areas you draw.</li>
-              <li><strong>Share location by choice.</strong> Opt-in team GPS location sharing while the app is open on screen; each position shows its age, and old positions are marked stale.</li>
-              <li><strong>Check the weather.</strong> National Weather Service forecast and alerts.</li>
-              <li><strong>Export.</strong> Tracks and drawn features as GPX or KML for local map viewers, including viewers that work offline.</li>
             </ol>
-            <p class="caption">Neutral field-readiness view: map, compass, and planning tools for organized search work.</p>
+            <details class="more-steps">
+              <summary>More search-and-rescue steps</summary>
+              <ol start="5">
+                <li><strong>Share location by choice.</strong> Opt-in team GPS location sharing while the app is open on screen; each position shows its age, and old positions are marked stale.</li>
+                <li><strong>Check the weather.</strong> National Weather Service forecast and alerts.</li>
+                <li><strong>Export.</strong> Tracks and drawn features as GPX or KML for local map viewers, including viewers that work offline.</li>
+              </ol>
+            </details>
           </div>
         </div>
 
         <figure class="comms-band">
-          <img src="/vigilstone/assets/vs-command-comms.webp" width="1200" height="800" alt="Four handheld two-way radios standing in charging docks beside a window">
-          <figcaption class="caption">Radios staged for coordinated field check-ins. Neutral equipment view; no endorsement implied.</figcaption>
+          <img src="/vigilstone/assets/vs-command-comms.webp" loading="lazy" width="1200" height="800" alt="Four handheld two-way radios standing in charging docks beside a window">
+          <figcaption class="caption">Radios staged for coordinated field check-ins.</figcaption>
         </figure>
 
         <div class="pillars">
@@ -223,12 +235,11 @@
     <section class="section section-alt" id="who-it-serves" aria-labelledby="who-title">
       <div class="wrap split">
         <figure>
-          <img src="/vigilstone/assets/vs-community-resilience.webp" width="1200" height="800" alt="Blue hiking backpack with trekking poles, a folded map, and a folding camp stool against a neutral background">
+          <img src="/vigilstone/assets/vs-community-resilience.webp" loading="lazy" width="1200" height="800" alt="Blue hiking backpack with trekking poles, a folded map, and a folding camp stool against a neutral background">
           <figcaption class="caption">Field-readiness gear prepared for organized outdoor work.</figcaption>
         </figure>
         <div>
-          <p class="kicker">Who It Serves</p>
-          <h2 id="who-title">Who It Serves</h2>
+          <h2 id="who-title">Built for PI agencies and search-and-rescue teams.</h2>
           <div class="serve-grid">
             <article>
               <h3>PI agencies</h3>
@@ -265,32 +276,31 @@
     <section class="section section-alt" id="roadmap" aria-labelledby="roadmap-title">
       <div class="wrap">
         <div class="section-head">
-          <p class="kicker">Roadmap &amp; Pricing</p>
           <h2 id="roadmap-title">Roadmap &amp; Pricing</h2>
           <p>A staged path to the iPhone v1 launch. <a href="#pricing">See the roadmap and proposed pricing</a>.</p>
         </div>
         <div class="roadmap-layout">
           <ol class="timeline">
             <li>
-              <h3>Today</h3>
-              <p>Vigilstone is in reserve. The core web app and iPhone app are built.</p>
+              <h3>Foundation</h3>
+              <p>The core web app and iPhone app are built.</p>
             </li>
             <li>
-              <h3>Phase Gate 1 (after the Q1 cash gate)</h3>
-              <p>Apple Developer Program enrollment under Rampart Vigilance Publishing LLC; Vigilstone rebrand of app identifiers and assets; Texas counsel review and legal acceptances; internal iPhone TestFlight beta.</p>
+              <h3>Phase 1 — Foundation &amp; Architecture</h3>
+              <p>Apple Developer Program enrollment under Rampart Vigilance Publishing LLC; product identity and asset updates; Texas counsel review and legal acceptances; private iPhone beta.</p>
             </li>
             <li>
-              <h3>Phase Gate 2 (Q2 2027)</h3>
+              <h3>Expanded beta — Q2 2027</h3>
               <p>Controlled Texas PI and SAR beta validation, with separate organization accounts; synthetic data first, until legal sign-off.</p>
             </li>
             <li>
-              <h3>Target launch</h3>
-              <p><strong>Coming Q3 2027</strong>: iPhone v1 launch by Rampart Vigilance Publishing LLC.</p>
+              <h3>Planned Release — Targeted Q3 2027</h3>
+              <p>iPhone v1 launch by Rampart Vigilance Publishing LLC.</p>
             </li>
           </ol>
           <figure>
-            <img src="/vigilstone/assets/vs-roadmap-planning.webp" width="1200" height="800" alt="Open dotted notebook with a pen and a smartphone with a blank screen on a sunlit wooden table">
-            <figcaption class="caption">Planning notes for the road to launch. Coming Q3 2027.</figcaption>
+            <img src="/vigilstone/assets/vs-roadmap-planning.webp" loading="lazy" width="1200" height="800" alt="Open dotted notebook with a pen and a smartphone with a blank screen on a sunlit wooden table">
+            <figcaption class="caption">Planning notes for the road to launch.</figcaption>
           </figure>
         </div>
 
@@ -303,21 +313,21 @@
               <h3>Solo Investigator</h3>
               <p>One investigator running their own cases.</p>
               <p class="price">$39/month</p>
-              <p class="price-note">or $390/year (proposed). Coming Q3 2027.</p>
+              <p class="price-note">or $390/year</p>
             </article>
             <article class="price-card">
               <span class="badge">Proposed</span>
               <h3>Agency / PI Team</h3>
               <p>PI agencies with several investigators.</p>
               <p class="price">$99/month</p>
-              <p class="price-note">Including up to 5 users, then $15/user/month (proposed). Coming Q3 2027.</p>
+              <p class="price-note">Including up to 5 users, then $15/user/month</p>
             </article>
             <article class="price-card">
               <span class="badge">Proposed</span>
               <h3>SAR Team</h3>
               <p>Search-and-rescue teams, including volunteer SAR units.</p>
               <p class="price">$199/year</p>
-              <p class="price-note">Per team (proposed), with a sponsored $0 track for verified volunteer SAR units, subject to approval. Coming Q3 2027.</p>
+              <p class="price-note">Per team, with a sponsored $0 track for verified volunteer SAR units, subject to approval.</p>
             </article>
           </div>
         </div>
@@ -327,7 +337,7 @@
     <section class="section" id="about" aria-labelledby="about-title">
       <div class="wrap">
         <div class="about-card">
-          <img src="/vigilstone/assets/vigilstone-emblem.svg" width="512" height="512" alt="Vigilstone shield and compass emblem on a navy rounded square">
+          <img src="/vigilstone/assets/vigilstone-emblem.svg" loading="lazy" width="512" height="512" alt="Vigilstone shield and compass emblem on a navy rounded square">
           <div>
             <p class="kicker">About</p>
             <h2 id="about-title">About Vigilstone.</h2>
@@ -342,51 +352,39 @@
       </div>
     </section>
 
-    <section class="closing" id="closing" aria-labelledby="closing-title">
-      <div class="wrap">
-        <h2 id="closing-title">Be first to hear when early access opens.</h2>
-        <p>Join the early-access waitlist for launch updates. Coming Q3 2027.</p>
-        <a class="btn btn-light" href="#waitlist">Join the Waitlist</a>
-      </div>
-    </section>
-
     <section class="section waitlist" id="waitlist" aria-labelledby="waitlist-title">
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">Early Access</p>
           <h2 id="waitlist-title">Join the Vigilstone early access waitlist.</h2>
-          <p>Tell us about your organization. We'll keep your details for launch updates. Coming Q3 2027.</p>
+          <p>Tell us about your organization. We'll keep your details for launch updates.</p>
+          <div class="preview-notice" id="preview-notice">
+            <p><strong>Preview only.</strong> This form does not send or store waitlist details. Live waitlist capture activates once the dedicated Vigilstone waitlist route is approved.</p>
+            <p>Until then, contact <a href="mailto:info@rampartvigilancepublishing.com?subject=Vigilstone%20early%20access">info@rampartvigilancepublishing.com</a> or <a href="tel:+12104525413">(210) 452-5413</a>.</p>
+            <p><a href="https://rampartvigilancepublishing.com/privacy.html">Privacy policy</a></p>
+          </div>
         </div>
         <div class="form-card">
-          <form id="waitlist-form" novalidate>
+          <form id="waitlist-form" novalidate action="#waitlist" method="post" data-preview-only="true">
             <div class="form-grid">
               <div class="field">
                 <label for="organization_name">Organization / team name <span class="req">(required)</span></label>
-                <input id="organization_name" name="organization_name" type="text" autocomplete="organization" required maxlength="200">
+                <input id="organization_name" name="organization_name" type="text" autocomplete="organization" required maxlength="200" aria-describedby="err-organization_name">
+                <p class="field-error" id="err-organization_name" hidden></p>
               </div>
               <div class="field">
                 <label for="contact_name">Contact name <span class="req">(required)</span></label>
-                <input id="contact_name" name="contact_name" type="text" autocomplete="name" required maxlength="200">
+                <input id="contact_name" name="contact_name" type="text" autocomplete="name" required maxlength="200" aria-describedby="err-contact_name">
+                <p class="field-error" id="err-contact_name" hidden></p>
               </div>
               <div class="field">
                 <label for="email">Email <span class="req">(required)</span></label>
-                <input id="email" name="email" type="email" autocomplete="email" required maxlength="200">
-              </div>
-              <div class="field">
-                <label for="phone">Phone</label>
-                <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
-              </div>
-              <div class="field">
-                <label for="city_state">City / State</label>
-                <input id="city_state" name="city_state" type="text" autocomplete="address-level2" maxlength="120">
-              </div>
-              <div class="field">
-                <label for="website_socials">Website / socials</label>
-                <input id="website_socials" name="website_socials" type="text" inputmode="url" maxlength="300">
+                <input id="email" name="email" type="email" autocomplete="email" required maxlength="200" aria-describedby="err-email">
+                <p class="field-error" id="err-email" hidden></p>
               </div>
               <div class="field">
                 <label for="organization_type">Organization type <span class="req">(required)</span></label>
-                <select id="organization_type" name="organization_type" required>
+                <select id="organization_type" name="organization_type" required aria-describedby="err-organization_type">
                   <option value="">Select one</option>
                   <option>PI Agency</option>
                   <option>Solo Investigator</option>
@@ -394,34 +392,53 @@
                   <option>Volunteer SAR</option>
                   <option>Other</option>
                 </select>
+                <p class="field-error" id="err-organization_type" hidden></p>
               </div>
-              <div class="field">
-                <label for="role">Role</label>
-                <input id="role" name="role" type="text" maxlength="120" placeholder="Owner, investigator, team lead">
-              </div>
-              <div class="field">
-                <label for="plan_interest">Plan interest</label>
-                <select id="plan_interest" name="plan_interest">
-                  <option value="">Select one</option>
-                  <option>Solo Investigator</option>
-                  <option>Agency / PI Team</option>
-                  <option>SAR Team</option>
-                  <option>Not sure yet</option>
-                </select>
-              </div>
-              <div class="field full">
-                <label for="notes">Notes</label>
-                <textarea id="notes" name="notes" maxlength="4000"></textarea>
-                <p class="hint">Optional. Up to 4,000 characters.</p>
-              </div>
+              <details class="optional-fields full">
+                <summary>Optional details</summary>
+                <div class="form-grid optional-grid">
+                  <div class="field">
+                    <label for="phone">Phone</label>
+                    <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+                  </div>
+                  <div class="field">
+                    <label for="city_state">City / State</label>
+                    <input id="city_state" name="city_state" type="text" autocomplete="address-level2" maxlength="120">
+                  </div>
+                  <div class="field">
+                    <label for="website_socials">Website / socials</label>
+                    <input id="website_socials" name="website_socials" type="text" inputmode="url" maxlength="300">
+                  </div>
+                  <div class="field">
+                    <label for="role">Role</label>
+                    <input id="role" name="role" type="text" maxlength="120" placeholder="Owner, investigator, team lead">
+                  </div>
+                  <div class="field">
+                    <label for="plan_interest">Plan interest</label>
+                    <select id="plan_interest" name="plan_interest">
+                      <option value="">Select one</option>
+                      <option>Solo Investigator</option>
+                      <option>Agency / PI Team</option>
+                      <option>SAR Team</option>
+                      <option>Not sure yet</option>
+                    </select>
+                  </div>
+                  <div class="field full">
+                    <label for="notes">Notes</label>
+                    <textarea id="notes" name="notes" maxlength="4000" aria-describedby="err-notes"></textarea>
+                    <p class="hint">Optional. Up to 4,000 characters.</p>
+                    <p class="field-error" id="err-notes" hidden></p>
+                  </div>
+                </div>
+              </details>
               <div class="hp" aria-hidden="true">
                 <label for="website_hp">Leave this field empty</label>
                 <input id="website_hp" name="website_hp" type="text" tabindex="-1" autocomplete="off">
               </div>
             </div>
-            <p class="consent">By joining, you ask Rampart Vigilance Publishing LLC to keep your details for Vigilstone early access updates. We do not sell your information.</p>
+            <p class="consent">Preview only. Submitting this form does not join the waitlist and does not send your details. See the <a href="https://rampartvigilancepublishing.com/privacy.html">privacy policy</a>.</p>
             <div class="form-actions">
-              <button class="btn btn-primary" type="submit">Submit</button>
+              <button class="btn btn-primary" type="submit">Preview only</button>
             </div>
             <div class="form-status" id="form-status" role="status" aria-live="polite" hidden></div>
           </form>

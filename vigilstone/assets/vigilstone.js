@@ -1,9 +1,4 @@
 (function () {
-  var ENDPOINT = "https://script.google.com/macros/s/AKfycbxNCvtB_huo8GehZCzDOKTI5ZogFwMdXgVcV9nU3o3Wfp7kby8D3Ohx10YoLQNWoiwg/exec";
-  // vigilstone_waitlist is not an accepted route on the live Entity 1 intake script.
-  // quick_lead is accepted and writes to "RVP Venture Studio".
-  var FORM_TYPE = "quick_lead";
-
   var toggle = document.querySelector(".nav-toggle");
   var nav = document.getElementById("preview-nav");
   if (toggle && nav) {
@@ -18,6 +13,16 @@
         toggle.setAttribute("aria-expanded", "false");
         toggle.setAttribute("aria-label", "Open preview sections menu");
       });
+    });
+  }
+
+  var brand = document.querySelector(".brand");
+  if (brand) {
+    brand.addEventListener("click", function (event) {
+      event.preventDefault();
+      if (history.replaceState) history.replaceState(null, "", "#top");
+      else location.hash = "top";
+      window.scrollTo(0, 0);
     });
   }
 
@@ -44,8 +49,6 @@
 
   var form = document.getElementById("waitlist-form");
   var statusBox = document.getElementById("form-status");
-  var success = document.getElementById("form-success");
-  var refLine = document.getElementById("form-ref");
   if (!form) return;
 
   function showStatus(message, isError) {
@@ -59,52 +62,44 @@
     return el ? String(el.value || "").trim() : "";
   }
 
-  function validate() {
-    var problems = [];
-    if (!value("organization_name")) problems.push("Enter your organization or team name.");
-    if (!value("contact_name")) problems.push("Enter your contact name.");
-    var email = value("email");
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.push("Enter a valid email address.");
-    if (!value("organization_type")) problems.push("Select an organization type.");
-    if (value("notes").length > 4000) problems.push("Notes must be 4,000 characters or fewer.");
-    return problems;
+  function setFieldError(id, message) {
+    var field = document.getElementById(id);
+    var err = document.getElementById("err-" + id);
+    if (!field || !err) return;
+    if (message) {
+      field.setAttribute("aria-invalid", "true");
+      err.hidden = false;
+      err.textContent = message;
+    } else {
+      field.removeAttribute("aria-invalid");
+      err.hidden = true;
+      err.textContent = "";
+    }
   }
 
-  function buildPayload() {
-    var org = value("organization_name");
-    var contact = value("contact_name");
-    var details = [
-      "Vigilstone early access waitlist. Coming Q3 2027.",
-      "Organization / team: " + org,
-      "Organization type: " + value("organization_type"),
-      value("city_state") ? "City / State: " + value("city_state") : "",
-      value("website_socials") ? "Website / socials: " + value("website_socials") : "",
-      value("role") ? "Role: " + value("role") : "",
-      value("plan_interest") ? "Plan interest: " + value("plan_interest") : "",
-      value("notes") ? "Notes: " + value("notes") : ""
-    ].filter(Boolean).join("\n");
-
-    return {
-      form_type: FORM_TYPE,
-      name: contact,
-      contact_name: contact,
-      email: value("email"),
-      phone: value("phone"),
-      business_name: org,
-      company: org,
-      organization_name: org,
-      engagement_track: "Vigilstone early access waitlist",
-      track: "Vigilstone early access waitlist",
-      notes: details,
-      organization_type: value("organization_type"),
-      city_state: value("city_state"),
-      website_socials: value("website_socials"),
-      role: value("role"),
-      plan_interest: value("plan_interest"),
-      source: "vigilstone-waitlist",
-      source_page: "https://rampartvigilancepublishing.com/vigilstone/",
-      website_hp: value("website_hp")
-    };
+  function validate() {
+    var problems = [];
+    var firstInvalid = null;
+    function fail(id, message) {
+      problems.push(message);
+      setFieldError(id, message);
+      if (!firstInvalid) firstInvalid = document.getElementById(id);
+    }
+    ["organization_name", "contact_name", "email", "organization_type", "notes"].forEach(function (id) {
+      setFieldError(id, "");
+    });
+    if (!value("organization_name")) fail("organization_name", "Enter your organization or team name.");
+    if (!value("contact_name")) fail("contact_name", "Enter your contact name.");
+    var email = value("email");
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("email", "Enter a valid email address.");
+    if (!value("organization_type")) fail("organization_type", "Select an organization type.");
+    if (value("notes").length > 4000) {
+      var details = document.querySelector(".optional-fields");
+      if (details) details.open = true;
+      fail("notes", "Notes must be 4,000 characters or fewer.");
+    }
+    if (firstInvalid) firstInvalid.focus();
+    return problems;
   }
 
   form.addEventListener("submit", function (event) {
@@ -114,35 +109,6 @@
       showStatus(problems.join(" "), true);
       return;
     }
-    var payload = buildPayload();
-    var button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
-    showStatus("Sending your waitlist request…", false);
-
-    fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    }).then(function (response) {
-      return response.json();
-    }).then(function (data) {
-      button.disabled = false;
-      if (data && data.ok && !data.ignored) {
-        form.hidden = true;
-        success.hidden = false;
-        var ref = data.ref_id || data.id || data.submission_id || "";
-        refLine.textContent = ref ? "Reference: " + ref : "";
-        success.focus && success.setAttribute("tabindex", "-1");
-        success.focus();
-      } else if (data && data.ignored) {
-        showStatus("We could not save your submission. Please try again or call (210) 452-5413.", true);
-      } else {
-        var message = (data && data.message) ? data.message : "We could not save your submission. Please try again or call (210) 452-5413.";
-        showStatus(message, true);
-      }
-    }).catch(function () {
-      button.disabled = false;
-      showStatus("We could not save your submission. Please try again or call (210) 452-5413.", true);
-    });
+    showStatus("Preview only. This form does not send or store waitlist details. Live waitlist capture activates once the dedicated Vigilstone waitlist route is approved. Contact info@rampartvigilancepublishing.com or (210) 452-5413.", false);
   });
 })();
