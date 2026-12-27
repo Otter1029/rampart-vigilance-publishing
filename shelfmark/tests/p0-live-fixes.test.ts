@@ -186,18 +186,13 @@ describe("P0 live fixes", () => {
   });
 
   it("lets only allowlisted owner emails claim flagship, and blocks team admins, members, and keys", () => {
+    delete process.env.FLAGSHIP_OWNER_EMAILS;
     for (const email of [
-      "aarontapley86@gmail.com",
-      "aaron@rampartvigilance.com",
-      "aaron@cypressbound.com",
-      "aaron@theprintedpage-ingram.com",
       "aaron@rampartvigilancepublishing.com",
-      "kerri@rampartvigilance.com",
-      "kerri@theprintedpage-ingram.com",
-      "kerri@cypressbound.com",
       "kerri@rampartvigilancepublishing.com",
-      "kerriannepeacock@gmail.com",
-      "info@theprintedpage-ingram.com",
+      "aaron@cypressbound.com",
+      "kerri@cypressbound.com",
+      "theprintedpageingram@gmail.com",
       "thursday7854@aol.com",
     ]) {
       expect(canClaimFlagship(email)).toBe(true);

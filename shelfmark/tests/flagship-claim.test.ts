@@ -33,12 +33,16 @@ function claimRequest() {
 
 describe("flagship owner claim lock", () => {
   it("allows only the default owner emails and optional FLAGSHIP_OWNER_EMAILS, case-insensitively", () => {
-    expect(canClaimFlagship("Aaron@RampartVigilance.com")).toBe(true);
-    expect(canClaimFlagship("KERRIANNEPEACOCK@GMAIL.COM")).toBe(true);
-    expect(canClaimFlagship("Info@ThePrintedPage-Ingram.com")).toBe(true);
-    expect(canClaimFlagship("Kerri@RampartVigilance.com")).toBe(true);
-    expect(canClaimFlagship("AaronTapley86@gmail.com")).toBe(true);
+    delete process.env.FLAGSHIP_OWNER_EMAILS;
+    expect(canClaimFlagship("Aaron@RampartVigilancePublishing.com")).toBe(true);
+    expect(canClaimFlagship("Kerri@RampartVigilancePublishing.com")).toBe(true);
+    expect(canClaimFlagship("Aaron@CypressBound.com")).toBe(true);
+    expect(canClaimFlagship("Kerri@CypressBound.com")).toBe(true);
+    expect(canClaimFlagship("ThePrintedPageIngram@gmail.com")).toBe(true);
     expect(canClaimFlagship("Thursday7854@aol.com")).toBe(true);
+    expect(canClaimFlagship("Aaron@RampartVigilance.com")).toBe(false);
+    expect(canClaimFlagship("KERRIANNEPEACOCK@GMAIL.COM")).toBe(false);
+    expect(canClaimFlagship("Info@ThePrintedPage-Ingram.com")).toBe(false);
     expect(canClaimFlagship("dev@example.com")).toBe(false);
     expect(canClaimFlagship("teammate@example.com")).toBe(false);
     expect(canClaimFlagship("")).toBe(false);
@@ -70,6 +74,18 @@ describe("flagship owner claim lock", () => {
       appVisibility: "team",
       teamRole: "member",
     })).toBe(true);
+    expect(canIdentityClaimFlagship({
+      email: "ThePrintedPageIngram@gmail.com",
+      kind: "person",
+      appVisibility: "team",
+      teamRole: "admin",
+    })).toBe(true);
+    expect(canIdentityClaimFlagship({
+      email: "aaron@rampartvigilance.com",
+      kind: "person",
+      appVisibility: "team",
+      teamRole: "admin",
+    })).toBe(false);
     expect(canIdentityClaimFlagship({
       email: "dev@example.com",
       kind: "person",

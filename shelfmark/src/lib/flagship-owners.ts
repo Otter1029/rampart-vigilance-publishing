@@ -1,17 +1,11 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 
 const DEFAULT_FLAGSHIP_OWNER_EMAILS = [
-  "aarontapley86@gmail.com",
-  "aaron@rampartvigilance.com",
-  "aaron@cypressbound.com",
-  "aaron@theprintedpage-ingram.com",
   "aaron@rampartvigilancepublishing.com",
-  "kerri@rampartvigilance.com",
-  "kerri@theprintedpage-ingram.com",
-  "kerri@cypressbound.com",
   "kerri@rampartvigilancepublishing.com",
-  "kerriannepeacock@gmail.com",
-  "info@theprintedpage-ingram.com",
+  "aaron@cypressbound.com",
+  "kerri@cypressbound.com",
+  "theprintedpageingram@gmail.com",
   "thursday7854@aol.com",
 ];
 
