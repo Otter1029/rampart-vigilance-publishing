@@ -73,9 +73,21 @@
 <li><a href="#track-1">Track 1: Turnkey Business Stand-Up</a></li>
 <li><a href="#track-2">Track 2: AI Modernization &amp; Remote Office</a></li>
 <li><a href="#retainers">Monthly Retainers</a></li>
+<li><a href="#launch-calculator">Launch Cost Calculator</a></li>
 <li><a href="#kickoff">Kickoff Options</a></li>
 <li><a href="#co-build">Co-Build Option</a></li>
 </ul></div></nav>
+
+<section class="promise-strip" id="promises" aria-labelledby="promises-title"><div class="wrap">
+<h2 class="promise-title" id="promises-title">Our 5-Promise Guarantee</h2>
+<ol class="promise-list">
+<li><span class="promise-num" aria-hidden="true">1</span><span>Transparent fixed pricing</span></li>
+<li><span class="promise-num" aria-hidden="true">2</span><span>Veteran-operator accountability</span></li>
+<li><span class="promise-num" aria-hidden="true">3</span><span>100% client IP ownership</span></li>
+<li><span class="promise-num" aria-hidden="true">4</span><span>No surprise agency retainers</span></li>
+<li><span class="promise-num" aria-hidden="true">5</span><span>Clear milestone delivery</span></li>
+</ol>
+</div></section>
 
 <section class="section" id="overview"><div class="wrap">
 <div class="section-head"><p class="eyebrow">How we work</p><h2>Practical help from people who run a business</h2>
@@ -103,6 +115,60 @@
 <section class="section alt" id="retainers"><div class="wrap">
 <div class="section-head"><p class="eyebrow">Ongoing support</p><h2>Monthly Retainers</h2><p>Available for both tracks. Month-to-month, or prepay for a year and get two months free.</p></div>
 <div class="grid three"><article class="card"><h3>Care</h3><p class="price">$249<small>/month</small></p><p><strong>$2,490/year</strong> with annual prepayment (saves $498)</p><p>Our default retainer. Uptime, SSL, and form monitoring, Google Business Profile and website maintenance, backups, and up to 2 hours or 4 small content or price updates per month. Unused time does not roll over.</p></article><article class="card"><h3>AI Remote Office</h3><p class="price">$749<small>/month</small></p><p><strong>$7,490/year</strong> with annual prepayment (saves $1,498)</p><p>A managed back office. Everything in Care, plus missed-call text-back, job qualification, booking, quote and invoice reminders, drafted review replies, a daily dispatch brief, and a weekly cash and receipt pack.</p></article><article class="card"><h3>Studio Partner</h3><p class="price">$1,495<small>/month</small></p><p><strong>$14,950/year</strong> with annual prepayment (saves $2,990)</p><p>Everything in AI Remote Office, plus priority support, ongoing local SEO and content, monthly outreach campaigns, and a dedicated monthly studio build block.</p></article></div>
+</div></section>
+
+<section class="section" id="launch-calculator"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Plan your launch</p><h2>Launch Cost &amp; TX Veteran $0 LLC Calculator</h2><p>Pick a Venture Studio package, add any optional add-ons, and see whether the Texas veteran-owned business filing fee waiver could bring your Texas LLC formation fee from $300 to $0.</p></div>
+<div class="calc-grid">
+<form class="calc-form card" id="calc-form" aria-label="Launch cost calculator">
+<fieldset class="calc-fieldset">
+<legend>Texas LLC formation</legend>
+<div class="choice-row calc-choices">
+<label class="choice"><input type="radio" name="calc-filing" value="standard" checked> Standard Texas LLC filing ($300)</label>
+<label class="choice"><input type="radio" name="calc-filing" value="veteran"> Texas Veteran-Owned Business ($0 TX SOS formation fee waiver)</label>
+</div>
+</fieldset>
+<div class="field calc-field">
+<label for="calc-package">Venture Studio package</label>
+<select id="calc-package" name="calc-package">
+<optgroup label="Track 1: Turnkey Business Stand-Up">
+<option value="495" selected>Launch Check — $495</option>
+<option value="1950">Starter — $1,950</option>
+<option value="4450">Turnkey Stand-Up — $4,450</option>
+<option value="7950">Turnkey Plus — $7,950</option>
+</optgroup>
+<optgroup label="Track 2: AI Modernization &amp; Remote Office">
+<option value="495">AI Check — $495</option>
+<option value="1950">Workflow Starter — $1,950</option>
+<option value="4950">Modernization Build — $4,950</option>
+<option value="9950">Full Modernization — $9,950</option>
+</optgroup>
+</select>
+</div>
+<fieldset class="calc-fieldset">
+<legend>Optional add-ons</legend>
+<div class="choice-row calc-choices">
+<label class="choice"><input type="checkbox" name="calc-addon" value="1250"> Custom website (+$1,250)</label>
+<label class="choice"><input type="checkbox" name="calc-addon" value="750"> Online store add-on (+$750)</label>
+</div>
+<p class="help">Add-ons are available when purchased outside a bundled Turnkey tier.</p>
+</fieldset>
+<noscript><p class="note">The calculator needs JavaScript. All package and add-on prices are listed above, and the standard Texas LLC filing fee is $300.</p></noscript>
+</form>
+<div class="calc-results card" aria-live="polite" aria-atomic="true">
+<h3>Your estimate</h3>
+<dl class="calc-lines">
+<div><dt>State Filing Fee</dt><dd id="calc-filing-out">$300</dd></div>
+<div><dt>Venture Studio Package Fee</dt><dd id="calc-package-out">$495</dd></div>
+<div id="calc-addons-row" hidden><dt>Optional Add-ons</dt><dd id="calc-addons-out">$0</dd></div>
+<div class="calc-total"><dt>Estimated Total Launch Investment</dt><dd id="calc-total-out">$795</dd></div>
+<div class="calc-savings"><dt>Veteran Savings</dt><dd id="calc-savings-out">$0</dd></div>
+</dl>
+<p class="calc-savings-note" id="calc-savings-note">Select the Texas Veteran-Owned Business option to see the $300 filing fee savings.</p>
+<a class="btn" id="calc-cta" href="#contact">Start your Venture Studio intake</a>
+<p class="calc-disclaimer">Estimates for planning only; Texas veteran filing fee waiver eligibility is determined by the Texas Secretary of State &amp; Texas Veterans Commission.</p>
+</div>
+</div>
 </div></section>
 
 <section class="section" id="kickoff"><div class="wrap">
@@ -197,5 +263,6 @@
 </div>
 </footer>
 <script src="./intake.js" defer></script>
+<script src="./ventures-calculator.js" defer></script>
 </body>
 </html>
