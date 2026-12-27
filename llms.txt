@@ -13,7 +13,7 @@
 ## Division 1 — RVP Technologies
 
 - [CypressBound](https://cypressbound.com): Active cloud-native POS and inventory software for independent new and used bookstores, built and battle-tested inside The Printed Page, covering ISBN scanning, used-book trade-ins, in-store and online payments, gift cards, pricing, reordering, and accounting exports. Locked Founder pricing: $49/month or $499/year.
-- Vigilstone — **Coming Q3 2027**: A planned security and operational resilience suite for veterans and first responders.
+- Vigilstone — **Coming Q3 2027**: https://rampartvigilancepublishing.com/vigilstone/ — A planned security and operational resilience suite for veterans and first responders.
   - Overview: Vigilstone is planned as an iPhone app to help veterans and first-responder teams organize field records and coordinate their work. Each organization is planned to see only its own data. Vigilstone is not yet available and is not an emergency service.
   - Owner: Vigilstone is software from RVP Technologies, owned by Rampart Vigilance Publishing LLC (TX SOS File #805847716).
   - Planned features: field records with a SHA-256 custody trail; team rosters, check-ins, and opt-in team positions on a map.
@@ -22,6 +22,7 @@
     - Individual: $39/month or $390/year
     - Team: $99/month (up to 5 users), then $15 per extra user/month
     - Volunteer Team: $199/year, plus a sponsored $0 track for verified volunteer teams
+  - Vigilstone page and early-access waitlist: https://rampartvigilancepublishing.com/vigilstone/
   - Early-interest updates: https://rampartvigilancepublishing.com/#contact
 
 ## Division 2 — RVP Venture Studio
@@ -111,7 +112,7 @@ Details: https://rampartvigilancepublishing.com/ventures.html#kickoff
 ## Four Divisions
 
 - CypressBound: https://cypressbound.com/ — bookstore operations software.
-- Vigilstone: https://rampartvigilancepublishing.com/#vigilstone — a planned security and operational resilience suite for veterans and first responders. Coming Q3 2027.
+- Vigilstone: https://rampartvigilancepublishing.com/vigilstone/ — a planned security and operational resilience suite for veterans and first responders. Coming Q3 2027.
 - RVP Venture Studio: https://rampartvigilancepublishing.com/ventures.html
 - RVP Venture Studio intake: https://rampartvigilancepublishing.com/intake.html
 - Publishing & Digital: https://rampartvigilancepublishing.com/#publishing
