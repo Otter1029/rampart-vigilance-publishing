@@ -103,18 +103,21 @@ export function StoreSetupWizard() {
         <button className="btn" type="button" onClick={() => setSheetOpen(true)}>See all steps</button>
       </div>
       {sheetOpen ? (
-        <div className="setup-sheet" role="dialog" aria-label="All setup steps">
-          <ol>
-            {SETUP_STEPS.map((item) => (
-              <li key={item.n}>
-                <button className="btn" type="button" onClick={() => { setStep(item.n); setSheetOpen(false); }}>
-                  {item.n} {item.name}
-                </button>
-              </li>
-            ))}
-          </ol>
-          <button className="btn" type="button" onClick={() => setSheetOpen(false)}>Close</button>
-        </div>
+        <>
+          <button className="setup-sheet-scrim" type="button" aria-label="Close setup steps" onClick={() => setSheetOpen(false)} />
+          <div className="setup-sheet" role="dialog" aria-label="All setup steps">
+            <ol>
+              {SETUP_STEPS.map((item) => (
+                <li key={item.n} className={item.n === step ? "active" : ""}>
+                  <button className="btn" type="button" onClick={() => { setStep(item.n); setSheetOpen(false); }}>
+                    {item.n} {item.name}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button className="btn setup-sheet-close" type="button" onClick={() => setSheetOpen(false)}>Close</button>
+          </div>
+        </>
       ) : null}
       <div className="setup-layout">
         <nav className="setup-rail" aria-label="Setup steps">
@@ -191,12 +194,17 @@ export function StoreSetupWizard() {
                     ))}
                   </div>
                 ) : null}
-                <button className="btn primary setup-primary" type="button" onClick={() => {
-                  setError("");
-                  api<{ nextStep: number }>("/api/setup", { method: "POST", body: JSON.stringify({ action: "details", ...state.details }) })
-                    .then((result) => setStep(result.nextStep))
-                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save store details."));
-                }}>Save store details</button>
+                <div className="setup-save-row">
+                  <button className="btn primary setup-primary" type="button" onClick={() => {
+                    setError("");
+                    api<{ nextStep: number }>("/api/setup", { method: "POST", body: JSON.stringify({ action: "details", ...state.details }) })
+                      .then((result) => setStep(result.nextStep))
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save store details."));
+                  }}>Save store details</button>
+                  <button className="btn setup-later" type="button" onClick={() => { void saveLater().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save.")); }}>
+                    Save & finish later
+                  </button>
+                </div>
               </div>
             ) : null}
 
@@ -304,9 +312,11 @@ export function StoreSetupWizard() {
               </>
             ) : null}
 
-            <button className="btn setup-later" type="button" onClick={() => { void saveLater().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save.")); }}>
-              Save & finish later
-            </button>
+            {step === 2 ? null : (
+              <button className="btn setup-later" type="button" onClick={() => { void saveLater().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save.")); }}>
+                Save & finish later
+              </button>
+            )}
           </section>
         </main>
       </div>

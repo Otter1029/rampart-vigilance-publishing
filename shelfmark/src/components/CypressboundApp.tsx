@@ -22,6 +22,7 @@ import { WebsiteSocialsCard } from "./m5/WebsiteSocialsCard";
 import { EmbedStudioScreen } from "./m5/EmbedStudioScreen";
 import { ShareStudioScreen } from "./m5/ShareStudioScreen";
 import { BrandingSettingsCard } from "./m6/BrandingSettingsCard";
+import { StoreProfileCard } from "./StoreProfileCard";
 import { IntegrationsCutoverCard } from "./m7/IntegrationsCutoverCard";
 import { CatalogImportExportCard } from "./m7/CatalogImportExportCard";
 import { BarcodeLabelCard } from "./m7/BarcodeLabelCard";
@@ -1560,6 +1561,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
       {tab === "accounting" ? <AccountingExportScreen storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
       {tab === "store" ? (
     <div className="grid-2">
+      <StoreProfileCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <BrandingSettingsCard storeQuery={storeQuery} role={boot.role} onChanged={onChanged} onError={onError} />
       <MobileHardwareSettingsCard storeQuery={storeQuery} role={boot.role} storeId={boot.store.id} storeName={boot.branding?.display_name || boot.store.display_name} storeAddress={boot.store.address} onError={onError} />
       <StaffManagementCard storeQuery={storeQuery} role={boot.role} onError={onError} />

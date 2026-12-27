@@ -555,7 +555,8 @@ footer {
   .front-door-grid { grid-template-columns: 1fr; }
 }
 .setup-shell { min-height: 100vh; background: #FAF8F4; color: #18221D; }
-.setup-card h1, .setup-main h1 { font-family: var(--font-serif); color: #143628; }
+.setup-card h1, .setup-main h1 { font-family: var(--font-serif); color: #143628; font-size: 1.9rem; line-height: 1.2; margin: 0 0 12px; }
+.setup-card .field { font-size: 0.9rem; }
 .setup-card input, .setup-card select, .gate-card input { font-size: 16px; min-height: 48px; }
 .setup-card .btn, .gate-card .btn, .setup-primary, .setup-later { min-height: 48px; }
 .password-row { display: flex; gap: 8px; align-items: center; }
@@ -568,7 +569,29 @@ footer {
 .setup-rail .btn, .setup-sheet .btn { width: 100%; justify-content: flex-start; text-align: left; }
 .setup-main { min-width: 0; }
 .setup-mobile-bar { display: none; }
+.setup-sheet-scrim { position: fixed; inset: 0; border: 0; padding: 0; background: rgba(20, 54, 40, 0.42); z-index: 39; }
 .setup-sheet { position: fixed; inset: auto 0 0 0; background: #fffdf8; border-top: 3px solid #B6862C; padding: 16px; z-index: 40; }
+.setup-sheet li.active .btn { background: #173B2D; color: #F6F2E8; border-color: #173B2D; }
+.setup-sheet .setup-sheet-close { margin-top: 12px; justify-content: center; text-align: center; background: transparent; color: #173B2D; border: 1px solid #173B2D; }
+.setup-save-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.store-profile-card textarea { min-height: 120px; font-size: 16px; }
+.public-store { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; overflow-x: hidden; }
+.public-store-hero { display: grid; gap: 10px; margin-bottom: 18px; }
+.public-store-hero h1 { margin: 0; font-family: var(--font-serif); color: var(--cb-brand-primary); font-size: clamp(2rem, 4vw, 3rem); line-height: 1.15; }
+.public-store-tagline { margin: 0; font-size: 1.15rem; color: var(--cb-brand-ink); }
+.public-store-logo { max-width: min(240px, 100%); max-height: 96px; object-fit: contain; }
+.public-store-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.public-store-actions .btn, .public-store a.btn { min-height: 48px; display: inline-flex; align-items: center; text-decoration: none; }
+.public-store-card { background: #fffdf8; border: 1px solid #e2d8c8; border-top: 3px solid var(--cb-brand-accent); border-radius: 16px; padding: 16px; margin: 0 0 14px; overflow-wrap: anywhere; }
+.public-store-card h2 { margin: 0 0 8px; font-family: var(--font-serif); color: var(--cb-brand-primary); font-size: 1.35rem; }
+.public-store-story { white-space: pre-wrap; line-height: 1.6; }
+.public-store-hours, .public-store-social { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.public-store-back { margin: 0 0 12px; }
+.public-store-back a, .public-store-card a { color: var(--cb-brand-primary); }
+@media (max-width: 430px) {
+  .public-store { padding: 18px 14px 36px; }
+  .setup-save-row { flex-direction: column; align-items: stretch; }
+}
 .look-swatches { display: grid; gap: 8px; }
 .look-swatch { display: flex; gap: 8px; align-items: center; min-height: 48px; }
 .look-swatch span { width: 22px; height: 22px; border-radius: 999px; border: 1px solid #C59B27; }
