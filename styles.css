@@ -296,3 +296,13 @@ section.section{padding:80px 0}
  .hero .eyebrow{font-size:12px;letter-spacing:.06em}
  .hero .eyebrow::before{width:16px;margin-right:8px}
 }
+
+/* Intake eyebrow: balanced mobile lines without splitting "build-out" */
+@media(max-width:600px){
+ .hero .intake-eyebrow{max-width:100%;white-space:normal;text-wrap:balance;overflow-wrap:normal;word-break:normal;hyphens:none;font-size:12px;letter-spacing:.06em;line-height:1.5}
+ .hero .intake-eyebrow>span:not(.intake-eyebrow-sep){display:inline-block;max-width:100%;white-space:nowrap}
+}
+@media(max-width:350px){
+ .hero .intake-eyebrow-sep{display:none}
+ .hero .intake-eyebrow>span:last-child{display:block}
+}
