@@ -34,7 +34,8 @@ export async function GET(request: Request) {
        limit 12`,
       [claims.store_id, genreNeedles, formatNeedles],
     );
-    return Response.json({ title: "In-Stock Picks at The Printed Page", picks });
+    const store = await sqlOne<{ display_name: string }>(`select display_name from stores where id = $1`, [claims.store_id]);
+    return Response.json({ title: `In-Stock Picks at ${store?.display_name || "this store"}`, picks });
   });
 }
 

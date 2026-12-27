@@ -585,7 +585,8 @@ footer {
 .public-store-card { background: #fffdf8; border: 1px solid #e2d8c8; border-top: 3px solid var(--cb-brand-accent); border-radius: 16px; padding: 16px; margin: 0 0 14px; overflow-wrap: anywhere; }
 .public-store-card h2 { margin: 0 0 8px; font-family: var(--font-serif); color: var(--cb-brand-primary); font-size: 1.35rem; }
 .public-store-story { white-space: pre-wrap; line-height: 1.6; }
-.public-store-hours, .public-store-social { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.public-store-hours { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.public-store-social { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .public-store-back { margin: 0 0 12px; }
 .public-store-back a, .public-store-card a { color: var(--cb-brand-primary); }
 .staff-row { display: grid; gap: 8px; margin: 0 0 14px; }
@@ -604,7 +605,8 @@ footer {
 .look-swatch { display: flex; gap: 8px; align-items: center; min-height: 48px; }
 .look-swatch span { width: 22px; height: 22px; border-radius: 999px; border: 1px solid #C59B27; }
 .look-swatch.active { border-color: #173B2D; }
-.hours-row { display: grid; grid-template-columns: minmax(140px, 1fr) 1fr 1fr; gap: 8px; align-items: end; }
+.hours-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 8px 0 14px; }
+.hours-row { display: grid; grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end; width: 100%; }
 .setup-banner { margin: 12px 18px 0; }
 @media (max-width: 800px) {
   .setup-layout { grid-template-columns: 1fr; padding: 12px; }

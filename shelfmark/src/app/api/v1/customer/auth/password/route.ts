@@ -16,8 +16,9 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   const email = normalizeEmail(text(body.email));
   const password = text(body.password);
-  const slug = text(body.store_slug) || "the-printed-page-ingram";
-  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1`, [slug]);
+  const slug = text(body.store_slug);
+  if (!slug) return Response.json({ error: "Choose the store for this sign-in." }, { status: 400 });
+  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1 and closed_at is null`, [slug]);
   if (!store || password.length < 8) return Response.json({ error: "Email and a password of at least 8 characters are required." }, { status: 400 });
   if (body.mode === "set") {
     return withCustomer(request, async (claims) => {

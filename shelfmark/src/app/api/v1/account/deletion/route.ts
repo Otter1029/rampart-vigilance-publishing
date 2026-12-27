@@ -9,7 +9,7 @@ import { cancelStoreSubscriptionIfConfigured } from "@/lib/stripe-cancel";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  return withApiSession(request, { mutation: true }, async (session) => {
+  return withApiSession(request, { mutation: true, allowClosedStore: true }, async (session) => {
     const body = await readJson(request);
     const started = await beginIdempotency(request, session.store.id, session.identity.sub, body);
     if (started instanceof Response) return started;

@@ -20,7 +20,7 @@ const STORE_SELECT = `s.id, s.slug, s.display_name, s.legal_entity_name, s.squar
 
 export async function requireApiSession(
   request: Request,
-  options: { storeRequired?: boolean; roles?: string[]; mutation?: boolean } = {},
+  options: { storeRequired?: boolean; roles?: string[]; mutation?: boolean; allowClosedStore?: boolean } = {},
 ): Promise<ApiSession | Response> {
   await ensureStoreReady();
   const bearer = request.headers.get("authorization");
@@ -83,12 +83,21 @@ export async function requireApiSession(
     if (!isUuid(storeId)) return apiFail(request, 400, "STORE_ID_REQUIRED", "Send a valid X-Store-Id for this store.");
 
     const membership = await sqlOne<{ role: string }>(
-      `select role from store_memberships where user_sub = $1 and store_id = $2 and coalesce(access_status, 'ACTIVE') = 'ACTIVE'`,
-      [sub, storeId],
+      `select m.role
+         from store_memberships m
+         join stores s on s.id = m.store_id
+        where m.user_sub = $1
+          and m.store_id = $2
+          and coalesce(m.access_status, 'ACTIVE') = 'ACTIVE'
+          and ($3::boolean or s.closed_at is null)`,
+      [sub, storeId, options.allowClosedStore === true],
     );
     if (!membership) return apiFail(request, 403, "STORE_MEMBERSHIP_REQUIRED", "That store is not available to this account.", storeId);
 
-    const store = await sqlOne<StoreRow>(`select ${STORE_SELECT} from stores s where s.id = $1`, [storeId]);
+    const store = await sqlOne<StoreRow>(
+      `select ${STORE_SELECT} from stores s where s.id = $1 and ($2::boolean or s.closed_at is null)`,
+      [storeId, options.allowClosedStore === true],
+    );
     if (!store) return apiFail(request, 404, "NOT_FOUND", "That store was not found.");
 
     if (options.roles && !options.roles.includes(membership.role)) {
@@ -106,7 +115,7 @@ export async function requireApiSession(
 
 export async function withApiSession(
   request: Request,
-  options: { storeRequired?: boolean; roles?: string[]; mutation?: boolean },
+  options: { storeRequired?: boolean; roles?: string[]; mutation?: boolean; allowClosedStore?: boolean },
   handler: (session: ApiSession) => Promise<Response>,
 ): Promise<Response> {
   const session = await requireApiSession(request, options);
@@ -132,6 +141,7 @@ export async function membershipStores(userSub: string): Promise<StoreRow[]> {
      join store_memberships m on m.store_id = s.id
      where m.user_sub = $1
        and coalesce(m.access_status, 'ACTIVE') = 'ACTIVE'
+       and s.closed_at is null
      order by s.is_flagship desc, s.display_name`,
     [userSub],
   );

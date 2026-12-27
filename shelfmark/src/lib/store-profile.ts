@@ -136,7 +136,8 @@ export async function loadPublicStoreProfile(storeSlug: string): Promise<PublicS
             b.tiktok_url
        from stores s
        left join store_branding b on b.store_id = s.id
-      where s.slug = $1`,
+      where s.slug = $1
+        and s.closed_at is null`,
     [storeSlug],
   );
   if (!row) return null;

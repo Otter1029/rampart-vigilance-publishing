@@ -48,6 +48,7 @@ export async function requireSession(request: Request, storeSlug?: string | null
        join store_memberships m on m.store_id = s.id
        where m.user_sub = $1
          and coalesce(m.access_status, 'ACTIVE') = 'ACTIVE'
+         and s.closed_at is null
        order by s.is_flagship desc, s.display_name`,
       [identity.sub],
     );

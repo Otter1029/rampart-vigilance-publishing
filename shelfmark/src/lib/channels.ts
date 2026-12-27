@@ -42,7 +42,7 @@ export async function listChannels(storeId: string, publicOnly = false): Promise
 }
 
 export async function listPublicChannelsBySlug(storeSlug: string): Promise<StoreChannel[]> {
-  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1`, [storeSlug]);
+  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1 and closed_at is null`, [storeSlug]);
   if (!store) return [];
   return listChannels(store.id, true);
 }

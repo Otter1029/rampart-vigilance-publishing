@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { notFound } from "next/navigation";
 import { PublicStoreAbout } from "@/components/PublicStorePages";
 import { brandCssText } from "@/lib/branding";
 import { ensureStoreReady } from "@/lib/seed";
@@ -10,14 +11,7 @@ export default async function StoreAboutPage({ params }: { params: Promise<{ sto
   const { storeSlug } = await params;
   await ensureStoreReady();
   const profile = await loadPublicStoreProfile(storeSlug);
-  if (!profile) {
-    return (
-      <main className="public-store">
-        <h1>Store not found</h1>
-        <p>That bookstore page is not available.</p>
-      </main>
-    );
-  }
+  if (!profile) notFound();
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: brandCssText(profile) }} />

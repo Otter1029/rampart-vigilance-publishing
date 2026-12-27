@@ -111,7 +111,7 @@ export function StoreProfileCard({
         <label className="field">TikTok<input value={form.tiktok} disabled={!canWrite} placeholder="https://" onChange={(event) => setForm({ ...form, tiktok: event.target.value })} /></label>
       </div>
       <h3>Weekly hours</h3>
-      <div className="fields">
+      <div className="hours-stack">
         {DAY_KEYS.map((day) => (
           <div className="hours-row" key={day}>
             <label className="setup-check">

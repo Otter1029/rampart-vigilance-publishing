@@ -40,6 +40,8 @@ describe("public launch pages and health", () => {
     }
     expect(terms).toContain("Terms of Service");
     expect(privacy).toContain("Privacy Policy");
+    expect(privacy).toContain("Only the store owner and managers can open employee records");
+    expect(privacy).toContain("profile photo");
   });
 
   it("links the legal pages from the front door, sign-in, and sign-up", async () => {

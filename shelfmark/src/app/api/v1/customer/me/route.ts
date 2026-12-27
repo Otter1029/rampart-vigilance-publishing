@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       coffee_bar_live: store?.coffee_bar_live === true,
       coffee_note: store?.coffee_bar_live ? "Coffee perk credit can be used when the coffee bar is open." : "Coffee perk credit is held until the coffee bar opens.",
       nextTier,
-      storeName: store?.display_name ?? "The Printed Page",
+      storeName: store?.display_name ?? "This store",
     });
   });
 }

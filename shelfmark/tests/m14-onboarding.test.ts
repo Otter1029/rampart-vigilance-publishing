@@ -88,26 +88,52 @@ describe("store setup phase 1", () => {
     expect(after?.n).toBe(before?.n);
   });
 
-  it("refuses store sign-up when the published app has no signed-in viewer", async () => {
+  it("creates a store account without hosting-platform headers when the pilot is off", async () => {
     process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = "off";
     process.env.CURSOR_APP_ID = "test-app";
     await ensureStoreReady();
     const { POST } = await import("../src/app/api/auth/signup/route");
-    const before = await sqlOne<{ n: string }>(`select count(*)::text as n from stores`);
     const response = await POST(new Request("http://127.0.0.1:43123/api/auth/signup", {
       method: "POST",
       headers: headers(),
       body: JSON.stringify({
-        name: "Unsigned Owner",
-        email: "unsigned-owner@example.com",
-        password: "unsigned-owner-password",
-        confirm: "unsigned-owner-password",
+        name: "Public Owner",
+        email: "public-owner@example.com",
+        password: "public-owner-password",
+        confirm: "public-owner-password",
         agreed: true,
       }),
     }));
-    expect(response.status).toBe(401);
-    const after = await sqlOne<{ n: string }>(`select count(*)::text as n from stores`);
-    expect(after?.n).toBe(before?.n);
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(cookieFrom(response)).toContain("cypressbound_staff=");
+
+    process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = "on";
+    const blocked = await POST(new Request("http://127.0.0.1:43123/api/auth/signup", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        name: "Pilot Owner",
+        email: "pilot-owner@example.com",
+        password: "pilot-owner-password",
+        confirm: "pilot-owner-password",
+        agreed: true,
+      }),
+    }));
+    expect(blocked.status).toBe(403);
+
+    process.env.CYPRESSBOUND_SINGLE_STORE_PILOT = "off";
+    const noTerms = await POST(new Request("http://127.0.0.1:43123/api/auth/signup", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        name: "Terms Owner",
+        email: "terms-owner@example.com",
+        password: "terms-owner-password",
+        confirm: "terms-owner-password",
+        agreed: false,
+      }),
+    }));
+    expect(noTerms.status).toBe(400);
   });
 
   it("creates an owner account and saves store details when the pilot is off", async () => {

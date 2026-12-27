@@ -7,6 +7,8 @@ export default function PrivacyPage() {
       <p>Rampart Vigilance Publishing LLC, a Texas limited liability company, runs CypressBound. This notice explains what we keep and why.</p>
       <h2>What we keep</h2>
       <p>We keep the name, email, and password hash for a staff login. We keep store records the shop enters, such as inventory, sales, customer names the store chooses to save, and messages the store sends. We also keep sign-in times and security logs needed to protect the account.</p>
+      <h2>Employee photos and records</h2>
+      <p>A store owner or manager may add a profile photo and a job title for a staff member. Only the store owner and managers can open employee records, such as onboarding papers, notes, certificates, and emergency contacts. Clerks cannot open those records, and the public store pages never show them.</p>
       <h2>Why we keep it</h2>
       <p>We use this information to run the store account, send the sign-in or reset email the store asked for, take a founder payment when billing is set up, and stop abuse.</p>
       <h2>Who helps us run the service</h2>
