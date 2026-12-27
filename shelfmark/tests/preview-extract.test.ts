@@ -1,7 +1,11 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { describe, expect, it } from "vitest";
-import { extractBusinessMetadata } from "../src/lib/preview-extract";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { extractBusinessMetadata, extractFromPublicWebsite } from "../src/lib/preview-extract";
 import { PreviewExtractError, isBlockedAddress, readPublicHttpUrl } from "../src/lib/preview-ssrf";
+
+vi.mock("node:dns/promises", () => ({
+  lookup: vi.fn(async () => [{ address: "8.8.8.8", family: 4 }]),
+}));
 
 const blocked = [
   "http://127.0.0.1/",
@@ -14,6 +18,10 @@ const blocked = [
 ];
 
 describe("preview website extract", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("rejects private, loopback, metadata, and non-http addresses", async () => {
     const { POST } = await import("../src/app/api/public/preview-extract/route");
     for (const [index, url] of blocked.entries()) {
@@ -84,5 +92,28 @@ describe("preview website extract", () => {
       "https://www.instagram.com/riverbendbooks",
       "https://www.facebook.com/riverbendbooks",
     ]));
+  });
+
+  it("reads head metadata from an HTML page larger than the extract cap", async () => {
+    const html = `<html><head>
+      <title>Large Page Books</title>
+      <meta property="og:site_name" content="Large Page Books">
+      <meta property="og:description" content="A wide shop with a long page.">
+      <meta property="og:image" content="https://cdn.example.com/hero.jpg">
+      <meta name="theme-color" content="#173B2D">
+    </head><body>${"x".repeat(512 * 1024)}</body></html>`;
+    expect(html.length).toBeGreaterThan(512 * 1024);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(html, {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": String(html.length),
+      },
+    })));
+    const extracted = await extractFromPublicWebsite("https://example.com/");
+    expect(extracted.store_name).toBe("Large Page Books");
+    expect(extracted.tagline).toBe("A wide shop with a long page.");
+    expect(extracted.hero_url).toBe("https://cdn.example.com/hero.jpg");
+    expect(extracted.theme_color).toBe("#173B2D");
   });
 });

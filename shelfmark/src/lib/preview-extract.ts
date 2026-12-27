@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { assertPublicDestination, PreviewExtractError } from "./preview-ssrf";
 
-const MAX_BYTES = 512 * 1024;
+const MAX_HTML_BYTES = 512 * 1024;
 const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 5000;
 
@@ -198,16 +198,16 @@ async function readCapped(response: Response): Promise<string> {
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  while (true) {
+  while (size < MAX_HTML_BYTES) {
     const { done, value } = await reader.read();
     if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw new PreviewExtractError("That website page is too large to read.");
-    }
-    chunks.push(value);
+    if (!value?.byteLength) continue;
+    const remaining = MAX_HTML_BYTES - size;
+    const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+    chunks.push(chunk);
+    size += chunk.byteLength;
   }
+  await reader.cancel().catch(() => undefined);
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
