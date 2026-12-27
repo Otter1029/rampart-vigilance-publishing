@@ -10,24 +10,22 @@
 - Email: info@rampartvigilancepublishing.com
 - Service area: Texas Hill Country, plus remote clients via webcam or phone.
 
-## Engine 1 — RVP Technologies
+## Division 1 — RVP Technologies
 
 - [CypressBound](https://cypressbound.com): Active operations platform for independent new and used bookstores, covering ISBN scanning, used-book trade-ins, in-store and online payments, gift cards, pricing, reordering, and accounting exports. Locked Founder pricing: $49/month or $499/year.
-- Vigilstone — **Coming Q3 2027**: Vigilstone is the second software product from RVP Technologies, owned by Rampart Vigilance Publishing LLC. It is a planned mobile and web app that helps field teams keep accurate, organized records of their work and turn those records into clear reports. It is software only: Rampart Vigilance Publishing LLC does not provide investigation or search-and-rescue services.
-  - Who it is for: investigation teams and agencies, and search-and-rescue teams. Later planned editions are aimed at disaster-recovery and field contractors, property and facility inspectors, and emergency-management, campus, and event teams.
-  - Planned capabilities for investigation teams: manage cases and subjects, keep timed field logs, capture photos, video, audio, and documents with a tamper-check fingerprint (SHA-256) recorded on the device, track chain of custody, and export a PDF case report.
-  - Planned capabilities for search-and-rescue teams: run missions and a team roster, see team members' positions on a real map, record check-ins and a timestamped mission log, export tracks for mapping tools, and see the weather forecast for the mission location.
-  - Planned capabilities for every team: organization accounts with roles, two-factor sign-in, separate data for each organization, and an audit log.
-  - Planned target launch tiers (target monthly prices for the Q3 2027 launch; test prices that may change; not available to subscribe to today):
-    - Case: Solo / Agency / Advanced — $29 / $79 / $149 per month (Agency covers up to 5 users)
-    - Search & Rescue: Team / Pro / Advanced — $49 / $99 / $199 per month
-    - Field: Starter / Pro / Advanced — $79 / $149 / $299 per month (Pro covers up to 10 users)
-    - Inspect: Starter / Pro / Advanced — $49 / $129 / $249 per month
-    - Command: Starter / Pro / Advanced — $149 / $299 / $599 per month (exercise management)
-    - Enterprise — Custom
+- Vigilstone — **Coming Q3 2027**: Field records for private investigators and search-and-rescue teams.
+  - Overview: Vigilstone keeps case work and search missions organized in one iPhone app. Private investigators can manage cases, subjects, surveillance logs, and evidence, with SHA-256 hashes, server verification, and a logged custody trail. Search-and-rescue teams can run missions, track check-ins, and see opted-in teammates' positions on a map. Each organization sees only its own data. Vigilstone is not an emergency service. Coming Q3 2027.
+  - Owner: Vigilstone is software from RVP Technologies, owned by Rampart Vigilance Publishing LLC (Texas LLC #805847716). It is software only; Rampart Vigilance Publishing LLC does not provide investigation or search-and-rescue services.
+  - Private Investigation Mode: cases, subjects, and timed surveillance logs in one record; evidence (photos, video, audio files, and documents) gets a SHA-256 hash on the device before upload; an append-only, hash-chained custody log plus server verification; evidence downloads logged as custody events; authenticator-app (TOTP) two-factor sign-in required; sign-out after 30 minutes idle; exportable organization audit log; PDF case report with an evidence manifest of hashes and custody events.
+  - Search & Rescue Mode: missions with a roster, status check-ins, and one timestamped mission log; opt-in team GPS location sharing while the app is open on screen; USGS topographic map and National Weather Service forecast and alerts; GPX or KML export of tracks and drawn features for local map viewers.
+  - Availability and limits: version 1 is iPhone-only; each organization is either a private investigation agency or a search-and-rescue team, with separate organization data; not an emergency service, with no SOS, no push notifications, and no offline maps.
+  - Proposed pricing tiers — Coming Q3 2027 (proposed, subject to final legal and beta validation; not available to subscribe to today):
+    - Solo Investigator: $39/month or $390/year
+    - Agency / PI Team: $99/month (up to 5 users), then $15 per extra user/month
+    - Search & Rescue / Nonprofit Team: $199/year, plus a sponsored $0 track for verified volunteer search-and-rescue units
   - Early-interest updates: https://rampartvigilancepublishing.com/#contact
 
-## Engine 2 — RVP Venture Studio
+## Division 2 — RVP Venture Studio
 
 Accepting project inquiries. All Venture Studio pricing is published below, so you can see what each option costs before contacting us.
 
@@ -82,7 +80,7 @@ Details: https://rampartvigilancepublishing.com/ventures.html#kickoff
 
 - Pass-through costs for domains, hosting, software, and AI usage are billed at cost.
 
-## Engine 3 — RVP Publishing & Digital
+## Division 3 — RVP Publishing & Digital
 
 - Veteran-owned, multi-author independent publishing imprint, co-owned by Aaron Tapley and Kerri Peacock.
 
@@ -102,7 +100,7 @@ Details: https://rampartvigilancepublishing.com/ventures.html#kickoff
 - Rampart Vigilance Publishing print-on-demand merchandise; storefront in preparation.
 - Stories, photographs, podcast interest, and publishing inquiries: info@rampartvigilancepublishing.com. Contributions are optional and used only with permission.
 
-## Engine 4 — RVP Retail
+## Division 4 — RVP Retail
 
 - [The Printed Page](https://www.theprintedpage-ingram.com/): “Where stories reside.” Bookstore operating as a DBA of Rampart Vigilance Publishing LLC.
 - Address: 610 Highway 39, Unit B, Ingram, TX 78025
@@ -114,7 +112,7 @@ Details: https://rampartvigilancepublishing.com/ventures.html#kickoff
 ## Four business areas
 
 - CypressBound: https://cypressbound.com/ — bookstore operations software.
-- Vigilstone: https://rampartvigilancepublishing.com/#vigilstone — field-records software for investigation and search-and-rescue teams. Coming Q3 2027.
+- Vigilstone: https://rampartvigilancepublishing.com/#vigilstone — field records for private investigators and search-and-rescue teams. Coming Q3 2027.
 - RVP Venture Studio: https://rampartvigilancepublishing.com/ventures.html
 - RVP Venture Studio intake: https://rampartvigilancepublishing.com/intake.html
 - Publishing & Digital: https://rampartvigilancepublishing.com/#publishing
