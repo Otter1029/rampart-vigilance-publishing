@@ -56,6 +56,8 @@ describe("store setup phase 1", () => {
     expect(signup).toContain("Show");
     expect(signup).toContain("Hide");
     expect(signup).toContain("CypressBound is in early access for one bookstore at a time. New store sign-ups open soon.");
+    expect(signup).toContain('href="/get-started"');
+    expect(signup).toContain("Request bookstore access");
     expect(signup).toContain("Staff sign in");
     expect(setup).toContain("Save & finish later");
     expect(setup).toContain("See all steps");

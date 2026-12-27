@@ -38,7 +38,10 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
           <CypressBoundLogo variant="light" showWordmark />
           <p className="front-door-kicker">Independent bookstores</p>
         </div>
-        <a className="btn front-door-signin" href="/sign-in">Staff sign in</a>
+        <div className="front-door-top-actions">
+          <Link className="btn front-door-signin" href="/get-started">Request bookstore access</Link>
+          <a className="btn front-door-signin" href="/sign-in">Staff sign in</a>
+        </div>
       </header>
 
       <section className="front-door-hero">
@@ -51,17 +54,18 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
             CypressBound helps an independent bookstore keep inventory straight, buy used books, ring the counter, receive wholesale boxes, follow special orders, and write to readers.
           </p>
           <div className="front-door-actions">
-            {pilotOn ? null : <a className="btn primary front-door-primary" href="/signup">Open your bookstore account</a>}
-            <a className={pilotOn ? "btn primary front-door-primary" : "btn front-door-primary"} href="/sign-in">Staff sign in</a>
+            <Link className="btn primary front-door-primary" href="/get-started">Request bookstore access</Link>
+            {pilotOn ? null : <a className="btn front-door-hero-link" href="/signup">Open your bookstore account</a>}
+            <a className="btn front-door-hero-link" href="/sign-in">Staff sign in</a>
             <Link className="btn front-door-hero-link" href="/s/the-printed-page-ingram/about">See live bookstore example</Link>
           </div>
           {pilotOn ? (
             <p className="front-door-note">
-              CypressBound is in early access for one bookstore at a time. If you already have a staff account, sign in. New store sign-ups are paused for now.
+              CypressBound is in early access for one bookstore at a time. If you already have a staff account, sign in. Interested bookstores can <Link href="/get-started">request bookstore access</Link> now.
             </p>
           ) : (
             <p className="front-door-note">
-              Open a bookstore account, then choose the founder plan at $49 a month or $499 a year. This page does not charge a card.
+              Request bookstore access, or open a bookstore account, then choose the founder plan at $49 a month or $499 a year. This page does not charge a card.
             </p>
           )}
         </div>

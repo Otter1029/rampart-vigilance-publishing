@@ -536,6 +536,26 @@ footer {
 }
 .front-door-kicker { margin: 0; color: #C59B27; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .front-door-signin { background: transparent; color: #F6F2E8; border-color: #C59B27; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.front-door-top-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.front-door-note a { color: #173B2D; font-weight: 600; }
+.get-started-home { color: inherit; text-decoration: none; }
+.get-started-hero { min-height: 280px; }
+.get-started-hero .front-door-hero-scrim { min-height: 280px; }
+.get-started-card { background: #F6F2E8; border: 1px solid #C59B27; border-radius: 18px; padding: 24px; }
+.get-started-card h2 { margin: 6px 0 16px; color: #173B2D; font-family: var(--font-serif); font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.get-started-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.get-started-form .span, .get-started-plan, .get-started-form .field-error, .get-started-form .btn { grid-column: 1 / -1; }
+.get-started-form input, .get-started-form select, .get-started-form textarea { font-size: 16px; min-height: 48px; }
+.get-started-plan { border: 1px solid #C59B27; border-radius: 12px; padding: 12px; display: flex; flex-wrap: wrap; gap: 16px; }
+.get-started-plan legend { color: #173B2D; padding: 0 6px; }
+.get-started-plan label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+.get-started-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.get-started-confirm { display: grid; gap: 12px; }
+.get-started-confirm .btn { width: fit-content; text-decoration: none; }
+@media (max-width: 800px) {
+  .get-started-form { grid-template-columns: 1fr; }
+  .front-door-top-actions { width: 100%; }
+}
 .front-door-main { width: min(1080px, 100%); margin: 0 auto; padding: 36px 20px 48px; display: grid; gap: 32px; }
 .front-door-hero { position: relative; min-height: min(72vh, 640px); display: grid; align-items: end; overflow: hidden; }
 .front-door-hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

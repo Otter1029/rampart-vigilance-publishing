@@ -61,6 +61,13 @@ describe.skipIf(!restricted)("restricted cypressbound_app public store pages", (
 
     const hiddenChannels = await sqlOne<{ n: string }>(`select count(*)::text as n from store_channels`);
     expect(hiddenChannels?.n).toBe("0");
+    await expect(sqlOne(`select count(*)::text as n from store_interest_leads`)).rejects.toThrow(/permission denied|row-level security/i);
+    const submitted = await sqlOne<{ ref_id: string }>(
+      `select ref_id from app_private.submit_store_interest_lead($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      ["Restricted Books", "Owner", "owner@example.com", "", "Ingram, TX", "", "", "Under 2,500", "$49/mo", "", "test", "https://example.com/get-started"],
+    );
+    expect(submitted?.ref_id).toMatch(/^CB-SIGNUP-/);
+    await expect(sqlOne(`select count(*)::text as n from store_interest_leads`)).rejects.toThrow(/permission denied|row-level security/i);
     const { GET: channelsGet } = await import("../src/app/api/public/[storeSlug]/channels/route");
     const channels = await channelsGet(new Request(`http://127.0.0.1:43123/api/public/${openSlug}/channels`), {
       params: Promise.resolve({ storeSlug: openSlug }),

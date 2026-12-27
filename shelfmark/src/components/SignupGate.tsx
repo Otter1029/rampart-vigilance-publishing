@@ -55,7 +55,8 @@ export function SignupGate({ pilotOn }: { pilotOn: boolean }) {
               <p className="banner match" role="status">
                 CypressBound is in early access for one bookstore at a time. New store sign-ups open soon.
               </p>
-              <a className="btn primary gate-primary" href="/sign-in">Staff sign in</a>
+              <a className="btn primary gate-primary" href="/get-started">Request bookstore access</a>
+              <a className="btn" href="/sign-in">Staff sign in</a>
             </>
           ) : (
             <>

@@ -28,6 +28,7 @@ const server = spawn(process.execPath, [path.join(root, "node_modules/next/dist/
     CYPRESSBOUND_PGLITE_DIR: dataDir,
     CYPRESSBOUND_E2E: "1",
     CYPRESSBOUND_SINGLE_STORE_PILOT: "off",
+    ENTITY1_INTAKE_EXEC_URL: "disabled",
     NODE_ENV: "production",
   },
 });
