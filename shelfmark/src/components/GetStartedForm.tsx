@@ -9,8 +9,22 @@ import { csrfFetch } from "@/lib/csrf-fetch";
 
 const TITLE_COUNTS = ["Under 2,500", "2,500–10,000", "10,000–25,000", "25,000+", "Custom"];
 
-export function GetStartedForm() {
-  const [plan, setPlan] = useState("$49/mo");
+export type GetStartedInitial = {
+  store_name: string;
+  city_state: string;
+  website_socials: string;
+  plan_interest: "$49/mo" | "$499/yr";
+  notes: string;
+  branding_services: boolean;
+};
+
+export function GetStartedForm({ initial }: { initial?: GetStartedInitial }) {
+  const [plan, setPlan] = useState(initial?.plan_interest || "$49/mo");
+  const [storeName, setStoreName] = useState(initial?.store_name || "");
+  const [cityState, setCityState] = useState(initial?.city_state || "");
+  const [websiteSocials, setWebsiteSocials] = useState(initial?.website_socials || "");
+  const [notes, setNotes] = useState(initial?.notes || "");
+  const [branding, setBranding] = useState(Boolean(initial?.branding_services));
   const [titleChoice, setTitleChoice] = useState("Under 2,500");
   const [customCount, setCustomCount] = useState("");
   const [error, setError] = useState("");
@@ -36,7 +50,8 @@ export function GetStartedForm() {
           current_pos_inventory: String(data.get("current_pos_inventory") || ""),
           approx_title_count: approx,
           plan_interest: plan,
-          notes: String(data.get("notes") || ""),
+          notes,
+          branding_services: branding,
           website_hp: String(data.get("website_hp") || ""),
         }),
       });
@@ -60,7 +75,11 @@ export function GetStartedForm() {
           <Link href="/" className="get-started-home"><CypressBoundLogo variant="light" showWordmark /></Link>
           <p className="front-door-kicker">Independent bookstores</p>
         </div>
-        <a className="btn front-door-signin" href="/sign-in">Staff sign in</a>
+        <div className="front-door-top-actions">
+          <Link className="btn front-door-signin" href="/demos">See demo bookstores</Link>
+          <Link className="btn front-door-signin" href="/preview">Preview your store</Link>
+          <a className="btn front-door-signin" href="/sign-in">Staff sign in</a>
+        </div>
       </header>
 
       <section className="front-door-hero get-started-hero">
@@ -93,7 +112,7 @@ export function GetStartedForm() {
                 void submit(event.currentTarget);
               }}>
                 <label className="field">Store name
-                  <input name="store_name" required autoComplete="organization" />
+                  <input name="store_name" required autoComplete="organization" value={storeName} onChange={(event) => setStoreName(event.target.value)} />
                 </label>
                 <label className="field">Owner / contact name
                   <input name="owner_contact_name" required autoComplete="name" />
@@ -105,10 +124,10 @@ export function GetStartedForm() {
                   <input name="phone" type="tel" autoComplete="tel" />
                 </label>
                 <label className="field">City / State
-                  <input name="city_state" autoComplete="address-level2" />
+                  <input name="city_state" autoComplete="address-level2" value={cityState} onChange={(event) => setCityState(event.target.value)} />
                 </label>
                 <label className="field">Website / Socials
-                  <input name="website_socials" />
+                  <input name="website_socials" value={websiteSocials} onChange={(event) => setWebsiteSocials(event.target.value)} />
                 </label>
                 <label className="field span">Current POS / Inventory System
                   <input name="current_pos_inventory" placeholder="Square, Clover, spreadsheets, or another system" />
@@ -129,7 +148,14 @@ export function GetStartedForm() {
                   <label><input type="radio" name="plan_interest" checked={plan === "$499/yr"} onChange={() => setPlan("$499/yr")} /> $499 a year</label>
                 </fieldset>
                 <label className="field span">Notes
-                  <textarea name="notes" rows={4} />
+                  <textarea name="notes" rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} />
+                </label>
+                <label className="get-started-branding span">
+                  <input type="checkbox" checked={branding} onChange={(event) => setBranding(event.target.checked)} />
+                  <span>
+                    Interested in RVP Branding &amp; Storefront Design Services
+                    <small>Logo refresh, brand palette, storefront banners, and custom setup — fulfilled by Rampart Vigilance Publishing LLC</small>
+                  </span>
                 </label>
                 <label className="get-started-hp" aria-hidden="true">
                   Website

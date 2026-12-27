@@ -19,7 +19,10 @@ export type StoreLeadInput = {
   approx_title_count: string;
   plan_interest: StoreLeadPlan;
   notes: string;
+  branding_services: boolean;
 };
+
+export const BRANDING_SERVICES_NOTE = "[Add-on requested: RVP Branding & Storefront Design Services]";
 
 export type StoreInterestLead = {
   id: string;
@@ -53,6 +56,12 @@ export function readStoreLead(body: Record<string, unknown>): { lead?: StoreLead
   if (!owner_contact_name) return { error: "Enter the owner or contact name." };
   if (!EMAIL.test(email)) return { error: "Enter a valid email address." };
   if (plan !== "$49/mo" && plan !== "$499/yr") return { error: "Choose the monthly or yearly founder plan." };
+  const branding = body.branding_services === true || body.branding_services === "true";
+  let notes = text(body.notes).slice(0, 2000);
+  if (branding && !notes.includes(BRANDING_SERVICES_NOTE)) {
+    const room = Math.max(0, 2000 - BRANDING_SERVICES_NOTE.length - 1);
+    notes = notes ? `${notes.slice(0, room)}\n${BRANDING_SERVICES_NOTE}` : BRANDING_SERVICES_NOTE;
+  }
   return {
     lead: {
       store_name,
@@ -64,7 +73,8 @@ export function readStoreLead(body: Record<string, unknown>): { lead?: StoreLead
       current_pos_inventory: text(body.current_pos_inventory).slice(0, 200),
       approx_title_count: text(body.approx_title_count).slice(0, 80),
       plan_interest: plan,
-      notes: text(body.notes).slice(0, 2000),
+      notes,
+      branding_services: branding,
     },
   };
 }
@@ -133,6 +143,7 @@ export async function forwardStoreInterestLead(lead: StoreLeadInput): Promise<{ 
         approx_title_count: lead.approx_title_count,
         plan_interest: lead.plan_interest,
         notes: lead.notes,
+        ...(lead.branding_services ? { branding_services: true } : {}),
         source: "cypressbound-app-get-started",
         source_page: "https://cypressbound.apps.grok.bot/get-started",
         website_hp: "",

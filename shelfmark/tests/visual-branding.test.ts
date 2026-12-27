@@ -14,6 +14,9 @@ describe("visual branding", () => {
       "public/images/tpp-logo-white.png",
       "public/images/tpp-logo-green.png",
       "public/images/cypressbound-logo.svg",
+      "public/images/demo-kestrelbend-banner.jpg",
+      "public/images/demo-marlowpine-banner.jpg",
+      "public/images/demo-briarhollow-banner.jpg",
     ]) {
       await access(path.join(ROOT, file));
     }

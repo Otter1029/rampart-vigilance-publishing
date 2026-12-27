@@ -68,6 +68,10 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
               Request bookstore access, or open a bookstore account, then choose the founder plan at $49 a month or $499 a year. This page does not charge a card.
             </p>
           )}
+          <p className="front-door-quiet-links">
+            <Link href="/demos">See demo bookstores</Link>
+            <Link href="/preview">Preview your store</Link>
+          </p>
         </div>
       </section>
 

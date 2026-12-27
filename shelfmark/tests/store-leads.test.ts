@@ -112,6 +112,41 @@ describe("interested bookstore sign-up", () => {
     }
   });
 
+  it("records a branding add-on in the saved note and the sheet payload", async () => {
+    await ensureStoreReady();
+    vi.stubEnv("NODE_ENV", "production");
+    process.env.ENTITY1_INTAKE_EXEC_URL = "https://example.test/intake";
+    const fetchMock = vi.fn(async () => Response.json({ ok: true, ref_id: "CB-SIGNUP-BRAND" }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { POST } = await import("../src/app/api/public/store-leads/route");
+      const response = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "192.0.2.85" },
+        body: JSON.stringify({
+          ...lead,
+          email: "branding@example.com",
+          branding_services: true,
+        }),
+      }));
+      expect(response.status).toBe(200);
+      const saved = await sqlOne<{ notes: string }>(
+        `select notes from store_interest_leads where email = $1`,
+        ["branding@example.com"],
+      );
+      expect(saved?.notes).toContain("[Add-on requested: RVP Branding & Storefront Design Services]");
+      const forwardedInit = (fetchMock.mock.calls as unknown as Array<[unknown, RequestInit?]>)[0]?.[1];
+      const forwarded = JSON.parse(String(forwardedInit?.body || "{}")) as {
+        branding_services?: boolean;
+        notes?: string;
+      };
+      expect(forwarded.branding_services).toBe(true);
+      expect(forwarded.notes).toContain("[Add-on requested: RVP Branding & Storefront Design Services]");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("keeps the owner sign-up list closed when nobody is signed in", async () => {
     await ensureStoreReady();
     process.env.CURSOR_APP_ID = "test-app";
