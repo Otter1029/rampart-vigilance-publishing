@@ -558,7 +558,7 @@ footer {
 }
 .front-door-main { width: min(1080px, 100%); margin: 0 auto; padding: 36px 20px 48px; display: grid; gap: 32px; }
 .front-door-hero { position: relative; min-height: min(72vh, 640px); display: grid; align-items: end; overflow: hidden; }
-.front-door-hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.front-door-hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .front-door-hero-scrim {
   position: relative;
   z-index: 1;
@@ -591,7 +591,7 @@ footer {
   color: #F6F2E8;
   border: 1px solid #C59B27;
 }
-.front-door-flagship-photo { width: 100%; height: 100%; min-height: 280px; object-fit: cover; }
+.front-door-flagship-photo { width: 100%; height: 100%; min-height: 280px; object-fit: cover; object-position: center; }
 .front-door-flagship-copy { display: grid; gap: 12px; align-content: center; padding: 28px 24px; }
 .front-door-flagship-copy .eyebrow { color: #C59B27; }
 .front-door-flagship-logo { width: min(240px, 100%); height: auto; }
@@ -624,7 +624,7 @@ footer {
 .powered-pill .cb-logo-mark { width: 22px; height: 22px; }
 .store-logo-badge { max-height: 48px; max-width: 140px; background: transparent; }
 .storefront-hero { position: relative; min-height: 320px; border-radius: 18px; overflow: hidden; margin: 0 0 16px; }
-.storefront-hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.storefront-hero-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .storefront-hero-scrim {
   position: relative;
   min-height: 320px;
@@ -732,6 +732,8 @@ footer {
 .preview-autofill-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .preview-autofill input { font-size: 16px; min-height: 48px; }
 .preview-autofill-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #F6F2E8; color: #173B2D; }
+.preview-autofill-btn { background: #C59B27; border-color: #C59B27; color: #173B2D; font-weight: 700; min-height: 48px; }
+.preview-autofill-btn:disabled { opacity: 0.72; }
 .preview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .preview-fields .span { grid-column: 1 / -1; }
 .preview-fields input { font-size: 16px; min-height: 48px; }
@@ -749,6 +751,7 @@ footer {
 .preview-store-hero { position: relative; min-height: 240px; }
 .preview-store-hero img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .preview-store-scrim { position: relative; min-height: 240px; display: grid; align-content: end; gap: 10px; padding: 18px; color: #F6F2E8; background: linear-gradient(180deg, rgba(23, 59, 45, 0.2), rgba(23, 59, 45, 0.88)); }
+.preview-store-scrim .eyebrow { color: #E6C46A; text-shadow: 0 1px 2px rgba(23, 59, 45, 0.85); }
 .preview-store-brand { display: flex; gap: 12px; align-items: center; }
 .preview-store-logo { width: 56px; height: 56px; object-fit: contain; background: #F6F2E8; border-radius: 12px; }
 .preview-store h2 { margin: 0; color: #F6F2E8; font-family: var(--font-serif); }

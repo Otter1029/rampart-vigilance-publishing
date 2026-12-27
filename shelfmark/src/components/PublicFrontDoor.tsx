@@ -46,7 +46,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
 
       <section className="front-door-hero">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="front-door-hero-photo" src="/images/cypressbound-hero-banner.jpg" alt="Warm bookstore interior with shelves, a lamp, and a window" />
+        <img className="front-door-hero-photo" src="/images/cypressbound-hero-banner.jpg" alt="Independent bookstore with tall shelves, a wooden browsing table, and a potted plant" />
         <div className="front-door-hero-scrim">
           <p className="eyebrow">A calm desk for the shop floor</p>
           <h1>Run the bookstore from one warm, simple place.</h1>
@@ -78,7 +78,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
       <main className="front-door-main">
         <section className="front-door-flagship" aria-labelledby="flagship-heading">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="front-door-flagship-photo" src="/images/tpp-storefront-banner.jpg" alt="Bookstore counter and shelves at The Printed Page in Ingram, Texas" />
+          <img className="front-door-flagship-photo" src="/images/tpp-flagship-card.jpg" alt="Bookstore shelves and display tables at The Printed Page in Ingram, Texas" />
           <div className="front-door-flagship-copy">
             <p className="eyebrow">Live Flagship Bookstore</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}

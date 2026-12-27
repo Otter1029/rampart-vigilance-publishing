@@ -11,6 +11,7 @@ describe("visual branding", () => {
     for (const file of [
       "public/images/cypressbound-hero-banner.jpg",
       "public/images/tpp-storefront-banner.jpg",
+      "public/images/tpp-flagship-card.jpg",
       "public/images/tpp-logo-white.png",
       "public/images/tpp-logo-green.png",
       "public/images/cypressbound-logo.svg",
@@ -44,7 +45,8 @@ describe("visual branding", () => {
   it("keeps the front door hero, flagship card, and locked founder copy", async () => {
     const door = await readFile(path.join(ROOT, "src/components/PublicFrontDoor.tsx"), "utf8");
     expect(door).toContain("/images/cypressbound-hero-banner.jpg");
-    expect(door).toContain("/images/tpp-storefront-banner.jpg");
+    expect(door).toContain("/images/tpp-flagship-card.jpg");
+    expect(door).not.toContain("/images/tpp-storefront-banner.jpg");
     expect(door).toContain("/images/tpp-logo-white.png");
     expect(door).toContain("Live Flagship Bookstore");
     expect(door).toContain("The Printed Page — Ingram, TX");

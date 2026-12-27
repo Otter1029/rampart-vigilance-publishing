@@ -190,7 +190,7 @@ export function PreviewBuilder() {
           <label className="field">Website address
             <input value={pasteUrl} onChange={(event) => setPasteUrl(event.target.value)} placeholder="https://yourbookstore.example" />
           </label>
-          <button className="btn primary front-door-primary" type="button" onClick={() => void autoFill()} disabled={extractBusy}>
+          <button className="btn primary preview-autofill-btn" type="button" onClick={() => void autoFill()} disabled={extractBusy}>
             {extractBusy ? "Reading the website…" : "Auto-fill from website"}
           </button>
         </div>

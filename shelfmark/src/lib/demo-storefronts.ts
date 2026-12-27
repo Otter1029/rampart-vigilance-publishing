@@ -65,7 +65,7 @@ export const DEMO_STORES: DemoStorefront[] = [
     phone: "(503) 555-0142",
     tagline: "Everyday shelves, handwritten picks, and warm neighborhood browsing.",
     heroImage: "/images/demo-kestrelbend-banner.jpg",
-    heroAlt: "Sunlit neighborhood bookshop with wooden shelves and a reading table",
+    heroAlt: "Bookshop display table with stacked books and a glass of coffee",
     picks: [
       { title: "Walden", note: "A quiet Saturday read for anyone who wants a slower week." },
       { title: "The Call of the Wild", note: "Hand-sold at the counter for readers who like a short adventure." },
@@ -86,7 +86,7 @@ export const DEMO_STORES: DemoStorefront[] = [
     phone: "(303) 555-0178",
     tagline: "Curated hardcovers, fair trade-ins, and reader special orders.",
     heroImage: "/images/demo-marlowpine-banner.jpg",
-    heroAlt: "Hardcover reading room with a wooden desk, a brass vase, and mountain light",
+    heroAlt: "Curved gallery bookshop with warm lights and wood shelves",
     picks: [
       { title: "Jane Eyre", note: "A clothbound favorite for readers who want a lasting shelf copy." },
       { title: "Great Expectations", note: "Set aside for customers who ask for a handsome gift edition." },
@@ -109,7 +109,7 @@ export const DEMO_STORES: DemoStorefront[] = [
     phone: "(802) 555-0194",
     tagline: "Where neighbors gather over stories, coffee, and author nights.",
     heroImage: "/images/demo-briarhollow-banner.jpg",
-    heroAlt: "Community bookstore lounge with leather chairs, tall shelves, and a coffee counter",
+    heroAlt: "Bookshop reading lounge with wall shelves, wood tables, and an armchair",
     picks: [
       { title: "Pride and Prejudice", note: "This month's reading-club copy, kept near the front table." },
       { title: "Leaves of Grass", note: "A porch-evening pick for the author-night crowd." },

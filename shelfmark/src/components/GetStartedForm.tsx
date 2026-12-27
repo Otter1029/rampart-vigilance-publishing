@@ -84,7 +84,7 @@ export function GetStartedForm({ initial }: { initial?: GetStartedInitial }) {
 
       <section className="front-door-hero get-started-hero">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="front-door-hero-photo" src="/images/cypressbound-hero-banner.jpg" alt="Warm bookstore interior with shelves, a lamp, and a window" />
+        <img className="front-door-hero-photo" src="/images/cypressbound-hero-banner.jpg" alt="Independent bookstore with tall shelves, a wooden browsing table, and a potted plant" />
         <div className="front-door-hero-scrim">
           <p className="eyebrow">Interested bookstore sign-up</p>
           <h1>Tell us about your bookstore.</h1>
