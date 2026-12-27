@@ -13,6 +13,19 @@
 ## Engine 1 — RVP Technologies
 
 - [CypressBound](https://cypressbound.com): Active operations platform for independent new and used bookstores, covering ISBN scanning, used-book trade-ins, in-store and online payments, gift cards, pricing, reordering, and accounting exports. Locked Founder pricing: $49/month or $499/year.
+- Vigilstone — **Coming Q3 2027**: Vigilstone is the second software product from RVP Technologies, owned by Rampart Vigilance Publishing LLC. It is a planned mobile and web app that helps field teams keep accurate, organized records of their work and turn those records into clear reports. It is software only: Rampart Vigilance Publishing LLC does not provide investigation or search-and-rescue services.
+  - Who it is for: investigation teams and agencies, and search-and-rescue teams. Later planned editions are aimed at disaster-recovery and field contractors, property and facility inspectors, and emergency-management, campus, and event teams.
+  - Planned capabilities for investigation teams: manage cases and subjects, keep timed field logs, capture photos, video, audio, and documents with a tamper-check fingerprint (SHA-256) recorded on the device, track chain of custody, and export a PDF case report.
+  - Planned capabilities for search-and-rescue teams: run missions and a team roster, see team members' positions on a real map, record check-ins and a timestamped mission log, export tracks for mapping tools, and see the weather forecast for the mission location.
+  - Planned capabilities for every team: organization accounts with roles, two-factor sign-in, separate data for each organization, and an audit log.
+  - Planned target launch tiers (target monthly prices for the Q3 2027 launch; test prices that may change; not available to subscribe to today):
+    - Case: Solo / Agency / Advanced — $29 / $79 / $149 per month (Agency covers up to 5 users)
+    - Search & Rescue: Team / Pro / Advanced — $49 / $99 / $199 per month
+    - Field: Starter / Pro / Advanced — $79 / $149 / $299 per month (Pro covers up to 10 users)
+    - Inspect: Starter / Pro / Advanced — $49 / $129 / $249 per month
+    - Command: Starter / Pro / Advanced — $149 / $299 / $599 per month (exercise management)
+    - Enterprise — Custom
+  - Early-interest updates: https://rampartvigilancepublishing.com/#contact
 
 ## Engine 2 — RVP Venture Studio
 
@@ -101,6 +114,7 @@ Details: https://rampartvigilancepublishing.com/ventures.html#kickoff
 ## Four business areas
 
 - CypressBound: https://cypressbound.com/ — bookstore operations software.
+- Vigilstone: https://rampartvigilancepublishing.com/#vigilstone — field-records software for investigation and search-and-rescue teams. Coming Q3 2027.
 - RVP Venture Studio: https://rampartvigilancepublishing.com/ventures.html
 - RVP Venture Studio intake: https://rampartvigilancepublishing.com/intake.html
 - Publishing & Digital: https://rampartvigilancepublishing.com/#publishing
