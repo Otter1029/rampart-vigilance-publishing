@@ -11,9 +11,11 @@
 ## Engine 1 — RVP Technologies
 
 - [CypressBound](https://cypressbound.com): Active operations platform for independent new and used bookstores, covering ISBN scanning, used-book trade-ins, in-store and online payments, gift cards, pricing, reordering, and accounting exports. Locked Founder pricing: $49/month or $499/year.
-- Vigilstone: Second software development under RVP Technologies, owned by Rampart Vigilance Publishing LLC. Status: in reserve / planned after Q1 cash gate. Not currently available.
+- Vigilstone: Vigilstone is RVP Technologies' second software development, owned by Rampart Vigilance Publishing LLC. It is not yet available. Status: In reserve — planned future software release.
 
 ## Engine 2 — RVP Venture Studio
+
+Accepting project inquiries. All Venture Studio pricing is published below, so you can see what each option costs before contacting us.
 
 [RVP Venture Studio](https://rampartvigilancepublishing.com/ventures.html) partners with new or existing businesses across Track 1 (New Business Stand-Up), Track 2 (AI Modernization), Monthly Retainers, and Optional Partner / Co-Build.
 
@@ -51,11 +53,20 @@ Available for both tracks. Annual prepayment includes two months free.
 ## Engine 3 — RVP Publishing & Digital
 
 - Veteran-owned, multi-author independent publishing imprint, co-owned by Aaron Tapley and Kerri Peacock.
-- Books and memoirs:
-  - Warrior Company: Inside the Battle of Ramadi
-  - After the Wall of Water: Search, Recovery, and the Hill Country
-  - Afghanistan memoir
-- Digital media: [YouTube @RampartPub](https://www.youtube.com/@RampartPub), companion documentaries in development, and the standalone RVP Podcast (in development).
+
+### Books & Imprint
+
+- Independent books, memoirs, and multi-author imprint publishing, including upcoming works from co-owners Aaron Tapley and Kerri Peacock.
+
+### Documentaries & Digital Media
+
+- Warrior Company: Inside the Battle of Ramadi — documentary in development.
+- After the Wall of Water: Search, Recovery, and the Hill Country — documentary in development.
+- [YouTube @RampartPub](https://www.youtube.com/@RampartPub).
+- Standalone RVP Podcast — in development.
+
+### Merchandise
+
 - Rampart Vigilance Publishing print-on-demand merchandise; storefront in preparation.
 - Stories, photographs, podcast interest, and publishing inquiries: info@rampartvigilancepublishing.com. Contributions are optional and used only with permission.
 

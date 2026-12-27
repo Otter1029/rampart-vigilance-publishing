@@ -176,3 +176,12 @@ section.section{padding:80px 0}
  .contact-links{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.email-link{display:inline-block;max-width:100%;overflow-wrap:normal;word-break:normal;white-space:normal;line-height:1.5}
+@media(max-width:600px){
+ .contact-links .email-link{font-size:16px;font-weight:600}
+}
+@media(max-width:360px){
+ .contact-links .email-link{font-size:13px;font-weight:600}
+ #intake .email-link{font-size:13px}
+}
