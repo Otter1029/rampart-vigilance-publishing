@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 
 export class PreviewExtractError extends Error {
   status: number;
@@ -95,7 +96,11 @@ export function readPublicHttpUrl(raw: string): URL {
   if (!host || BLOCKED_HOSTS.has(host) || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
     throw new PreviewExtractError("That website address is not a public site.");
   }
-  if (isBlockedAddress(host)) {
+  if (isIP(host) !== 0) {
+    if (isBlockedAddress(host)) {
+      throw new PreviewExtractError("That website address is not a public site.");
+    }
+  } else if (!host.includes(".")) {
     throw new PreviewExtractError("That website address is not a public site.");
   }
   return url;

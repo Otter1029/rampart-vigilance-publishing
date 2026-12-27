@@ -1,14 +1,15 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { describe, expect, it } from "vitest";
 import { extractBusinessMetadata } from "../src/lib/preview-extract";
-import { isBlockedAddress, readPublicHttpUrl } from "../src/lib/preview-ssrf";
+import { PreviewExtractError, isBlockedAddress, readPublicHttpUrl } from "../src/lib/preview-ssrf";
 
 const blocked = [
-  "http://127.0.0.1",
+  "http://127.0.0.1/",
   "http://169.254.169.254/latest/meta-data/",
-  "http://10.0.0.1",
-  "http://192.168.1.1",
-  "http://[::1]",
+  "http://10.0.0.1/",
+  "http://192.168.1.1/",
+  "http://[::1]/",
+  "http://localhost/",
   "file:///etc/passwd",
 ];
 
@@ -22,6 +23,20 @@ describe("preview website extract", () => {
         body: JSON.stringify({ url }),
       }));
       expect(response.status, url).toBe(400);
+    }
+  });
+
+  it("accepts public bookstore domains and still rejects SSRF targets", () => {
+    expect(readPublicHttpUrl("https://www.theprintedpage-ingram.com/").hostname).toBe("www.theprintedpage-ingram.com");
+    expect(readPublicHttpUrl("https://example.com/").hostname).toBe("example.com");
+    for (const url of blocked) {
+      try {
+        readPublicHttpUrl(url);
+        throw new Error(`expected ${url} to be rejected`);
+      } catch (error) {
+        expect(error, url).toBeInstanceOf(PreviewExtractError);
+        expect((error as PreviewExtractError).status, url).toBe(400);
+      }
     }
   });
 
