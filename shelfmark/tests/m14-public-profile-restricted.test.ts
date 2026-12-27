@@ -59,6 +59,21 @@ describe.skipIf(!restricted)("restricted cypressbound_app public store pages", (
     expect(JSON.stringify(body)).not.toContain(OWNER_LOGIN_EMAIL);
     expect(JSON.stringify(body)).not.toMatch(/staff_accounts|membership_id|password_hash/i);
 
+    const hiddenChannels = await sqlOne<{ n: string }>(`select count(*)::text as n from store_channels`);
+    expect(hiddenChannels?.n).toBe("0");
+    const { GET: channelsGet } = await import("../src/app/api/public/[storeSlug]/channels/route");
+    const channels = await channelsGet(new Request(`http://127.0.0.1:43123/api/public/${openSlug}/channels`), {
+      params: Promise.resolve({ storeSlug: openSlug }),
+    });
+    expect(channels.status).toBe(200);
+    const channelBody = await channels.json() as { channels: Array<{ kind: string; label: string; url: string }> };
+    expect(channelBody.channels.map((row) => row.label).sort()).toEqual(["Facebook", "Website"]);
+    expect(channelBody.channels.map((row) => row.url).sort()).toEqual([
+      "https://www.facebook.com/profile.php?id=61575443351931",
+      "https://www.theprintedpage-ingram.com/",
+    ]);
+    expect(JSON.stringify(channelBody)).not.toMatch(/staff_accounts|password_hash|public_email|address/i);
+
     expect(closedSlug).toBeTruthy();
     const closedStorefront = await pageStatus(() => StorefrontPage({ params: Promise.resolve({ storeSlug: closedSlug }) }));
     const closedAbout = await pageStatus(() => StoreAboutPage({ params: Promise.resolve({ storeSlug: closedSlug }) }));
@@ -68,5 +83,10 @@ describe.skipIf(!restricted)("restricted cypressbound_app public store pages", (
     expect(closedStorefront.status).toBe(404);
     expect(closedAbout.status).toBe(404);
     expect(closedProfile.status).toBe(404);
+    const closedChannels = await channelsGet(new Request(`http://127.0.0.1:43123/api/public/${closedSlug}/channels`), {
+      params: Promise.resolve({ storeSlug: closedSlug }),
+    });
+    expect(closedChannels.status).toBe(200);
+    expect(await closedChannels.json()).toEqual({ channels: [] });
   });
 });

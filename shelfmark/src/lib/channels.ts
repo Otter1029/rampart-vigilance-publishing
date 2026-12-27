@@ -42,9 +42,11 @@ export async function listChannels(storeId: string, publicOnly = false): Promise
 }
 
 export async function listPublicChannelsBySlug(storeSlug: string): Promise<StoreChannel[]> {
-  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1 and closed_at is null`, [storeSlug]);
-  if (!store) return [];
-  return listChannels(store.id, true);
+  return sql<StoreChannel>(
+    `select id, kind, label, url, is_public, is_enabled, sort_order
+       from app_private.public_store_channels($1)`,
+    [storeSlug],
+  );
 }
 
 export async function seedFlagshipChannels(storeId: string): Promise<void> {

@@ -119,6 +119,7 @@ test("signed-out visitors see the public front door and store APIs stay closed",
   await expect(page.getByRole("heading", { name: "Run the bookstore from one warm, simple place." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "$49 a month or $499 a year" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Staff sign in" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "See live bookstore example" })).toHaveAttribute("href", "/s/the-printed-page-ingram/about");
   await expect(page.getByText("610 Highway 39")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
   const bootstrap = await request.get("/api/bootstrap");

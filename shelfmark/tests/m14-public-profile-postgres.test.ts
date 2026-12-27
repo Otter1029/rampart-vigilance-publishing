@@ -62,6 +62,11 @@ describe.skipIf(!databaseUrl)("signed-out public store pages under cypressbound_
       [closedSlug],
     );
     await seedStoreBranding(closed!.id, "Closed Public Books", "9 Closed Street");
+    await sql(
+      `insert into store_channels (store_id, kind, label, url, is_public, is_enabled, sort_order)
+       values ($1, 'WEBSITE', 'Website', 'https://example.com/closed-books', true, true, 1)`,
+      [closed!.id],
+    );
 
     const admin = new pg.Client({ connectionString: databaseUrl });
     await admin.connect();

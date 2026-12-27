@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { LegalLinks } from "@/components/LegalLinks";
 
@@ -50,6 +51,7 @@ export function PublicFrontDoor({ pilotOn }: { pilotOn: boolean }) {
           <div className="front-door-actions">
             {pilotOn ? null : <a className="btn primary front-door-primary" href="/signup">Open your bookstore account</a>}
             <a className={pilotOn ? "btn primary front-door-primary" : "btn front-door-primary"} href="/sign-in">Staff sign in</a>
+            <Link className="btn" href="/s/the-printed-page-ingram/about">See live bookstore example</Link>
           </div>
           {pilotOn ? (
             <p className="front-door-note">

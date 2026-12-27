@@ -17,9 +17,33 @@ import {
 } from "@/lib/device-adapters/offline-queue";
 import { FLOOR_SECTIONS, HOLD_BINS, nextShelfCode, shelfCodesForSection } from "@/lib/shelf-codes";
 import { normalizeFloorScan } from "@/lib/floor-scan";
+import {
+  clearSyncedScans,
+  enqueueScan,
+  readScanQueue,
+  scanQueueLabel,
+  shouldQueueScanFailure,
+  type QueuedScanPayload,
+} from "@/lib/offline-scan-queue";
 import { isStandaloneDisplay, wakeLockSupported } from "@/lib/pwa";
 
 type Toast = { text: string; key: string };
+
+function queuedPayload(row: PendingScan, storeId: string): QueuedScanPayload {
+  return {
+    store_id: storeId,
+    idempotency_key: row.idempotency_key,
+    client_scan_id: row.idempotency_key,
+    action: "COUNT_ADD",
+    raw_barcode: row.raw_barcode,
+    normalized_isbn13: row.normalized_isbn13,
+    code_type: row.code_type,
+    qty_delta: row.qty_delta,
+    shelf_code: row.shelf_code,
+    source: row.source,
+    scanned_at: row.scanned_at,
+  };
+}
 
 export function FloorScanPanel({
   storeId,
@@ -53,6 +77,7 @@ export function FloorScanPanel({
   const [muted, setMuted] = useState(false);
   const [online, setOnline] = useState(true);
   const [rows, setRows] = useState<PendingScan[]>([]);
+  const [waiting, setWaiting] = useState(0);
   const [bayCount, setBayCount] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
   const [vintageOpen, setVintageOpen] = useState(false);
@@ -75,12 +100,59 @@ export function FloorScanPanel({
   const refreshQueue = useCallback(async () => {
     const next = await listPendingScans(storeId);
     setRows(next);
+    setWaiting(readScanQueue(storeId).length);
     return next;
   }, [storeId]);
 
-  const syncNow = useCallback(async () => {
+  const rememberWaiting = useCallback((pending: PendingScan[]) => {
+    for (const row of pending) enqueueScan(storeId, queuedPayload(row, storeId));
+    setWaiting(readScanQueue(storeId).length);
+  }, [storeId]);
+
+  const flushWaitingScans = useCallback(async () => {
     if (!navigator.onLine) return;
+    const queued = readScanQueue(storeId).slice(0, 50);
+    if (queued.length === 0) {
+      setWaiting(0);
+      return;
+    }
+    try {
+      const response = await csrfFetch(`/api/v1/inventory/scans/batch?${storeQuery}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-store-id": storeId,
+          "idempotency-key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          store_id: storeId,
+          scans: queued.map((row) => ({
+            idempotency_key: row.idempotency_key,
+            client_scan_id: row.client_scan_id,
+            action: row.action,
+            raw_barcode: row.raw_barcode,
+            normalized_isbn13: row.normalized_isbn13,
+            code_type: row.code_type,
+            qty_delta: row.qty_delta,
+            shelf_code: row.shelf_code,
+            source: row.source,
+            scanned_at: row.scanned_at,
+          })),
+        }),
+      });
+      if (response.ok) clearSyncedScans(storeId, queued.map((row) => row.idempotency_key));
+    } catch {
+      /* keep the queue until the server confirms */
+    }
+    setWaiting(readScanQueue(storeId).length);
+  }, [storeId, storeQuery]);
+
+  const syncNow = useCallback(async () => {
     const pending = (await listPendingScans(storeId)).filter((row) => row.sync_status === "QUEUED").slice(0, 50);
+    if (!navigator.onLine) {
+      rememberWaiting(pending);
+      return;
+    }
     if (pending.length === 0) return;
     for (const row of pending) await updatePendingScan({ ...row, sync_status: "SYNCING" });
     try {
@@ -115,6 +187,7 @@ export function FloorScanPanel({
         for (const row of pending) {
           await updatePendingScan({ ...row, sync_status: response.status >= 500 || !response.ok ? "QUEUED" : "NEEDS_REVIEW", retry_count: row.retry_count + 1, last_error: payload?.error?.message || "Sync failed." });
         }
+        if (shouldQueueScanFailure({ online: navigator.onLine, status: response.status })) rememberWaiting(pending);
         await refreshQueue();
         return;
       }
@@ -129,15 +202,17 @@ export function FloorScanPanel({
           await updatePendingScan({ ...row, sync_status: "SYNCED" });
         }
       }
+      clearSyncedScans(storeId, pending.map((row) => row.idempotency_key));
       await refreshQueue();
       onSynced();
     } catch (error) {
       for (const row of pending) {
         await updatePendingScan({ ...row, sync_status: "QUEUED", retry_count: row.retry_count + 1, last_error: error instanceof Error ? error.message : "Offline" });
       }
+      if (shouldQueueScanFailure({ online: navigator.onLine, error })) rememberWaiting(pending);
       await refreshQueue();
     }
-  }, [onSynced, refreshQueue, storeId, storeQuery]);
+  }, [onSynced, refreshQueue, rememberWaiting, storeId, storeQuery]);
 
   const queueScan = useCallback(async (raw: string, source: PendingScan["source"]) => {
     if (mode === "lookup") {
@@ -184,6 +259,7 @@ export function FloorScanPanel({
       review_reason: dispatched.code_type === "UNBARCODED" ? "UNBARCODED_TOTE" : null,
     };
     await putPendingScan(scan);
+    if (!navigator.onLine) enqueueScan(storeId, queuedPayload(scan, storeId));
     confirmScanFeedback(true, muted);
     setBayCount((value) => value + 1);
     setToast({
@@ -214,21 +290,24 @@ export function FloorScanPanel({
     if (saved) setShelf(saved);
     setOnline(navigator.onLine);
     void navigator.storage?.persist?.();
-    void recoverInterruptedScans().then(() => refreshQueue());
-    const onOnline = () => { setOnline(true); void syncNow(); };
+    setWaiting(readScanQueue(storeId).length);
+    void recoverInterruptedScans().then(() => refreshQueue()).then(() => {
+      if (navigator.onLine) void syncNow().then(() => flushWaitingScans());
+    });
+    const onOnline = () => { setOnline(true); void syncNow().then(() => flushWaitingScans()); };
     const onOffline = () => setOnline(false);
     const onVisible = () => { if (document.visibilityState === "visible") void syncNow(); };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(() => { if (navigator.onLine) void syncNow(); }, 30000);
+    const timer = window.setInterval(() => { if (navigator.onLine) void syncNow().then(() => flushWaitingScans()); }, 30000);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(timer);
     };
-  }, [refreshQueue, storeId, syncNow]);
+  }, [flushWaitingScans, refreshQueue, storeId, syncNow]);
 
   useEffect(() => {
     window.localStorage.setItem(`cypressbound-shelf-${storeId}`, shelf);
@@ -409,6 +488,12 @@ export function FloorScanPanel({
         </button>
       </div>
       {wakeNote ? <p className="muted">{wakeNote}</p> : <p className="muted">Screen Wake Lock keeps the scanner visible during a long floor count. If the browser blocks it, the scanner still works.</p>}
+      {waiting > 0 ? (
+        <div className="scan-sync-wait" role="status">
+          <span className="pwa-badge held">{scanQueueLabel(waiting)}</span>
+          <button className="btn" type="button" onClick={() => { void syncNow().then(() => flushWaitingScans()); }}>Retry sync</button>
+        </div>
+      ) : null}
       <div className="floor-pills">
         <button className="btn bay-pill" type="button" onClick={() => setPickerOpen((value) => !value)}>Bay: {shelf}</button>
         <button className={`btn queue-pill ${pending || !online ? "amber" : "ready"}`} type="button" onClick={() => setQueueOpen(true)}>

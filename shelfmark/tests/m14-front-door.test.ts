@@ -18,6 +18,8 @@ describe("public front door", () => {
     expect(door).toContain("Open your bookstore account");
     expect(door).toContain('href="/signup"');
     expect(door).toContain('href="/sign-in"');
+    expect(door).toContain("See live bookstore example");
+    expect(door).toContain('href="/s/the-printed-page-ingram/about"');
     expect(door).toContain("Inventory and barcode scanning");
     expect(door).toContain("Used-book trade-ins");
     expect(door).toContain("Square and Clover counter checkout");
