@@ -1,70 +1,74 @@
-# Rampart Vigilance Publishing — Books, Documentaries & Podcast
+# Rampart Vigilance Publishing LLC
 
-Rampart Vigilance Publishing LLC (Texas LLC #805847716)
-
-> RVP Publishing & Digital — Rampart Vigilance Publishing — Books, Documentaries & Podcast is the home of Rampart Vigilance Publishing LLC, a veteran-owned, multi-author independent imprint based at 610 Highway 39, Unit B, Ingram, TX 78025. The house supports books by co-owners Aaron Tapley and Kerri Peacock, alongside veteran and Texas Hill Country authors.
+> Rampart Vigilance Publishing LLC (Texas LLC #805847716) is a veteran-owned company based in Ingram, Texas. This file describes only Rampart Vigilance Publishing LLC and its own businesses.
 
 - Website: https://rampartvigilancepublishing.com/
 - RVP Venture Studio: https://rampartvigilancepublishing.com/ventures.html
 - Phone: (210) 452-5413
-- General inquiries: info@rampartvigilancepublishing.com
-- Founder: aaron@rampartvigilancepublishing.com
-- Author and manuscript inquiries: submissions@rampartvigilancepublishing.com
-- Press and media: press@rampartvigilancepublishing.com
+- Email: info@rampartvigilancepublishing.com
+- Location: Ingram, Texas
+
+## Engine 1 — RVP Technologies
+
+- [CypressBound](https://cypressbound.com): Active operations platform for independent new and used bookstores, covering ISBN scanning, used-book trade-ins, in-store and online payments, gift cards, pricing, reordering, and accounting exports. Locked Founder pricing: $49/month or $499/year.
+- Vigilstone: Second software development under RVP Technologies, owned by Rampart Vigilance Publishing LLC. Status: in reserve / planned after Q1 cash gate. Not currently available.
+
+## Engine 2 — RVP Venture Studio
+
+[RVP Venture Studio](https://rampartvigilancepublishing.com/ventures.html) partners with new or existing businesses across Track 1 (New Business Stand-Up), Track 2 (AI Modernization), Monthly Retainers, and Optional Partner / Co-Build.
+
+### Track 1 — New Business Stand-Up
+
+- Launch Check: $495. A working session and a written launch plan covering setup, domain and workspace needs, your website or store, and first steps with AI. Credited in full toward a package booked within 60 days.
+- Launch Starter: $1,950. A launch checklist, domain and workspace setup, a website of up to five pages with basic protections, and an inquiry form.
+- Turnkey Stand-Up: $4,450. Everything in Launch Starter, plus an online store or booking setup, brand basics, a sales and marketing launch kit, one automated follow-up workflow, and 30 days of support.
+- Turnkey Plus: $7,950. Everything in Turnkey Stand-Up, plus AI-supported office setup for customer intake, follow-up, and reporting, with 60 days of support.
+- Single-piece add-ons: Website $1,250; Online store $750.
+
+### Track 2 — AI Modernization
+
+- AI Modernization Check: $495. A working session and a written plan ranking the three fixes that could save you the most time, across your website, follow-up, and daily work. Credited in full toward a package booked within 60 days.
+- Workflow Starter: $1,950. One automated workflow, such as lead follow-up, customer intake, or a recurring report.
+- Modernization Build: $4,950. A website refresh, automated sales and marketing follow-up, and two or three connected workflows.
+- Full Modernization: $9,950. Updates to your website and basic digital protections, automation across multiple workflows, and AI-supported office setup for daily operations, intake, and reporting.
+
+### Monthly Retainers
+
+Available for both tracks. Annual prepayment includes two months free.
+
+- Care: $249/month or $2,490/year. Ongoing website or store updates, monitoring, and light support.
+- AI Remote Office: $749/month or $7,490/year. Everything in Care, plus ongoing intake, follow-up, reporting, and one improvement each month.
+- Studio Partner: $1,495/month or $14,950/year. Everything in AI Remote Office, plus priority support and a monthly block of work to build or automate more of your business.
+
+### Optional Partner / Co-Build
+
+- Pay 50% of the matching build fee, then share 8% of collected revenue for 24 months. Revenue sharing is capped at 2× the waived half of the build fee. RVP takes 0% equity by default. Each arrangement is subject to case-by-case approval.
+
+### Additional costs
+
+- Pass-through costs for domains, hosting, software, and AI usage are billed at cost.
+
+## Engine 3 — RVP Publishing & Digital
+
+- Veteran-owned, multi-author independent publishing imprint, co-owned by Aaron Tapley and Kerri Peacock.
+- Books and memoirs:
+  - Warrior Company: Inside the Battle of Ramadi
+  - After the Wall of Water: Search, Recovery, and the Hill Country
+  - Afghanistan memoir
+- Digital media: [YouTube @RampartPub](https://www.youtube.com/@RampartPub), companion documentaries in development, and the standalone RVP Podcast (in development).
+- Rampart Vigilance Publishing print-on-demand merchandise; storefront in preparation.
+- Stories, photographs, podcast interest, and publishing inquiries: info@rampartvigilancepublishing.com. Contributions are optional and used only with permission.
+
+## Engine 4 — RVP Retail
+
+- [The Printed Page](https://www.theprintedpage-ingram.com/): “Where stories reside.” Bookstore operating as a DBA of Rampart Vigilance Publishing LLC.
 - Address: 610 Highway 39, Unit B, Ingram, TX 78025
+- Bookstore phone: (830) 367-7853
+- Hours: Tuesday–Saturday, 10 AM–5 PM CT
+- Offerings: curated used and new books, local community events, and online book sales.
+- Coffee bar: planned for the future, when funding is available.
 
-## Forthcoming titles
+## Contact
 
-- Behind the Glass: A Sniper's Account with Warrior Company in Ramadi, 2006–2007. A firsthand account of the Battle of Ramadi by an Army infantryman and sniper with Bravo Company (“Warrior Company”), 1-36 Infantry, 1st Armored Division. Deployed from January 2006 to February 2007, Aaron Tapley operated on Small Kill Teams (SKTs) of snipers and machine gunners, advancing hundreds of meters ahead to protect newly built Combat Outposts across South Ramadi and working alongside Navy SEALs and joint Army sniper teams. Forthcoming.
-- Where the River Rose: Search and Recovery After the July 2025 and July 2026 Floods. A volunteer's account of search and recovery after the July 2025 and July 2026 floods on the Guadalupe River in the Texas Hill Country. Drawing on Aaron Tapley's own volunteer search-and-rescue work, the book follows the months of searching and the community response, told with respect for the people and families affected. A Texas Hill Country flood narrative and search-and-rescue documentary book. Forthcoming.
-- Overwatch: A Sniper Team Leader's Account with Blackfoot Company, 1-4 Infantry in Afghanistan, 2009. A first-person memoir of Zabul Province, Afghanistan, January–September 2009, by Aaron Tapley, a sniper team leader with Bravo Company (“Blackfoot Company”), 1-4 Infantry. The book follows his deployment in southern Afghanistan, including the sniper observation posts he led in Zabul's Mizan District. Coming Soon.
-
-## Companion documentaries
-
-- Key art: the home page opens with the unified Rampart Vigilance Publishing — Books, Documentaries & Podcast hub hero, and the Documentaries section shows the approved key art and poster for each companion documentary.
-
-- Warrior Company: Inside the Battle of Ramadi. Ramadi Documentary, companion to the Behind the Glass memoir — Bravo Company, 1-36 Infantry, January 2006–February 2007. Companion documentary to the Behind the Glass memoir. In development.
-- After the Wall of Water: Search, Recovery, and the Hill Country. Texas Floods Documentary, companion to the Where the River Rose memoir — July 2025 & July 2026 Guadalupe River floods. Companion documentary to the Where the River Rose memoir. In development.
-
-## All-books & media passive intake (consent-first)
-
-Rampart Vigilance Publishing welcomes stories, photographs, and oral-history memories for its books, companion documentaries, and podcast. Intake is passive and consent-first: sharing is always optional, nothing is used without permission, and contributors may ask for what they sent to be set aside or removed. Intake is by email only; there is no online submission form. Send to info@rampartvigilancepublishing.com.
-
-- Behind the Glass (Ramadi Memoir & Documentary): consent-first accounts, unit memories, and archival photos from Bravo Company, 1-36 Infantry veterans, attached personnel, and families. Subject: "Behind the Glass Intake - Ramadi Memoir and Documentary".
-- Where the River Rose (Texas Floods Memoir & Documentary): accounts, photos, and stories about the July 2025 and July 2026 Guadalupe River floods are invited from all of the following: Law Enforcement (LEO); Fire / Firefighters; Search & Rescue (SAR); First Responders / EMS; Nonprofits & Relief Organizations; Survivors, Victims & Affected Families; Individual Volunteers (heavy equipment operators, searchers, and supporting civilians doing all types of work); Other pertinent community accounts. Subject: "Where the River Rose Intake - Texas Floods Memoir and Documentary".
-- Overwatch (Afghanistan Memoir): consent-first memories and photos from Bravo Company ("Blackfoot Company"), 1-4 Infantry veterans and attached personnel (Zabul Province, January–September 2009). Subject: "Overwatch Intake - Afghanistan Memoir".
-- The RVP Podcast (Standalone Show): local Texas Hill Country veterans and locals of all categories interested in sitting down for an episode or field interview. Subject: "RVP Podcast Interest - Episode or Field Interview".
-- Multi-Author Imprint & Co-Owner Catalog: Rampart Vigilance Publishing is a multi-author Hill Country imprint supporting co-owners Aaron Tapley and Kerri Peacock's upcoming books and imprint publishing submissions. Subject: "Imprint Publishing Submission - Multi-Author Catalog".
-
-## Coming soon
-
-- The RVP Standalone Podcast: long-form conversations with Texas Hill Country veterans, first responders, local business owners, and neighbors from across the region.
-- RVP Documentary & YouTube Storytelling.
-- Community & Author Submission Portals: not yet open; until then, stories and photos can be shared by email through the consent-first intake above.
-- RVP Print-on-Demand & Merch Storefront.
-
-## Retail bookstore (DBA)
-
-- [The Printed Page](https://www.theprintedpage-ingram.com/): “Where stories reside.” Veteran-owned new and used bookstore at 610 Highway 39, Unit B, Ingram, TX 78025, phone (830) 367-7853, open Tuesday–Saturday 10:00 AM–5:00 PM CT, operating as a DBA of Rampart Vigilance Publishing LLC since September 1, 2026.
-- The Printed Page on X: [@PrintedPageTX](https://x.com/PrintedPageTX), [Facebook](https://www.facebook.com/theprintedpageingram), [LinkedIn](https://www.linkedin.com/company/the-printed-page-ingram), [YouTube](https://www.youtube.com/@PrintedPageIngram).
-- Rampart Vigilance Publishing on Facebook: [Rampart Vigilance Publishing](https://www.facebook.com/profile.php?id=61573024014274).
-
-## CypressBound
-
-- Independent bookstore platform for independent new and used bookshops, from Rampart Vigilance Publishing LLC.
-- Independent bookstore platform. Founder pricing: $49/month or $499/year.
-- Flagship rollout at The Printed Page in Ingram, TX.
-- Website: https://cypressbound.com
-- Live demo: https://cypressbound.apps.grok.bot
-
-## RVP Venture Studio
-
-- [RVP Venture Studio](https://rampartvigilancepublishing.com/ventures.html): partners with new or existing businesses to develop, build turnkey operations, or modernize and sustain them with AI.
-- New businesses: develop the idea and build turnkey operations, from setup and website through brand, sales, and an AI-supported back office.
-- Existing businesses: modernize the website, security basics, and sales follow-up, and sustain daily operations with supervised AI support.
-- Contact: info@rampartvigilancepublishing.com · (210) 452-5413
-
-## Key pages
-
-- [Home](https://rampartvigilancepublishing.com/): imprint, forthcoming titles, companion documentaries and podcast, all-books & media passive intake, offerings, bookstore, and contact.
-- [RVP Venture Studio](https://rampartvigilancepublishing.com/ventures.html): develop, build turnkey operations, or modernize and sustain businesses with AI.
+- Rampart Vigilance Publishing LLC: (210) 452-5413 · info@rampartvigilancepublishing.com
+- The Printed Page bookstore: (830) 367-7853
