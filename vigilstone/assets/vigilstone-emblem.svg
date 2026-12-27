@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Vigilstone emblem</title>
+  <rect width="512" height="512" rx="96" fill="#0F2342"/>
+  <g transform="translate(256 256) scale(2.05) translate(-100 -108)">
+    <path d="M100 12 L174 38 V104 C174 151 143 181 100 204 C57 181 26 151 26 104 V38 Z" fill="#0F2342" stroke="#F8F9FB" stroke-width="10" stroke-linejoin="miter"/>
+    <circle cx="100" cy="105" r="43" fill="none" stroke="#C9A23F" stroke-width="5"/>
+    <polygon points="127.58,77.42 111.09,100.41 139.00,105.00 111.09,109.59 127.58,132.58 104.59,116.09 100.00,144.00 95.41,116.09 72.42,132.58 88.91,109.59 61.00,105.00 88.91,100.41 72.42,77.42 95.41,93.91 100.00,66.00 104.59,93.91" fill="#F8F9FB"/>
+    <polygon points="100.00,105.00 113.00,105.00 100.00,43.00 87.00,105.00" fill="#C9A23F"/>
+    <polygon points="100.00,105.00 100.00,43.00 87.00,105.00" fill="#F8F9FB"/>
+    <polygon points="100.00,105.00 100.00,118.00 148.00,105.00 100.00,92.00" fill="#C9A23F"/>
+    <polygon points="100.00,105.00 148.00,105.00 100.00,92.00" fill="#F8F9FB"/>
+    <polygon points="100.00,105.00 87.00,105.00 100.00,167.00 113.00,105.00" fill="#C9A23F"/>
+    <polygon points="100.00,105.00 100.00,167.00 113.00,105.00" fill="#F8F9FB"/>
+    <polygon points="100.00,105.00 100.00,92.00 52.00,105.00 100.00,118.00" fill="#C9A23F"/>
+    <polygon points="100.00,105.00 52.00,105.00 100.00,118.00" fill="#F8F9FB"/>
+    <polygon points="100.00,43.00 104.61,65.00 100.00,72.00 95.39,65.00" fill="#9E1B24" stroke="#C9A23F" stroke-width="1.5" stroke-linejoin="miter"/>
+    <circle cx="100" cy="105" r="6" fill="#0F2342" stroke="#C9A23F" stroke-width="3"/>
+    <path d="M78 174 H122" fill="none" stroke="#C9A23F" stroke-width="9"/>
+    <path d="M80 174 H120" fill="none" stroke="#9E1B24" stroke-width="5"/>
+  </g>
+</svg>
