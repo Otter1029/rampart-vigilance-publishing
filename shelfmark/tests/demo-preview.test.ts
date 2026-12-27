@@ -13,6 +13,8 @@ describe("notional demos and preview", () => {
       "Marlowpine Folio & Exchange",
       "Briarhollow Literary Commons",
     ]);
+    expect(DEMO_STORES[0]?.location).toBe("412 Maple Street, Pebble Creek, OR 97485");
+    expect(DEMO_STORES.map((store) => store.location).join(" ")).not.toContain("97499");
     const files = [
       "src/app/demos/page.tsx",
       "src/app/demos/[slug]/page.tsx",
@@ -33,7 +35,17 @@ describe("notional demos and preview", () => {
     expect(preview).toContain("Bookstore Branding &amp; Design Services");
     expect(preview).toContain("Include RVP Branding &amp; Storefront Design Services in my request");
     expect(preview).toContain("csrfFetch");
+    expect(preview).toContain("preview-store-logo object-contain");
+    expect(preview).toContain("socialLabel(href)");
+    expect(preview).not.toContain('href.replace(/^https:\\/\\//, "")');
     expect(started).toContain("Interested in RVP Branding &amp; Storefront Design Services");
     expect(started).toContain("fulfilled by Rampart Vigilance Publishing LLC");
+  });
+
+  it("ships the branded social preview image and the refunds redirect", async () => {
+    const layout = await readFile(path.join(ROOT, "src/app/layout.tsx"), "utf8");
+    const refunds = await readFile(path.join(ROOT, "src/app/refunds/page.tsx"), "utf8");
+    expect(layout).toContain('images: ["/images/cypressbound-hero-banner.jpg"]');
+    expect(refunds).toContain('redirect("https://cypressbound.com/refunds")');
   });
 });

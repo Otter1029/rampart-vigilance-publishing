@@ -17,6 +17,21 @@ const BANNERS = [
 
 type ViewMode = "side" | "standard" | "upgraded";
 
+function socialLabel(href: string): string {
+  try {
+    const host = new URL(href).hostname.replace(/^www\./i, "").toLowerCase();
+    if (host === "facebook.com" || host.endsWith(".facebook.com")) return "Facebook";
+    if (host === "x.com" || host.endsWith(".x.com") || host === "twitter.com" || host.endsWith(".twitter.com")) return "X";
+    if (host === "instagram.com" || host.endsWith(".instagram.com")) return "Instagram";
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) return "LinkedIn";
+    if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") return "YouTube";
+    if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "TikTok";
+    return host;
+  } catch {
+    return "Website";
+  }
+}
+
 function StorePreview({
   kind,
   name,
@@ -54,7 +69,7 @@ function StorePreview({
           <div className="preview-store-brand">
             {logoSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="preview-store-logo" src={logoSrc} alt="" onError={onLogoError} />
+              <img className="preview-store-logo object-contain" src={logoSrc} alt="" onError={onLogoError} />
             ) : (
               <MonogramCrest name={title} />
             )}
@@ -73,7 +88,7 @@ function StorePreview({
             {socials.length ? (
               <ul className="preview-socials">
                 {socials.map((href) => (
-                  <li key={href}><a href={href} rel="noreferrer">{href.replace(/^https:\/\//, "")}</a></li>
+                  <li key={href}><a href={href} rel="noreferrer">{socialLabel(href)}</a></li>
                 ))}
               </ul>
             ) : (

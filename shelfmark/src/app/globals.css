@@ -535,7 +535,7 @@ footer {
   font-family: var(--font-serif);
 }
 .front-door-kicker { margin: 0; color: #C59B27; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; }
-.front-door-signin { background: transparent; color: #F6F2E8; border-color: #C59B27; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.front-door-signin { background: transparent; color: #F6F2E8; border-color: #C59B27; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 .front-door-top-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .front-door-note a { color: #173B2D; font-weight: 600; }
 .get-started-home { color: inherit; text-decoration: none; }
@@ -731,9 +731,10 @@ footer {
 .preview-autofill .field { color: #F6F2E8; }
 .preview-autofill-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .preview-autofill input { font-size: 16px; min-height: 48px; }
+.preview-autofill input::placeholder { color: #5A655E; opacity: 1; }
 .preview-autofill-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #F6F2E8; color: #173B2D; }
-.preview-autofill-btn { background: #C59B27; border-color: #C59B27; color: #173B2D; font-weight: 700; min-height: 48px; }
-.preview-autofill-btn:disabled { opacity: 0.72; }
+.btn.primary.preview-autofill-btn { background: #C59B27; border-color: #B6862C; color: #143628; font-weight: 700; min-height: 48px; border-radius: 999px; }
+.btn.primary.preview-autofill-btn:disabled { opacity: 0.72; }
 .preview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .preview-fields .span { grid-column: 1 / -1; }
 .preview-fields input { font-size: 16px; min-height: 48px; }
@@ -749,15 +750,16 @@ footer {
 .preview-stage-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .preview-store { overflow: hidden; border: 2px solid #C59B27; border-radius: 18px; background: #fffdf8; }
 .preview-store-hero { position: relative; min-height: 240px; }
-.preview-store-hero img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.preview-store-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .preview-store-scrim { position: relative; min-height: 240px; display: grid; align-content: end; gap: 10px; padding: 18px; color: #F6F2E8; background: linear-gradient(180deg, rgba(23, 59, 45, 0.2), rgba(23, 59, 45, 0.88)); }
 .preview-store-scrim .eyebrow { color: #E6C46A; text-shadow: 0 1px 2px rgba(23, 59, 45, 0.85); }
 .preview-store-brand { display: flex; gap: 12px; align-items: center; }
-.preview-store-logo { width: 56px; height: 56px; object-fit: contain; background: #F6F2E8; border-radius: 12px; }
+.preview-store-logo { width: auto; max-width: 88px; min-width: 56px; height: 56px; object-fit: contain; padding: 6px; box-sizing: border-box; background: #F6F2E8; border-radius: 12px; }
 .preview-store h2 { margin: 0; color: #F6F2E8; font-family: var(--font-serif); }
 .preview-store-body { display: grid; gap: 8px; padding: 16px; }
 .preview-store-body p { margin: 0; }
-.preview-socials { margin: 0; padding-left: 18px; }
+.preview-socials { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.preview-socials a { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border-radius: 999px; background: #173B2D; color: #F6F2E8; text-decoration: none; font-size: 0.82rem; font-weight: 700; }
 .preview-upgraded-stack { display: grid; gap: 12px; }
 .preview-branding-card { border: 1px solid #C59B27; border-radius: 16px; padding: 16px; background: #F6F2E8; display: grid; gap: 8px; }
 .preview-branding-card h2 { margin: 0; }
@@ -768,5 +770,11 @@ footer {
 @media (max-width: 800px) {
   .demo-compare, .demo-pick-grid, .preview-stage-side, .preview-fields, .preview-banners, .preview-autofill-row { grid-template-columns: 1fr; }
   .demo-catalog li { grid-template-columns: 1fr; }
+}
+@media (max-width: 360px) {
+  .front-door-top { flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 12px; }
+  .front-door-top-actions { width: 100%; justify-content: flex-start; gap: 6px; }
+  .front-door-signin { min-height: 40px; padding: 6px 10px; font-size: 0.8rem; white-space: nowrap; }
+  .front-door .cb-logo-word { font-size: 1.05rem; }
 }
 /* © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved. */

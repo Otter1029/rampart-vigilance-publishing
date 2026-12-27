@@ -10,12 +10,20 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://cypressbound.apps.grok.bot"),
   title: brandTitle(),
   description: "Inventory, used-book intake, purchasing, and Square export for independent bookstores. Rampart Vigilance Publishing LLC.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icons/cypressbound.svg",
     apple: "/icons/cypressbound-192.png",
+  },
+  openGraph: {
+    images: ["/images/cypressbound-hero-banner.jpg"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/images/cypressbound-hero-banner.jpg"],
   },
 };
 

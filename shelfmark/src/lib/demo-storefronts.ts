@@ -60,7 +60,7 @@ export const DEMO_STORES: DemoStorefront[] = [
     name: "Kestrelbend Bookshop",
     tier: "standard",
     tierLabel: "Standard (Normal) Tier",
-    location: "412 Maple Street, Pebble Creek, OR 97499",
+    location: "412 Maple Street, Pebble Creek, OR 97485",
     hours: "Tue–Sat 10:00 AM – 6:00 PM",
     phone: "(503) 555-0142",
     tagline: "Everyday shelves, handwritten picks, and warm neighborhood browsing.",
