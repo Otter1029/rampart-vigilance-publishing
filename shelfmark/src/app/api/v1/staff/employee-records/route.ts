@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
 import { DOCUMENT_MAX_BYTES, isRecordType, sniffDocument } from "@/lib/employee-files";
-import { json, text } from "@/lib/http";
+import { isUuid, json, text } from "@/lib/http";
 import { requireOwnerManager } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
 
@@ -12,6 +12,7 @@ export async function GET(request: Request) {
     const blocked = requireOwnerManager(session);
     if (blocked) return blocked;
     const membershipId = text(new URL(request.url).searchParams.get("membership_id"));
+    if (membershipId && !isUuid(membershipId)) return json({ error: "That staff member is not on this store." }, 404);
     const rows = await sql<{
       id: string;
       membership_id: string;
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
     if (!membershipId || !isRecordType(recordType) || !title) {
       return json({ error: "Choose a staff member, a record type, and a title." }, 400);
     }
+    if (!isUuid(membershipId)) return json({ error: "That staff member is not on this store." }, 404);
     const member = await sqlOne<{ id: string }>(
       `select id from store_memberships where id = $1 and store_id = $2`,
       [membershipId, session.storeId],

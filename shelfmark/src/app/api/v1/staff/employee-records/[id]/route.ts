@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
-import { json, readJson, text } from "@/lib/http";
+import { isUuid, json, readJson, text } from "@/lib/http";
 import { isRecordType } from "@/lib/employee-files";
 import { requireOwnerManager } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
@@ -12,6 +12,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const blocked = requireOwnerManager(session);
     if (blocked) return blocked;
     const { id } = await context.params;
+    if (!isUuid(id)) return json({ error: "That record is not on this store." }, 404);
     const row = await sqlOne(
       `select id, membership_id, record_type, title, notes, document_name, document_mime_type, created_at, updated_at
          from employee_records where id = $1 and store_id = $2`,
@@ -27,6 +28,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const blocked = requireOwnerManager(session);
     if (blocked) return blocked;
     const { id } = await context.params;
+    if (!isUuid(id)) return json({ error: "That record is not on this store." }, 404);
     const body = await readJson(request);
     const current = await sqlOne<{ id: string; title: string; notes: string | null; record_type: string }>(
       `select id, title, notes, record_type from employee_records where id = $1 and store_id = $2`,
@@ -52,6 +54,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     const blocked = requireOwnerManager(session);
     if (blocked) return blocked;
     const { id } = await context.params;
+    if (!isUuid(id)) return json({ error: "That record is not on this store." }, 404);
     const removed = await sqlOne<{ id: string }>(
       `delete from employee_records where id = $1 and store_id = $2 returning id`,
       [id, session.storeId],

@@ -94,20 +94,11 @@ export async function loadBranding(storeId: string): Promise<StoreBranding | nul
 
 export async function loadPublicBrandingBySlug(storeSlug: string): Promise<(StoreBranding & { slug: string; address: string; public_email: string | null; coffee_bar_live: boolean }) | null> {
   return sqlOne(
-    `select s.id as store_id, s.slug, s.address, s.public_email, s.coffee_bar_live,
-            coalesce(b.display_name, s.display_name) as display_name,
-            b.tagline, b.logo_storage_key, b.logo_mime,
-            coalesce(b.primary_hex, '#173B2D') as primary_hex,
-            coalesce(b.accent_hex, '#C59B27') as accent_hex,
-            coalesce(b.surface_hex, '#F6F2E8') as surface_hex,
-            coalesce(b.ink_hex, '#18221D') as ink_hex,
-            coalesce(b.white_label_tier, 'STANDARD') as white_label_tier,
-            coalesce(b.hide_powered_by, false) as hide_powered_by,
-            b.receipt_footer
-       from stores s
-       left join store_branding b on b.store_id = s.id
-      where s.slug = $1
-        and s.closed_at is null`,
+    `select store_id, slug, address, public_email, coffee_bar_live,
+            display_name, tagline, logo_storage_key, logo_mime,
+            primary_hex, accent_hex, surface_hex, ink_hex,
+            white_label_tier, hide_powered_by, receipt_footer
+       from app_private.public_store_profile($1)`,
     [storeSlug],
   );
 }

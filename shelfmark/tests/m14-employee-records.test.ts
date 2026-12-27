@@ -177,6 +177,28 @@ describe("employee photos and records", () => {
     expect(file.headers.get("content-disposition")).toMatch(/^attachment;/);
     expect(file.headers.get("x-content-type-options")).toBe("nosniff");
 
+    const { GET: photoFile } = await import("../src/app/api/v1/staff/employee-photos/[membershipId]/route");
+    const photoResponse = await photoFile(new Request(`http://127.0.0.1:43123/api/v1/staff/employee-photos/${member!.id}?store=${STORE}`, {
+      headers: headers(),
+    }), { params: Promise.resolve({ membershipId: member!.id }) });
+    expect(photoResponse.status).toBe(200);
+    expect(photoResponse.headers.get("content-security-policy")).toBe("default-src 'none'");
+    expect(photoResponse.headers.get("x-content-type-options")).toBe("nosniff");
+
+    const badPhoto = await photoFile(new Request(`http://127.0.0.1:43123/api/v1/staff/employee-photos/not-a-uuid?store=${STORE}`, {
+      headers: headers(),
+    }), { params: Promise.resolve({ membershipId: "not-a-uuid" }) });
+    expect(badPhoto.status).toBe(404);
+    const { GET: oneRecord } = await import("../src/app/api/v1/staff/employee-records/[id]/route");
+    const badRecord = await oneRecord(new Request(`http://127.0.0.1:43123/api/v1/staff/employee-records/not-a-uuid?store=${STORE}`, {
+      headers: headers(),
+    }), { params: Promise.resolve({ id: "not-a-uuid" }) });
+    expect(badRecord.status).toBe(404);
+    const badDownload = await download(new Request(`http://127.0.0.1:43123/api/v1/staff/employee-records/not-a-uuid/download?store=${STORE}`, {
+      headers: headers(),
+    }), { params: Promise.resolve({ id: "not-a-uuid" }) });
+    expect(badDownload.status).toBe(404);
+
     const about = renderToStaticMarkup(await StoreAboutPage({ params: Promise.resolve({ storeSlug: STORE }) }));
     const storefront = renderToStaticMarkup(await StorefrontPage({ params: Promise.resolve({ storeSlug: STORE }) }));
     for (const html of [about, storefront]) {

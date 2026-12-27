@@ -1,20 +1,36 @@
 -- © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 -- Keep employee records on the same store as the membership, and tighten membership reads.
 
-ALTER TABLE public.store_memberships
-  DROP CONSTRAINT IF EXISTS store_memberships_id_store_key;
-ALTER TABLE public.store_memberships
-  ADD CONSTRAINT store_memberships_id_store_key UNIQUE (id, store_id);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_constraint
+     WHERE conname = 'store_memberships_id_store_key'
+       AND conrelid = 'public.store_memberships'::regclass
+  ) THEN
+    ALTER TABLE public.store_memberships
+      ADD CONSTRAINT store_memberships_id_store_key UNIQUE (id, store_id);
+  END IF;
+END $$;
 
 ALTER TABLE public.employee_records
   DROP CONSTRAINT IF EXISTS employee_records_membership_id_fkey;
-ALTER TABLE public.employee_records
-  DROP CONSTRAINT IF EXISTS employee_records_membership_store_fkey;
-ALTER TABLE public.employee_records
-  ADD CONSTRAINT employee_records_membership_store_fkey
-  FOREIGN KEY (membership_id, store_id)
-  REFERENCES public.store_memberships (id, store_id)
-  ON DELETE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_constraint
+     WHERE conname = 'employee_records_membership_store_fkey'
+       AND conrelid = 'public.employee_records'::regclass
+  ) THEN
+    ALTER TABLE public.employee_records
+      ADD CONSTRAINT employee_records_membership_store_fkey
+      FOREIGN KEY (membership_id, store_id)
+      REFERENCES public.store_memberships (id, store_id)
+      ON DELETE CASCADE;
+  END IF;
+END $$;
 
 DROP POLICY IF EXISTS store_memberships_self ON public.store_memberships;
 CREATE POLICY store_memberships_self ON public.store_memberships

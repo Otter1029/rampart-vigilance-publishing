@@ -2,7 +2,7 @@
 import { canApprove } from "@/lib/auth";
 import { sql, sqlOne } from "@/lib/db";
 import { prepareEmployeePhoto } from "@/lib/employee-files";
-import { json, text } from "@/lib/http";
+import { isUuid, json, text } from "@/lib/http";
 import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
     const title = text(form?.get("job_title")).slice(0, 80);
     const file = form?.get("photo");
     if (!membershipId) return json({ error: "Choose a staff member." }, 400);
+    if (!isUuid(membershipId)) return json({ error: "That staff member is not on this store." }, 404);
     const member = await membershipInStore(session.storeId, membershipId);
     if (!member) return json({ error: "That staff member is not on this store." }, 404);
     const own = member.user_sub === session.userSub;
@@ -55,6 +56,7 @@ export async function DELETE(request: Request) {
   return withStaffStore(request, true, async (session) => {
     const membershipId = text(new URL(request.url).searchParams.get("membership_id"));
     if (!membershipId) return json({ error: "Choose a staff member." }, 400);
+    if (!isUuid(membershipId)) return json({ error: "That staff member is not on this store." }, 404);
     const member = await membershipInStore(session.storeId, membershipId);
     if (!member) return json({ error: "That staff member is not on this store." }, 404);
     if (!canApprove(session.role) && member.user_sub !== session.userSub) {

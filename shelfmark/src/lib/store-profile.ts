@@ -115,29 +115,10 @@ export async function loadPublicStoreProfile(storeSlug: string): Promise<PublicS
     x_url: string | null;
     tiktok_url: string | null;
   }>(
-    `select s.slug,
-            coalesce(b.display_name, s.display_name) as display_name,
-            b.tagline,
-            b.about_text,
-            s.address,
-            s.public_phone,
-            s.public_email,
-            s.hours_text,
-            s.hours_json,
-            b.logo_storage_key,
-            coalesce(b.primary_hex, '#173B2D') as primary_hex,
-            coalesce(b.accent_hex, '#C59B27') as accent_hex,
-            coalesce(b.surface_hex, '#F6F2E8') as surface_hex,
-            coalesce(b.ink_hex, '#18221D') as ink_hex,
-            b.website_url,
-            b.instagram_url,
-            b.facebook_url,
-            b.x_url,
-            b.tiktok_url
-       from stores s
-       left join store_branding b on b.store_id = s.id
-      where s.slug = $1
-        and s.closed_at is null`,
+    `select slug, display_name, tagline, about_text, address, public_phone, public_email,
+            hours_text, hours_json, logo_storage_key, primary_hex, accent_hex, surface_hex, ink_hex,
+            website_url, instagram_url, facebook_url, x_url, tiktok_url
+       from app_private.public_store_profile($1)`,
     [storeSlug],
   );
   if (!row) return null;
