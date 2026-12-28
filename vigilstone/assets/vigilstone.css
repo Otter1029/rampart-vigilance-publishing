@@ -477,6 +477,8 @@ textarea { min-height: 120px; resize: vertical; }
   width: 1px;
   height: 1px;
   overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 .form-actions { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .form-status {

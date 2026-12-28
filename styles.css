@@ -216,7 +216,7 @@ section.section{padding:80px 0}
 .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .choice{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--cream);font-weight:400!important;color:var(--text)!important;cursor:pointer;min-width:0}
 .choice input{width:20px;height:20px;margin:0;accent-color:var(--green);flex-shrink:0}
-.hp-field{position:absolute!important;left:-10000px!important;top:auto;width:1px;height:1px;overflow:hidden}
+.hp-field{position:absolute!important;left:-10000px!important;top:auto;width:1px;height:1px;overflow:hiddenopacity:0;pointer-events:none}
 .intake-actions{margin-top:20px;display:flex;flex-wrap:wrap;gap:12px}
 .intake-actions .btn{cursor:pointer;font-family:inherit}
 .intake-actions .btn[disabled]{opacity:.7;cursor:progress}

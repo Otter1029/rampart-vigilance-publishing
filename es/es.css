@@ -7,5 +7,5 @@
 .es-status.is-error{border-left-color:#8A2B1F}
 .es-status a{font-weight:700}
 .es-mode-note{font-size:15px;color:var(--muted)}
-.es-hp{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
+.es-hp{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hiddenopacity:0;pointer-events:none}
 .footer-bottom .es-lang-footer a{font-weight:700}
