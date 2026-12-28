@@ -20,6 +20,17 @@ CREATE POLICY store_announcements_customer_read ON public.store_announcements
     AND is_public = true
   );
 
+-- Inventory history can still point at the stray QA catalog row, so remove those
+-- ledger rows before deleting the catalog item.
+DELETE FROM public.inventory_ledger
+ WHERE EXISTS (
+   SELECT 1
+     FROM public.catalog_items c
+    WHERE c.store_id = inventory_ledger.store_id
+      AND c.id = inventory_ledger.catalog_item_id
+      AND c.title LIKE '%[QA-PHASE2-TEST]%'
+ );
+
 DELETE FROM public.catalog_items WHERE title LIKE '%[QA-PHASE2-TEST]%';
 
 CREATE OR REPLACE FUNCTION app_private.open_store_by_slug(p_slug text)
