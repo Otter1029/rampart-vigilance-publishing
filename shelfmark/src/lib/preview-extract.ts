@@ -246,7 +246,7 @@ export function requestPinnedPage(destination: PublicDestination): Promise<Pinne
         "Accept-Encoding": "identity",
         "User-Agent": "CypressBoundPreview/1.0",
       },
-      lookup: pinnedLookup(destination.address, destination.family) as NonNullable<https.RequestOptions["lookup"]>,
+      lookup: pinnedLookup(destination.address, destination.family),
       autoSelectFamily: false,
       timeout: TIMEOUT_MS,
     } as https.RequestOptions & { autoSelectFamily: false }, (response) => {

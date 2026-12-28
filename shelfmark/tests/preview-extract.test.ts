@@ -107,7 +107,7 @@ describe("preview website extract", () => {
   it("returns a pinned address list when lookup is asked for every record", async () => {
     const pinned = pinnedLookup("8.8.8.8", 4);
     await new Promise<void>((resolve, reject) => {
-      pinned("example.com", { all: true }, (error: NodeJS.ErrnoException | null, records: Array<{ address: string; family: number }>) => {
+      pinned("example.com", { all: true }, (error, records) => {
         try {
           expect(error).toBeNull();
           expect(records).toEqual([{ address: "8.8.8.8", family: 4 }]);
@@ -118,7 +118,7 @@ describe("preview website extract", () => {
       });
     });
     await new Promise<void>((resolve, reject) => {
-      pinned("example.com", {}, (error: NodeJS.ErrnoException | null, address: string, family: number) => {
+      pinned("example.com", {}, (error, address, family) => {
         try {
           expect(error).toBeNull();
           expect(address).toBe("8.8.8.8");
@@ -137,7 +137,7 @@ describe("preview website extract", () => {
     expect(destination.family).toBe(4);
     const pinned = pinnedLookup(destination.address, destination.family);
     await new Promise<void>((resolve, reject) => {
-      pinned("rebind.example", {}, (error: NodeJS.ErrnoException | null, address: string, family: number) => {
+      pinned("rebind.example", {}, (error, address, family) => {
         try {
           expect(error).toBeNull();
           expect(address).toBe("8.8.8.8");

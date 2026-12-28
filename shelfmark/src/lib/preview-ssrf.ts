@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 
 export class PreviewExtractError extends Error {
   status: number;
@@ -112,7 +112,7 @@ export type PublicDestination = {
   family: number;
 };
 
-export function pinnedLookup(address: string, family: number) {
+export function pinnedLookup(address: string, family: number): LookupFunction {
   return ((
     _hostname: string,
     options: unknown,
@@ -132,7 +132,7 @@ export function pinnedLookup(address: string, family: number) {
       return;
     }
     done(null, address, family);
-  });
+  }) as LookupFunction;
 }
 
 export async function assertPublicDestination(raw: string): Promise<PublicDestination> {
