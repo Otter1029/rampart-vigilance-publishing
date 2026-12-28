@@ -31,7 +31,9 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="preload" href="./fonts/newsreader-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./venture-studio.css">
 <script src="./intake.js" defer></script>
+<script src="./venture-studio.js" defer></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[{"@type":["Organization","LocalBusiness"],"@id":"https://rampartvigilancepublishing.com/#organization","name":"Rampart Vigilance Publishing LLC","legalName":"Rampart Vigilance Publishing LLC","url":"https://rampartvigilancepublishing.com/","email":"info@rampartvigilancepublishing.com","telephone":"+1-210-452-5413","logo":"https://rampartvigilancepublishing.com/images/logo-header.png","image":"https://rampartvigilancepublishing.com/og.jpg","description":"Veteran-owned company in Ingram, Texas, operating CypressBound software, RVP Venture Studio, Publishing & Digital, and The Printed Page bookstore.","address":{"@type":"PostalAddress","streetAddress":"610 Highway 39, Unit B","addressLocality":"Ingram","addressRegion":"TX","postalCode":"78025","addressCountry":"US"},"areaServed":[{"@type":"Place","name":"Texas Hill Country"},{"@type":"Place","name":"Remote clients via webcam or phone"}],"identifier":{"@type":"PropertyValue","propertyID":"Texas LLC","value":"805847716"},"contactPoint":[{"@type":"ContactPoint","contactType":"customer support","telephone":"+1-210-452-5413","email":"info@rampartvigilancepublishing.com"},{"@type":"ContactPoint","contactType":"submissions","email":"submissions@rampartvigilancepublishing.com"},{"@type":"ContactPoint","contactType":"press","email":"press@rampartvigilancepublishing.com"}],"founder":[{"@type":"Person","name":"Aaron Tapley"},{"@type":"Person","name":"Kerri Peacock"}],"sameAs":["https://www.facebook.com/profile.php?id=61573024014274","https://www.youtube.com/@RampartPub"],"department":[{"@type":"Organization","@id":"https://rampartvigilancepublishing.com/ventures.html#venture-studio","name":"RVP Venture Studio","url":"https://rampartvigilancepublishing.com/ventures.html","telephone":"+1-210-452-5413","email":"info@rampartvigilancepublishing.com"},{"@type":"BookStore","name":"The Printed Page","url":"https://www.theprintedpage-ingram.com/","telephone":"+1-830-367-7853","slogan":"Where stories reside","description":"Veteran-owned used and new bookstore in Ingram, TX; a DBA of Rampart Vigilance Publishing LLC.","sameAs":["https://www.facebook.com/theprintedpageingram","https://x.com/PrintedPageTX","https://www.linkedin.com/company/the-printed-page-ingram","https://www.youtube.com/@PrintedPageIngram"],"address":{"@type":"PostalAddress","streetAddress":"610 Highway 39, Unit B","addressLocality":"Ingram","addressRegion":"TX","postalCode":"78025","addressCountry":"US"},"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"10:00","closes":"17:00"}]}],"makesOffer":{"@type":"Offer","itemOffered":{"@id":"https://rampartvigilancepublishing.com/ventures.html#service"},"url":"https://rampartvigilancepublishing.com/ventures.html"}},{"@type":"WebSite","@id":"https://rampartvigilancepublishing.com/#website","url":"https://rampartvigilancepublishing.com/","name":"Rampart Vigilance Publishing LLC","inLanguage":"en-US","publisher":{"@id":"https://rampartvigilancepublishing.com/#organization"}}]}
 </script>
@@ -62,6 +64,141 @@
 <h1>Prepare your<br>remote build-out.</h1>
 <p class="lead">Share the details we need to prepare your website, brand, and business tools before your kickoff. Answer what you can; you can fill in the rest with us.</p>
 </div></section>
+
+
+<section class="section vs-section" id="service-selector"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Build your scope</p><h2>Choose your Venture Studio services</h2>
+<p>Select a base website, add the services you need, and watch your estimated scope, one-time total, 50% build deposit, and monthly total update live. Estimates are for planning; final scope is confirmed in writing.</p></div>
+<div class="vs-config" id="vs-configurator">
+<div class="vs-cards">
+<label class="vs-card"><input type="radio" name="vs-base" value="standard" checked><span class="vs-num">Service 1 · Base website</span><h3>Standard Website</h3><p class="vs-price">$1,950 <small>one-time</small></p><p>Clean, mobile-ready essentials: industry-matched hero, services, hours, service area, click-to-call, and a contact inquiry card.</p></label>
+<label class="vs-card"><input type="radio" name="vs-base" value="premium"><span class="vs-num">Service 2 · Base website</span><h3>Premium Website + Booking/Ordering</h3><p class="vs-price">$4,450 <small>one-time</small></p><p>Everything in Standard, plus online booking/ordering, lead capture, and Local SEO &amp; Google Business Profile included.</p></label>
+<label class="vs-card"><input type="checkbox" name="vs-addon" value="seo"><span class="vs-num">Service 3 · Add-on</span><h3>Local SEO &amp; Google Business Profile</h3><p class="vs-price" id="vs-seo-price">+$450</p><p>Google Business Profile setup and local search structure for your service area.</p><span class="vs-bundled-tag" id="vs-seo-bundled" hidden>Bundled / Included $0 with Premium</span></label>
+<label class="vs-card"><input type="checkbox" name="vs-addon" value="social"><span class="vs-num">Service 4 · Add-on</span><h3>Social / Brand Kit</h3><p class="vs-price">+$650 <small>one-time</small></p><p>Logo refresh or starter logo, color and type palette, and social profile graphics.</p></label>
+<label class="vs-card"><input type="checkbox" name="vs-addon" value="lead"><span class="vs-num">Service 5 · Add-on</span><h3>Lead-Capture &amp; CRM / Sheet Automation</h3><p class="vs-price">+$550 <small>one-time</small></p><p>Quote and inquiry forms that log every lead to your sheet and notify you right away.</p></label>
+<label class="vs-card"><input type="checkbox" name="vs-addon" value="ecom"><span class="vs-num">Service 6 · Add-on</span><h3>E-Commerce / Merch Store</h3><p class="vs-price">+$1,200 <small>one-time</small></p><p>Online store setup for products, merch, or gift cards.</p></label>
+<label class="vs-card"><input type="checkbox" name="vs-addon" value="ai"><span class="vs-num">Service 7 · Monthly</span><h3>AI Workflow / Remote Office</h3><p class="vs-price">$749<small>/mo</small></p><p>Managed AI back office for intake, follow-up, reminders, and reporting, with people reviewing the results.</p></label>
+<div class="vs-card vs-care"><span class="vs-num">Service 8 · Monthly</span><h3>Monthly Care Plan</h3><p class="vs-price">$249<small>/mo</small> or $1,495<small>/mo</small></p>
+<div class="vs-care-options" role="radiogroup" aria-label="Monthly Care Plan">
+<label><input type="radio" name="vs-care" value="none" checked> None</label>
+<label><input type="radio" name="vs-care" value="care"> Care Plan — $249/mo</label>
+<label><input type="radio" name="vs-care" value="partner"> Studio Partner — $1,495/mo</label>
+</div></div>
+</div>
+<aside class="vs-summary" aria-live="polite" aria-labelledby="vs-summary-title">
+<h3 id="vs-summary-title">Estimated scope &amp; price</h3>
+<ul data-vs-summary-lines></ul>
+<div class="vs-totals">
+<div class="vs-big"><span>One-Time Project Total</span><strong data-vs-onetime>$1,950</strong></div>
+<div><span>50% Build Deposit</span><strong data-vs-deposit>$975</strong></div>
+<div><span>Monthly Recurring Total</span><strong data-vs-monthly>$0/mo</strong></div>
+</div>
+<a class="btn gold" href="#project-intake">Continue to pre-project intake</a>
+<a class="btn secondary" href="#lock-in-slot">Lock in your build slot</a>
+<p class="vs-fine">Planning estimate only. Pass-through costs for domains, hosting, software, and AI usage are billed at cost. <a href="./ventures.html#storefront-trial">Back to the storefront preview</a>.</p>
+</aside>
+</div>
+</div></section>
+
+<section class="section alt vs-section" id="project-intake"><div class="wrap intake-wrap">
+<div class="section-head"><p class="eyebrow">Pre-project intake</p><h2>Venture Studio pre-project intake</h2><p>Tell us about your business and project. Your storefront preview and selected services carry over from the Venture Studio page.</p></div>
+<div class="intake-card">
+<p class="vs-handoff" id="vs-handoff-banner" hidden>Your storefront preview and service selections were carried over. Review the selected services below and adjust them if needed.</p>
+
+<form class="intake-form vs-intake" data-vs-intake data-source-page="intake.html#project-intake" method="post" action="javascript:void(0);" novalidate>
+<input type="hidden" name="request_intent" value="">
+<input type="hidden" name="tier" value="">
+<div class="vs-hp" aria-hidden="true"><label for="ppi-hp">Leave this field empty</label><input type="text" id="ppi-hp" name="website_hp" tabindex="-1" autocomplete="off"></div>
+<div class="security-banner" role="note" aria-label="Security notice">
+<p><strong>Secure, HTTPS-only submission.</strong> This form is sent only over an encrypted HTTPS connection.</p>
+<p><strong>NEVER enter SSNs, EINs, bank account numbers, passwords, or confidential/proprietary client data on this web form.</strong> Any formal onboarding paperwork or billing is handled separately through verified channels after your live webcam, phone, or in-person kickoff.</p>
+</div>
+<fieldset class="form-section"><legend>Contact info</legend><div class="form-grid">
+<div class="field"><label for="ppi-name">Full Name <span class="req">(required)</span></label><input type="text" id="ppi-name" name="name" autocomplete="name" maxlength="200" required></div>
+<div class="field"><label for="ppi-email">Business Email <span class="req">(required)</span></label><input type="email" id="ppi-email" name="email" autocomplete="email" maxlength="254" required></div>
+<div class="field"><label for="ppi-phone">Phone</label><input type="tel" id="ppi-phone" name="phone" autocomplete="tel" maxlength="40"></div>
+<div class="field"><label for="ppi-pref">Preferred Contact Method</label><select id="ppi-pref" name="preferred_contact"><option value="">Choose one</option><option>Email</option><option>Phone call</option><option>Text message</option></select></div>
+</div></fieldset>
+<fieldset class="form-section"><legend>Business details</legend><div class="form-grid">
+<div class="field"><label for="ppi-biz">Business Name <span class="req">(required)</span></label><input type="text" id="ppi-biz" name="business_name" autocomplete="organization" maxlength="500" required></div>
+<div class="field"><label for="ppi-city">City / State</label><input type="text" id="ppi-city" name="city_state" maxlength="200" placeholder="Kerrville, TX"></div>
+<div class="field"><label for="ppi-ind">Industry</label><select id="ppi-ind" name="industry"><option value="">Choose one</option><option>Restaurant / Cafe</option><option>Trades / Contractor</option><option>Auto / Tire</option><option>Barber / Salon</option><option>Retail / Local Service</option><option>Other</option></select></div>
+<div class="field"><label for="ppi-core">Core services</label><input type="text" id="ppi-core" name="core_services" maxlength="1000" placeholder="What you offer"></div>
+<div class="field full"><label for="ppi-links">Existing Website / Google Business Profile / Social Links</label><textarea id="ppi-links" name="existing_links" rows="2" maxlength="2000" placeholder="Paste links, or write 'None yet'"></textarea></div>
+</div></fieldset>
+<fieldset class="form-section"><legend>Project scope</legend>
+<div class="vs-scope-box"><strong>Selected services (from the selector above)</strong><ul data-vs-scope-list></ul><p class="small" style="margin-bottom:0">One-time total <strong data-vs-onetime>$1,950</strong> · 50% build deposit <strong data-vs-deposit>$975</strong> · Monthly <strong data-vs-monthly>$0/mo</strong></p></div>
+<div class="form-grid">
+<div class="field full"><span class="field-label" id="ppi-feat-label">Desired Pages / Features</span><div class="choice-grid" role="group" aria-labelledby="ppi-feat-label">
+<label class="choice"><input type="checkbox" name="desired_features" value="Home"> Home</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Services"> Services</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="About"> About</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Gallery"> Gallery</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Menu / Price list"> Menu / Price list</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Online booking"> Online booking</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Online ordering"> Online ordering</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Online store"> Online store</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Quote / contact form"> Quote / contact form</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Reviews / testimonials"> Reviews / testimonials</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Blog / news"> Blog / news</label>
+<label class="choice"><input type="checkbox" name="desired_features" value="Contact / map"> Contact / map</label>
+</div></div>
+<div class="field"><label for="ppi-time">Target Timeline</label><select id="ppi-time" name="timeline"><option value="">Choose one</option><option>As soon as possible</option><option>Within 1 month</option><option>1–3 months</option><option>3+ months</option><option>Just exploring</option></select></div>
+<div class="field"><label for="ppi-budget">Budget Range</label><select id="ppi-budget" name="budget"><option value="">Choose one</option><option>Under $2,000</option><option>$2,000–$4,500</option><option>$4,500–$7,500</option><option>$7,500+</option><option>Not sure yet</option></select></div>
+<div class="field"><label for="ppi-kick">Kickoff mode</label><select id="ppi-kick" name="kickoff_mode"><option value="">Choose one</option><option>Webcam / Video Call</option><option>Phone Call</option><option>In-Person Site Visit</option></select></div>
+<div class="field full"><label for="ppi-style">Visual Style Notes / Reference Sites</label><textarea id="ppi-style" name="style_notes" rows="2" maxlength="2000"></textarea></div>
+<div class="field full"><label for="ppi-goals">Primary Project Goals</label><textarea id="ppi-goals" name="project_goals" rows="3" maxlength="3000" placeholder="More calls, online bookings, a professional first impression…"></textarea></div>
+<div class="field full"><label for="ppi-notes">Additional notes</label><textarea id="ppi-notes" name="extra_notes" rows="2" maxlength="2000"></textarea></div>
+</div></fieldset>
+<div class="intake-actions"><button class="btn intake-submit" type="submit" disabled>Send pre-project intake</button></div>
+<p class="intake-privacy">Submitted details are used solely by Rampart Vigilance Publishing LLC to scope your project and respond to your inquiry.</p>
+<noscript><p class="intake-privacy">This form requires JavaScript. To reach us without it, email <a href="mailto:info@rampartvigilancepublishing.com">info@<wbr>rampartvigilancepublishing.com</a> or call <a href="tel:+12104525413">(210) 452-5413</a>.</p></noscript>
+</form>
+</div></div></section>
+
+<section class="section vs-section" id="lock-in-slot"><div class="wrap">
+<div class="section-head"><p class="eyebrow">Fast order / sign-up</p><h2>Lock In Your Build Slot / Order Now</h2>
+<p>Reserve your build slot with a deposit, or request a custom quote and book a kickoff. Online deposit checkout is staged for this preview; no card details are collected here.</p></div>
+<div class="vs-lock-grid">
+<div>
+<div class="vs-deposits">
+<div class="vs-deposit"><span class="vs-staged-chip">Staged checkout</span><h3>Standard Deposit</h3><p class="vs-amt">$975</p><p>50% of $1,950 Standard Website (Starter Website).</p><button type="button" class="btn" data-vs-deposit-btn="starter" data-stripe-key="STRIPE_LINK_STARTER_DEPOSIT_975">Pay Standard Deposit — $975</button></div>
+<div class="vs-deposit"><span class="vs-staged-chip">Staged checkout</span><h3>Premium Deposit</h3><p class="vs-amt">$2,225</p><p>50% of $4,450 Premium Website + Booking/Ordering (Turnkey Stand-Up).</p><button type="button" class="btn" data-vs-deposit-btn="premium" data-stripe-key="STRIPE_LINK_TURNKEY_DEPOSIT_2225">Pay Premium Deposit — $2,225</button></div>
+<div class="vs-deposit"><span class="vs-staged-chip">Staged checkout</span><h3>Launch Check</h3><p class="vs-amt">$495</p><p>100% credited toward your full build within 60 days.</p><button type="button" class="btn" data-vs-deposit-btn="launch" data-stripe-key="STRIPE_LINK_LAUNCH_CHECK_495">Pay Launch Check — $495</button></div>
+</div>
+<div class="vs-fallback"><a class="btn secondary" href="#project-intake" data-vs-quote-cta>Request Custom Quote / Book Kickoff</a><span class="small">Prefer to talk first? Call <a href="tel:+12104525413">(210) 452-5413</a>.</span></div>
+</div>
+<div class="vs-terms" id="checkout-terms">
+<h3>Checkout &amp; Deposit Terms</h3>
+<h4>Entity &amp; Written Scope First</h4>
+<p>Payments go to Rampart Vigilance Publishing LLC (Ingram, TX) for RVP Venture Studio. Paying a deposit reserves your build slot; production starts only after written scope confirmation and a signed Statement of Work (SOW).</p>
+<h4>50% Deposit &amp; Launch Balance</h4>
+<p>Starter Website ($975 deposit / $1,950 total) and Turnkey Stand-Up ($2,225 deposit / $4,450 base; Track 2 $4,950 and custom add-ons invoiced per SOW) require 50% to lock your slot, with the remaining 50% due at launch approval before final handoff.</p>
+<h4>60-Day Launch Check Credit</h4>
+<p>Your $495 Launch Check is 100% credited toward any Starter Website or Turnkey Stand-Up build booked within 60 days of payment.</p>
+<h4>Refund Clarity &amp; Texas Law</h4>
+<p>Deposits are 100% refundable if we do not align on written scope before kickoff; once kickoff begins, deposits cover reserved studio capacity and completed milestones per your signed SOW. Governed by Texas law (Kerr County venue); custom deliverables belong 100% to you upon final payment. <em>(Non-legal, non-CPA business stand-up services.)</em></p>
+<p class="vs-terms-links">Read our <a href="./terms.html">Terms of Use &amp; Service</a>, <a href="./privacy.html">Privacy Policy</a>, and <a href="./refunds.html">Refund &amp; Cancellation</a> policies.</p>
+</div>
+</div>
+</div></section>
+
+<dialog class="vs-modal" id="vs-checkout-modal" aria-labelledby="vs-modal-title">
+<div class="vs-modal-inner">
+<p class="vs-staged-badge">STAGED PREVIEW — Ready for live Entity 1 Stripe Payment Link upon owner approval</p>
+<h3 id="vs-modal-title">Deposit</h3>
+<dl>
+<dt>Package</dt><dd id="vs-modal-package"></dd>
+<dt>Deposit amount</dt><dd id="vs-modal-amount"></dd>
+<dt>Selected add-ons</dt><dd id="vs-modal-addons"></dd>
+<dt>Your estimate</dt><dd id="vs-modal-estimate"></dd>
+<dt>Checkout link</dt><dd>Pending — config key <code id="vs-modal-key"></code></dd>
+</dl>
+<p>No card details are collected in this staged preview. To reserve your slot now, request a custom quote or book a kickoff and we will confirm scope in writing first.</p>
+<p class="small">Payments go to Rampart Vigilance Publishing LLC (Ingram, TX). See <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy</a>, and <a href="./refunds.html">Refunds</a>.</p>
+<div class="vs-modal-actions"><a class="btn" id="vs-modal-quote" href="#project-intake">Request Custom Quote / Book Kickoff</a><button type="button" class="btn secondary" data-vs-modal-close>Close</button></div>
+</div>
+</dialog>
 
 <section class="section alt" id="intake-form"><div class="wrap intake-wrap">
 <div class="intake-card">
