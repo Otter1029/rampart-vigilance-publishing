@@ -34,6 +34,7 @@ yarn-error.log*
 # local database
 .pglite/
 .pglite-e2e/
+.pglite-ccra20/
 .avatar-store/
 .logo-store/
 /e2e/.seed.json
