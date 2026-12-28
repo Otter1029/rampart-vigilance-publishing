@@ -60,8 +60,10 @@ function usableIp(value: string | null): string {
 }
 
 export function clientIp(request: Request): string {
-  const cloudflare = usableIp(request.headers.get("cf-connecting-ip"));
-  if (cloudflare) return cloudflare;
+  if (process.env.TRUST_CLOUDFLARE_EDGE === "true") {
+    const cloudflare = usableIp(request.headers.get("cf-connecting-ip"));
+    if (cloudflare) return cloudflare;
+  }
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const hops = forwarded.split(",").map((part) => usableIp(part)).filter(Boolean);

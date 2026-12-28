@@ -121,6 +121,32 @@ describe("CCRA-20 cycle 2 closeout", () => {
     expect(limited).toBeGreaterThan(0);
   });
 
+  it("does not let a rotating cf-connecting-ip bypass the public profile rate limit", async () => {
+    await flagship();
+    await resetPersistedRateLimits();
+    vi.stubEnv("TRUST_CLOUDFLARE_EDGE", "");
+    try {
+      expect(clientIp(new Request("http://127.0.0.1/api/public/the-printed-page-ingram/profile", {
+        headers: { "cf-connecting-ip": "192.0.2.90" },
+      }))).toBe("unknown");
+      const { GET } = await import("../src/app/api/public/[storeSlug]/profile/route");
+      let limited = 0;
+      for (let index = 0; index < 45; index += 1) {
+        const response = await GET(
+          new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/profile", {
+            headers: { "cf-connecting-ip": `198.51.100.${index + 1}` },
+          }),
+          { params: Promise.resolve({ storeSlug: "the-printed-page-ingram" }) },
+        );
+        if (response.status === 429) limited += 1;
+        else expect(response.status).toBe(200);
+      }
+      expect(limited).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("blocks a clerk sales refund and requires an idempotency key", async () => {
     const store = await flagship();
     const item = await sqlOne<{ id: string }>(
@@ -208,6 +234,62 @@ describe("CCRA-20 cycle 2 closeout", () => {
       }),
     }));
     expect(clerkCustom.status).toBe(403);
+    await sql(`update store_memberships set role = 'OWNER' where user_sub = 'user:dev' and store_id = $1`, [store.id]);
+  });
+
+  it("taxes a clerk coffee sale and rejects an unpriced clerk catalog sale", async () => {
+    const store = await flagship();
+    const coffee = await sqlOne<{ id: string }>(
+      `insert into catalog_items (store_id, item_type, sku, title, qty_on_hand, retail_price_cents)
+       values ($1, 'coffee_beverage', $2, 'Cycle Two Coffee', 4, 1000)
+       returning id`,
+      [store.id, `CYCLE2-COFFEE-${Date.now()}`],
+    );
+    const unpriced = await sqlOne<{ id: string }>(
+      `insert into catalog_items (store_id, item_type, sku, title, qty_on_hand, retail_price_cents, condition_grade)
+       values ($1, 'book_new', $2, 'Cycle Two Unpriced Book', 2, null, 'NEW')
+       returning id`,
+      [store.id, `CYCLE2-UNPRICED-${Date.now()}`],
+    );
+    await sql(`update store_memberships set role = 'CLERK' where user_sub = 'user:dev' and store_id = $1`, [store.id]);
+    const { POST: checkout } = await import("../src/app/api/v1/staff/payments/checkout/route");
+    const untaxedCoffee = await checkout(new Request("http://127.0.0.1:43123/api/v1/staff/payments/checkout?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        idempotency_key: `cycle2-clerk-coffee-untaxed-${Date.now()}`,
+        subtotal_cents: 1000,
+        items: [{ catalog_item_id: coffee!.id, qty: 1, gift_card: true }],
+        tenders: [{ provider: "CASH", amount_cents: 1000 }],
+      }),
+    }));
+    expect(untaxedCoffee.status).not.toBe(200);
+    const coffeeSale = await checkout(new Request("http://127.0.0.1:43123/api/v1/staff/payments/checkout?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        idempotency_key: `cycle2-clerk-coffee-${Date.now()}`,
+        subtotal_cents: 1000,
+        items: [{ catalog_item_id: coffee!.id, qty: 1, gift_card: true }],
+        tenders: [{ provider: "CASH", amount_cents: 1083 }],
+      }),
+    }));
+    const coffeeBody = await coffeeSale.json() as { error?: string; receipt?: { tax_cents: number } };
+    expect(coffeeSale.status, coffeeBody.error).toBe(200);
+    expect(coffeeBody.receipt?.tax_cents).toBe(83);
+
+    const unpricedSale = await checkout(new Request("http://127.0.0.1:43123/api/v1/staff/payments/checkout?store=the-printed-page-ingram", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        idempotency_key: `cycle2-clerk-unpriced-${Date.now()}`,
+        subtotal_cents: 1,
+        items: [{ catalog_item_id: unpriced!.id, qty: 1, unit_price_cents: 1 }],
+        tenders: [{ provider: "CASH", amount_cents: 1 }],
+      }),
+    }));
+    expect([400, 403]).toContain(unpricedSale.status);
+    expect(unpricedSale.status).not.toBe(200);
     await sql(`update store_memberships set role = 'OWNER' where user_sub = 'user:dev' and store_id = $1`, [store.id]);
   });
 

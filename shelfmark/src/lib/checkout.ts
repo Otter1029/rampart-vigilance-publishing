@@ -6,6 +6,7 @@ import { redeemGiftCard, restoreGiftCard } from "./gift-cards";
 import { adjustQuantity } from "./inventory";
 import { paymentProviderFor } from "./payment-providers";
 import { paymentAdapter, type TenderProvider } from "./payments";
+import { currentTenant } from "./tenant-context";
 
 export type CheckoutTender = {
   provider: TenderProvider;
@@ -52,8 +53,17 @@ export type PaymentTx = {
 
 const TENDERS = new Set<TenderProvider>(["SQUARE", "STRIPE_CONNECT", "EXTERNAL_TERMINAL", "CLOVER_REST_PAY", "CASH", "GIFT_CARD", "STORE_CREDIT"]);
 
-function httpError(message: string, status: number): Error {
-  return Object.assign(new Error(message), { status });
+function httpError(message: string, status: number, code?: string): Error {
+  return Object.assign(new Error(message), code ? { status, code } : { status });
+}
+
+function ownerOrManager(): boolean {
+  const role = currentTenant()?.role;
+  return role === "OWNER" || role === "CO_OWNER_MANAGER";
+}
+
+function catalogGiftCard(itemType: string): boolean {
+  return itemType === "gift_card";
 }
 
 export async function checkoutSale(input: {
@@ -265,8 +275,15 @@ async function prepareSaleLines(storeId: string, items: CheckoutItem[], giftCard
       );
       if (!row) throw httpError("That checkout item is not in this store.", 404);
       if (row.qty_on_hand < qty) throw httpError("Not enough stock for that checkout item.", 409);
-      const unit = row.retail_price_cents ?? Math.max(0, Math.round(item.unit_price_cents ?? 0));
-      const catalogBook = row.item_type === "book_new" || row.item_type === "book_used";
+      const catalogPrice = row.retail_price_cents;
+      if (catalogPrice == null || catalogPrice <= 0) {
+        if (!ownerOrManager()) {
+          throw httpError("Set a catalog price before selling this item.", 403, "CATALOG_ITEM_PRICE_NOT_SET");
+        }
+      }
+      const unit = catalogPrice != null && catalogPrice > 0
+        ? catalogPrice
+        : Math.max(0, Math.round(item.unit_price_cents ?? 0));
       lines.push({
         catalog_item_id: row.id,
         title: row.title,
@@ -274,7 +291,7 @@ async function prepareSaleLines(storeId: string, items: CheckoutItem[], giftCard
         qty,
         unit_price_cents: unit,
         line_total_cents: unit * qty,
-        giftCard: !catalogBook && item.gift_card === true,
+        giftCard: catalogGiftCard(row.item_type),
       });
       continue;
     }

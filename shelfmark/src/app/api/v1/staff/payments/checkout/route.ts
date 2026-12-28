@@ -73,7 +73,10 @@ export async function POST(request: Request) {
       if (/22P02|invalid input syntax for type uuid/i.test(message)) {
         return json({ error: "Send valid catalog item and customer ids.", code: "INVALID_UUID" }, 400);
       }
-      return json({ error: message }, errorStatus(error, 400));
+      const code = error && typeof error === "object" && "code" in error && typeof (error as { code: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : undefined;
+      return json(code ? { error: message, code } : { error: message }, errorStatus(error, 400));
     }
   });
 }
