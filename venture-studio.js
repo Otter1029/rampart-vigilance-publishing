@@ -1,11 +1,10 @@
 /*
  * RVP Venture Studio — interactive storefront trial, 8-service configurator,
- * pre-project intake, and staged deposit checkout (PREVIEW BUILD).
+ * pre-project intake, and build-slot deposit requests.
  *
  * Intake wiring: posts JSON (Content-Type text/plain;charset=utf-8) to the
- * Entity 1 Master Intake Apps Script, which routes form_type "full_intake"
- * to the "RVP Venture Studio" tab of the Entity 1 Master Leads & Intake
- * Database (1BkJLF9SEURj74gJ7FOHIEjgoKl-bQNCOSbnE26-Q8Qc).
+ * Master Intake service, which stores form_type "full_intake" submissions
+ * for RVP Venture Studio review.
  * Extra configurator details are folded into mapped full_intake keys
  * (notes, tier, tools_needed, pricing, service_area, brand_style) so they are
  * stored in "Project Scope / Details".
@@ -17,18 +16,12 @@
   var STORE_KEY = "rvpVentureStudioConfig.v1";
   var MAILTO = "info@rampartvigilancepublishing.com";
 
-  /* Stripe staging config (Red Tape Rex delta). Live checkout stays OFF until
-     the owner approves live Entity 1 Stripe Payment Links. While OFF, every
-     deposit button opens the staged checkout preview and routes to the
-     "Request Custom Quote / Book Kickoff" intake flow. */
-  var STRIPE_CONFIG = {
-    ENABLE_LIVE_STRIPE_CHECKOUT: false,
-    STRIPE_ACCOUNT: "acct_1UqekyBJ08dUDhqH",
-    STRIPE_LINK_LAUNCH_CHECK_495: "STRIPE_LINK_LAUNCH_CHECK_495",
-    STRIPE_LINK_STARTER_DEPOSIT_975: "STRIPE_LINK_STARTER_DEPOSIT_975",
-    STRIPE_LINK_TURNKEY_DEPOSIT_2225: "STRIPE_LINK_TURNKEY_DEPOSIT_2225"
-  };
-  window.RVP_STRIPE_CONFIG = STRIPE_CONFIG;
+  var TIMEOUT_MS = 20000;
+  /* Online deposit checkout stays off; deposit buttons guide visitors to the
+     project intake form so the studio can confirm scope and send an invoice. */
+  var ONLINE_DEPOSIT_CHECKOUT = false;
+  var CHECKOUT_OFF_MESSAGE = "Online deposit checkout opens shortly\u2014submit your project scope below to hold your build slot and receive a direct invoice.";
+  var BASE_DEPOSIT_NOTE = "Base tier deposit — add-ons invoiced per SOW";
 
   var INDUSTRIES = {
     restaurant: {
@@ -118,9 +111,9 @@
     partner: { name: "Monthly Care Plan — Studio Partner", price: 1495 }
   };
   var DEPOSITS = {
-    starter: { title: "Standard Deposit", amount: 975, key: "STRIPE_LINK_STARTER_DEPOSIT_975", detail: "50% of $1,950 Standard Website (Starter Website)" },
-    premium: { title: "Premium Deposit", amount: 2225, key: "STRIPE_LINK_TURNKEY_DEPOSIT_2225", detail: "50% of $4,450 Premium Website + Booking/Ordering (Turnkey Stand-Up)" },
-    launch: { title: "Launch Check", amount: 495, key: "STRIPE_LINK_LAUNCH_CHECK_495", detail: "100% credited toward any Starter Website or Turnkey Stand-Up build booked within 60 days" }
+    starter: { title: "Standard Deposit", amount: 975, base: true, detail: "50% of $1,950 Standard Website (Starter Website)" },
+    premium: { title: "Premium Deposit", amount: 2225, base: true, detail: "50% of $4,450 Premium Website + Booking/Ordering (Turnkey Stand-Up)" },
+    launch: { title: "Launch Check", amount: 495, base: false, detail: "100% credited toward any Starter Website or Turnkey Stand-Up build booked within 60 days" }
   };
 
   var state = {
@@ -231,7 +224,7 @@
     var premium = state.tier === "premium";
     site.setAttribute("data-tier", state.tier);
     site.style.setProperty("--accent", state.accent);
-    site.style.setProperty("--accent-ink", luminance(state.accent) > 0.62 ? "#173B2D" : "#173B2D");
+    site.style.setProperty("--on-accent", luminance(state.accent) > 0.5 ? "#173B2D" : "#FFFFFF");
 
     $("#vs-url").textContent = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".example";
     $("#vs-tier-pill").textContent = premium ? "Premium · $4,450" : "Normal (Standard) · $1,950";
@@ -299,12 +292,12 @@
       var bk = e.target.closest("[data-vs-book]");
       if (bk) {
         var sel = $(".vs-slot[aria-pressed=true]", site);
-        $("#vs-booking-status").textContent = "Preview only: " + (sel ? sel.textContent : "selected time") + " would be confirmed by text and email.";
+        $("#vs-booking-status").textContent = "Sample storefront view — " + (sel ? sel.textContent : "your selected time") + " would be confirmed by text and email on your live site. Live booking is wired during your build.";
         return;
       }
       var qt = e.target.closest("[data-vs-quote]");
       if (qt) {
-        $("#vs-quote-status").textContent = "Preview only: this request would be texted to the owner and logged to their lead sheet.";
+        $("#vs-quote-status").textContent = "Sample storefront view — live booking/quote forms are wired during your build.";
         return;
       }
       var a = e.target.closest("a");
@@ -390,34 +383,38 @@
     });
   }
 
-  /* ---------- staged checkout ---------- */
+  /* ---------- build-slot deposit buttons ---------- */
+  function showDepositNotice(d) {
+    var notice = $("#vs-deposit-notice");
+    var est = estimate();
+    if (notice) {
+      var html = "<p><strong>" + esc(CHECKOUT_OFF_MESSAGE) + "</strong></p>";
+      html += "<p>" + esc(d.title) + " — " + money(d.amount) + (d.base ? ". " + esc(BASE_DEPOSIT_NOTE) : ". " + esc(d.detail)) + "</p>";
+      if (d.base && Math.round(est.deposit) !== d.amount) {
+        html += "<p>Your estimated 50% deposit for your selected scope (" + money(est.oneTime) + " one-time): <strong>" + money(est.deposit) + "</strong>. " + esc(BASE_DEPOSIT_NOTE) + ".</p>";
+      }
+      notice.innerHTML = html;
+      notice.hidden = false;
+    }
+    var form = $("form[data-vs-intake]");
+    if (!form) return;
+    var scrollTarget = notice || form;
+    try { scrollTarget.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (err) { scrollTarget.scrollIntoView(); }
+    var field = form.elements.name;
+    window.setTimeout(function () {
+      try { if (field && field.focus) field.focus({ preventScroll: true }); else if (notice) notice.focus({ preventScroll: true }); } catch (err) { if (field && field.focus) field.focus(); }
+    }, 450);
+  }
+
   function bindDeposits() {
-    var modal = $("#vs-checkout-modal");
-    if (!modal) return;
     $$("[data-vs-deposit-btn]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var d = DEPOSITS[btn.getAttribute("data-vs-deposit-btn")];
         if (!d) return;
-        var link = STRIPE_CONFIG[d.key];
-        if (STRIPE_CONFIG.ENABLE_LIVE_STRIPE_CHECKOUT && /^https:\/\/(buy|checkout)\.stripe\.com\//.test(link)) {
-          window.location.href = link;
-          return;
-        }
-        var est = estimate();
-        $("#vs-modal-title").textContent = d.title + " — " + money(d.amount);
-        $("#vs-modal-package").textContent = d.detail;
-        $("#vs-modal-amount").textContent = money(d.amount);
-        $("#vs-modal-addons").textContent = est.lines.length > 1 ? est.lines.slice(1).map(function (l) { return l.name + (l.bundled ? " (Bundled / Included $0)" : ""); }).join(", ") : "None selected";
-        $("#vs-modal-estimate").textContent = money(est.oneTime) + " one-time · " + money(est.monthly) + "/mo monthly";
-        $("#vs-modal-key").textContent = d.key;
-        if (typeof modal.showModal === "function") modal.showModal(); else modal.setAttribute("open", "");
+        if (ONLINE_DEPOSIT_CHECKOUT) return;
+        showDepositNotice(d);
       });
     });
-    $$("[data-vs-modal-close]").forEach(function (b) {
-      b.addEventListener("click", function () { if (typeof modal.close === "function") modal.close(); else modal.removeAttribute("open"); });
-    });
-    var quote = $("#vs-modal-quote");
-    if (quote) quote.addEventListener("click", function () { if (typeof modal.close === "function") modal.close(); });
   }
 
   /* ---------- pre-project intake submit (Master Leads) ---------- */
@@ -449,6 +446,8 @@
     notesParts.push("Storefront trial tier: " + (state.tier === "premium" ? "Premium" : "Normal (Standard)") + "; accent " + state.accent);
     var intent = val(form, "request_intent");
     if (intent) notesParts.push("Request intent: " + intent);
+    var lead = val(form, "quick_lead_id").replace(/[^A-Za-z0-9_-]/g, "");
+    if (lead) notesParts.push("Quick lead ID: " + lead);
     var extra = val(form, "extra_notes");
     if (extra) notesParts.push("Notes: " + extra);
     return {
@@ -503,10 +502,14 @@
         e.preventDefault();
         if (typeof form.reportValidity === "function" && !form.reportValidity()) return;
         var payload = buildPayload(form);
-        var endpoint = (typeof window.__VS_INTAKE_ENDPOINT_OVERRIDE__ === "string" && window.__VS_INTAKE_ENDPOINT_OVERRIDE__) || MASTER_INTAKE_ENDPOINT;
+        var override = window.__VS_INTAKE_ENDPOINT_OVERRIDE__;
+        var endpoint = (typeof override === "string" && override.indexOf("https://") === 0) ? override : MASTER_INTAKE_ENDPOINT;
         if (submit) { submit.disabled = true; submit.setAttribute("aria-busy", "true"); }
-        fetch(endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) })
-          .then(function (r) { return r.text(); })
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = controller ? window.setTimeout(function () { controller.abort(); }, TIMEOUT_MS) : null;
+        var clearTimer = function () { if (timer) { window.clearTimeout(timer); timer = null; } };
+        fetch(endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), signal: controller ? controller.signal : undefined })
+          .then(function (r) { clearTimer(); return r.text(); })
           .then(function (t) { return JSON.parse(t); })
           .then(function (data) {
             if (data && data.ok === true) {
@@ -517,6 +520,7 @@
             }
           })
           .catch(function () {
+            clearTimer();
             var body = Object.keys(payload).filter(function (k) { return k !== "website_hp" && payload[k] && (!Array.isArray(payload[k]) || payload[k].length); }).map(function (k) { return k + ": " + (Array.isArray(payload[k]) ? payload[k].join(", ") : payload[k]); }).join("\n");
             showResult(form, "fallback", '<h3>Please send your details by email</h3><p>We could not send this form online right now. You can email <a href="mailto:' + MAILTO + "?subject=" + encodeURIComponent("RVP Venture Studio project intake") + "&body=" + encodeURIComponent(body.slice(0, 1500)) + '">' + MAILTO + '</a> or call <a href="tel:+12104525413">(210) 452-5413</a>.</p>');
           })
@@ -536,7 +540,9 @@
     bindDeposits();
     bindIntake();
     var hb = $("#vs-handoff-banner");
-    if (hb && (location.search.indexOf("tier=") !== -1 || sessionStorage.getItem(STORE_KEY))) hb.hidden = false;
+    var stored = null;
+    try { stored = sessionStorage.getItem(STORE_KEY); } catch (e) { stored = null; }
+    if (hb && (location.search.indexOf("tier=") !== -1 || stored)) hb.hidden = false;
     window.__VS_STATE__ = state;
     window.__VS_ESTIMATE__ = estimate;
   }

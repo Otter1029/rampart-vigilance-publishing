@@ -106,7 +106,10 @@
 <p class="small reply-note"><strong>We reply within 1–2 business days.</strong></p>
 <p class="vs-handoff" id="vs-handoff-banner" hidden>Your storefront preview and service selections were carried over. Review the selected services below and adjust them if needed.</p>
 
+<p class="badge" id="lead-badge" hidden></p>
+<div class="vs-deposit-notice" id="vs-deposit-notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
 <form class="intake-form vs-intake" data-vs-intake data-source-page="intake.html#project-intake" method="post" action="javascript:void(0);" novalidate>
+<input type="hidden" name="quick_lead_id" id="quick_lead_id" value="">
 <input type="hidden" name="request_intent" value="">
 <input type="hidden" name="tier" value="">
 <div class="vs-hp" aria-hidden="true"><label for="ppi-hp">Leave this field empty</label><input type="text" id="ppi-hp" name="website_hp" tabindex="-1" autocomplete="off"></div>
@@ -159,13 +162,13 @@
 
 <section class="section vs-section" id="lock-in-slot"><div class="wrap">
 <div class="section-head"><p class="eyebrow">Fast order / sign-up</p><h2>Lock In Your Build Slot / Order Now</h2>
-<p>Reserve your build slot with a deposit, or request a custom quote and book a kickoff. Online deposit checkout is staged for this preview; no card details are collected here.</p></div>
+<p>Reserve your build slot with a deposit, or request a custom quote and book a kickoff. No card details are collected on this page.</p></div>
 <div class="vs-lock-grid">
 <div>
 <div class="vs-deposits">
-<div class="vs-deposit"><span class="vs-staged-chip">Staged checkout</span><h3>Standard Deposit</h3><p class="vs-amt">$975</p><p>50% of $1,950 Standard Website (Starter Website).</p><button type="button" class="btn" data-vs-deposit-btn="starter" data-stripe-key="STRIPE_LINK_STARTER_DEPOSIT_975">Pay Standard Deposit — $975</button></div>
-<div class="vs-deposit"><span class="vs-staged-chip">Staged checkout</span><h3>Premium Deposit</h3><p class="vs-amt">$2,225</p><p>50% of $4,450 Premium Website + Booking/Ordering (Turnkey Stand-Up).</p><button type="button" class="btn" data-vs-deposit-btn="premium" data-stripe-key="STRIPE_LINK_TURNKEY_DEPOSIT_2225">Pay Premium Deposit — $2,225</button></div>
-<div class="vs-deposit"><span class="vs-staged-chip">Staged checkout</span><h3>Launch Check</h3><p class="vs-amt">$495</p><p>100% credited toward your full build within 60 days.</p><button type="button" class="btn" data-vs-deposit-btn="launch" data-stripe-key="STRIPE_LINK_LAUNCH_CHECK_495">Pay Launch Check — $495</button></div>
+<div class="vs-deposit"><h3>Standard Deposit</h3><p class="vs-amt">$975</p><p>50% of $1,950 Standard Website (Starter Website).</p><p class="vs-base-note">Base tier deposit — add-ons invoiced per SOW</p><button type="button" class="btn" data-vs-deposit-btn="starter">Pay Standard Deposit — $975</button></div>
+<div class="vs-deposit"><h3>Premium Deposit</h3><p class="vs-amt">$2,225</p><p>50% of $4,450 Premium Website + Booking/Ordering (Turnkey Stand-Up).</p><p class="vs-base-note">Base tier deposit — add-ons invoiced per SOW</p><button type="button" class="btn" data-vs-deposit-btn="premium">Pay Premium Deposit — $2,225</button></div>
+<div class="vs-deposit"><h3>Launch Check</h3><p class="vs-amt">$495</p><p>100% credited toward your full build within 60 days.</p><button type="button" class="btn" data-vs-deposit-btn="launch">Pay Launch Check — $495</button></div>
 </div>
 <div class="vs-fallback"><a class="btn secondary" href="#project-intake" data-vs-quote-cta>Request Custom Quote / Book Kickoff</a><span class="small">Prefer to talk first? Call <a href="tel:+12104525413">(210) 452-5413</a>.</span></div>
 </div>
@@ -184,147 +187,6 @@
 </div>
 </div></section>
 
-<dialog class="vs-modal" id="vs-checkout-modal" aria-labelledby="vs-modal-title">
-<div class="vs-modal-inner">
-<p class="vs-staged-badge">STAGED PREVIEW — Ready for live Entity 1 Stripe Payment Link upon owner approval</p>
-<h3 id="vs-modal-title">Deposit</h3>
-<dl>
-<dt>Package</dt><dd id="vs-modal-package"></dd>
-<dt>Deposit amount</dt><dd id="vs-modal-amount"></dd>
-<dt>Selected add-ons</dt><dd id="vs-modal-addons"></dd>
-<dt>Your estimate</dt><dd id="vs-modal-estimate"></dd>
-<dt>Checkout link</dt><dd>Pending — config key <code id="vs-modal-key"></code></dd>
-</dl>
-<p>No card details are collected in this staged preview. To reserve your slot now, request a custom quote or book a kickoff and we will confirm scope in writing first.</p>
-<p class="small">Payments go to Rampart Vigilance Publishing LLC (Ingram, TX). See <a href="./terms.html">Terms</a>, <a href="./privacy.html">Privacy</a>, and <a href="./refunds.html">Refunds</a>.</p>
-<div class="vs-modal-actions"><a class="btn" id="vs-modal-quote" href="#project-intake">Request Custom Quote / Book Kickoff</a><button type="button" class="btn secondary" data-vs-modal-close>Close</button></div>
-</div>
-</dialog>
-
-<section class="section alt" id="intake-form"><div class="wrap intake-wrap">
-<div class="intake-card">
-<p class="badge" id="lead-badge" hidden></p>
-<h2 style="font-size:34px">Full remote build-out intake</h2>
-<p class="small reply-note"><strong>We reply within 1–2 business days.</strong></p>
-<p>Prefer to talk first? Call <a href="tel:+12104525413">(210) 452-5413</a> or email <a class="email-link" href="mailto:info@rampartvigilancepublishing.com">info@<wbr>rampartvigilancepublishing.com</a>.</p>
-<div class="security-banner" role="note" aria-label="Security notice">
-<p><strong>Secure, HTTPS-only submission.</strong> This form is sent only over an encrypted HTTPS connection.</p>
-<p><strong>NEVER enter SSNs, EINs, bank account numbers, passwords, or confidential/proprietary client data on this web form.</strong> Any formal onboarding paperwork or billing is handled separately through verified channels after your live webcam, phone, or in-person kickoff.</p>
-</div>
-<form class="intake-form" data-intake-form="full_intake" method="post" action="javascript:void(0);" novalidate>
-<input type="hidden" name="form_type" value="full_intake">
-<input type="hidden" name="source_page" value="intake.html">
-<input type="hidden" name="quick_lead_id" id="quick_lead_id" value="">
-<div class="hp-field" aria-hidden="true"><label for="fi-hp">Leave this field empty</label><input type="text" id="fi-hp" name="website_hp" tabindex="-1" autocomplete="off"></div>
-
-<fieldset class="form-section">
-<legend>Contact</legend>
-<div class="form-grid">
-<div class="field"><label for="fi-name">Name <span class="req">(required)</span></label><input type="text" id="fi-name" name="name" autocomplete="name" maxlength="200" required></div>
-<div class="field"><label for="fi-email">Email <span class="req">(required)</span></label><input type="email" id="fi-email" name="email" autocomplete="email" maxlength="254" required></div>
-<div class="field"><label for="fi-phone">Phone</label><input type="tel" id="fi-phone" name="phone" autocomplete="tel" maxlength="40"></div>
-</div>
-</fieldset>
-
-<fieldset class="form-section">
-<legend>Your business</legend>
-<div class="form-grid">
-<div class="field full"><label for="fi-business">Business name or ideas <span class="req">(required)</span></label><input type="text" id="fi-business" name="business_name" autocomplete="organization" maxlength="1000" required></div>
-<div class="field"><span class="field-label" id="fi-entity-label">Entity status</span>
-<div class="choice-row" role="radiogroup" aria-labelledby="fi-entity-label">
-<label class="choice"><input type="radio" name="entity_status" value="New"> New business</label>
-<label class="choice"><input type="radio" name="entity_status" value="Existing"> Existing business</label>
-</div></div>
-<div class="field"><span class="field-label" id="fi-vet-label">Veteran-owned?</span>
-<div class="choice-row" role="radiogroup" aria-labelledby="fi-vet-label">
-<label class="choice"><input type="radio" name="veteran_owned" value="Yes"> Yes</label>
-<label class="choice"><input type="radio" name="veteran_owned" value="No"> No</label>
-</div></div>
-<div class="field full"><label for="fi-area">Service area / towns</label><input type="text" id="fi-area" name="service_area" maxlength="1000" placeholder="Towns or regions you serve"></div>
-<div class="field full"><label for="fi-services">Core services</label><textarea id="fi-services" name="core_services" rows="3" maxlength="4000"></textarea></div>
-<div class="field full"><label for="fi-exclusions">Licensed-trade exclusions</label><textarea id="fi-exclusions" name="licensed_trade_exclusions" rows="2" maxlength="4000" aria-describedby="fi-exclusions-help"></textarea><p class="help" id="fi-exclusions-help">List any work you do not offer or that requires a separate licensed professional.</p></div>
-<div class="field full"><label for="fi-customers">Target customers</label><textarea id="fi-customers" name="target_customers" rows="2" maxlength="4000"></textarea></div>
-<div class="field full"><label for="fi-pricing">Pricing</label><textarea id="fi-pricing" name="pricing" rows="2" maxlength="4000" placeholder="Your prices, packages, or how you quote"></textarea></div>
-</div>
-</fieldset>
-
-<fieldset class="form-section">
-<legend>Online presence and brand</legend>
-<div class="form-grid">
-<div class="field full"><span class="field-label" id="fi-assets-label">Existing domain, site, socials, or Google Business Profile</span>
-<div class="choice-grid" role="group" aria-labelledby="fi-assets-label">
-<label class="choice"><input type="checkbox" name="existing_web_presence" value="Domain"> Domain</label>
-<label class="choice"><input type="checkbox" name="existing_web_presence" value="Website"> Website</label>
-<label class="choice"><input type="checkbox" name="existing_web_presence" value="Social media"> Social media</label>
-<label class="choice"><input type="checkbox" name="existing_web_presence" value="Google Business Profile"> Google Business Profile (GBP)</label>
-<label class="choice"><input type="checkbox" name="existing_web_presence" value="None yet"> None yet</label>
-</div></div>
-<div class="field full"><label for="fi-brand">Brand style, colors, or logo</label><textarea id="fi-brand" name="brand_style" rows="2" maxlength="4000"></textarea></div>
-</div>
-</fieldset>
-
-<fieldset class="form-section">
-<legend>Tools, timeline, and kickoff</legend>
-<div class="form-grid">
-<div class="field full"><span class="field-label" id="fi-tools-label">Tools needed</span>
-<div class="choice-grid" role="group" aria-labelledby="fi-tools-label">
-<label class="choice"><input type="checkbox" name="tools_needed" value="Square / Invoicing"> Square / Invoicing</label>
-<label class="choice"><input type="checkbox" name="tools_needed" value="Booking"> Booking</label>
-<label class="choice"><input type="checkbox" name="tools_needed" value="Business Email / Phone"> Business Email / Phone</label>
-<label class="choice"><input type="checkbox" name="tools_needed" value="Online Store"> Online Store</label>
-</div></div>
-<div class="field"><label for="fi-timeline">Timeline</label><select id="fi-timeline" name="timeline">
-<option value="">Choose one</option>
-<option>As soon as possible</option>
-<option>Within 1 month</option>
-<option>1–3 months</option>
-<option>3+ months</option>
-<option>Just exploring</option>
-</select></div>
-<div class="field"><label for="fi-tier">Tier</label><select id="fi-tier" name="tier" aria-describedby="fi-tier-help">
-<option value="">Choose one</option>
-<optgroup label="Track 1: Turnkey Business Stand-Up">
-<option value="Track 1: Launch Check ($495)">Launch Check ($495)</option>
-<option value="Track 1: Starter ($1,950)">Starter ($1,950)</option>
-<option value="Track 1: Turnkey Stand-Up ($4,450)">Turnkey Stand-Up ($4,450)</option>
-<option value="Track 1: Turnkey Plus ($7,950)">Turnkey Plus ($7,950)</option>
-</optgroup>
-<optgroup label="Add-ons">
-<option value="Add-on: Website ($1,250)">Custom website add-on (+$1,250)</option>
-<option value="Add-on: Online store ($750)">Online store add-on (+$750)</option>
-</optgroup>
-<optgroup label="Track 2: AI Modernization &amp; Remote Office">
-<option value="Track 2: AI Check ($495)">AI Check ($495)</option>
-<option value="Track 2: Workflow Starter ($1,950)">Workflow Starter ($1,950)</option>
-<option value="Track 2: Modernization Build ($4,950)">Modernization Build ($4,950)</option>
-<option value="Track 2: Full Modernization ($9,950)">Full Modernization ($9,950)</option>
-</optgroup>
-<optgroup label="Monthly Retainers">
-<option value="Retainer: Care ($249/mo)">Care ($249/mo, default)</option>
-<option value="Retainer: AI Remote Office ($749/mo)">AI Remote Office ($749/mo)</option>
-<option value="Retainer: Studio Partner ($1,495/mo)">Studio Partner ($1,495/mo)</option>
-</optgroup>
-<optgroup label="Other options">
-<option value="Co-Build Option">Co-Build Option (50% down + 8% Deferred Service Fee)</option>
-<option value="Not sure yet">Not sure yet</option>
-</optgroup>
-</select><p class="help" id="fi-tier-help">Track 1: Turnkey Business Stand-Up ($495 Launch Check to $7,950 Turnkey Plus). Track 2: AI Modernization &amp; Remote Office ($495 AI Check to $9,950 Full Modernization). Monthly Retainers: $249/mo Care (default), $749/mo AI Remote Office, or $1,495/mo Studio Partner. Co-Build Option: 50% down + 8% Deferred Service Fee. <a href="./ventures.html#track-1">See full pricing</a>.</p></div>
-<div class="field"><label for="fi-kickoff">Kickoff mode</label><select id="fi-kickoff" name="kickoff_mode" aria-describedby="fi-kickoff-help">
-<option value="">Choose one</option>
-<option>Webcam / Video Call</option>
-<option>Phone Call</option>
-<option>In-Person Site Visit</option>
-</select><p class="help" id="fi-kickoff-help">Kick off by Webcam / Video Call, Phone Call, or In-Person Site Visit in the Texas Hill Country.</p></div>
-<div class="field full"><label for="fi-notes">Notes</label><textarea id="fi-notes" name="notes" rows="4" maxlength="4000"></textarea></div>
-</div>
-</fieldset>
-
-<div class="intake-actions"><button class="btn intake-submit" type="submit" disabled>Send full intake</button></div>
-<p class="intake-privacy">Submitted details are used solely by Rampart Vigilance Publishing LLC to scope your project and respond to your inquiry.</p>
-<noscript><p class="intake-privacy">This form requires JavaScript. To reach us without it, email <a href="mailto:info@rampartvigilancepublishing.com">info@<wbr>rampartvigilancepublishing.com</a> or call <a href="tel:+12104525413">(210) 452-5413</a>.</p></noscript>
-</form>
-</div>
-</div></section>
 
 </main>
 <footer class="site-footer">

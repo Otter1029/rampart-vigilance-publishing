@@ -1,4 +1,4 @@
-/* RVP Venture Studio — interactive storefront trial, 8-service configurator, staged checkout (preview) */
+/* RVP Venture Studio — interactive storefront trial, 8-service configurator, deposit and intake flow */
 .vs-preview-flag{background:#173B2D;color:#F6F2E8;font-size:14px;text-align:center;padding:8px 16px;border-bottom:3px solid #C59B27}
 .vs-preview-flag strong{color:#C59B27}
 .vs-section{scroll-margin-top:12px}
@@ -27,12 +27,12 @@
 .vs-dots i{width:11px;height:11px;border-radius:50%;background:#b9b09a;display:block}
 .vs-url{flex:1;min-width:0;background:#fff;border-radius:999px;padding:4px 12px;font-size:13px;color:#4a5a50;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-tier-pill{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--green);color:#F6F2E8;border-radius:999px;padding:3px 10px;white-space:nowrap}
-.vs-site{--accent:#C59B27;--accent-ink:#173B2D;font-family:var(--sans);color:#1f2a24;background:#fff}
+.vs-site{--accent:#C59B27;--accent-ink:#173B2D;--on-accent:#173B2D;font-family:var(--sans);color:#1f2a24;background:#fff}
 .vs-site *{box-sizing:border-box}
 .vs-site-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 22px;background:#fff;border-bottom:1px solid #eee}
 .vs-site-brand{font-weight:800;font-size:18px;color:var(--accent-ink);min-width:0;overflow-wrap:anywhere}
 .vs-site-links{display:flex;gap:14px;font-size:14px;color:#4a5a50}
-.vs-site-call{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:var(--accent-ink);font-weight:700;border-radius:8px;padding:8px 14px;text-decoration:none;white-space:nowrap}
+.vs-site-call{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:var(--on-accent);font-weight:700;border-radius:8px;padding:8px 14px;text-decoration:none;white-space:nowrap}
 .vs-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:stretch;background:#f7f5ef}
 .vs-hero-copy{padding:34px 26px;display:flex;flex-direction:column;justify-content:center;gap:12px;min-width:0}
 .vs-kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink)}
@@ -41,7 +41,7 @@
 .vs-hero-media{min-height:260px;position:relative}
 .vs-hero-media img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .vs-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
-.vs-btn{display:inline-block;border-radius:8px;padding:9px 14px;font-weight:700;font-size:15px;text-decoration:none;border:2px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;font-family:inherit}
+.vs-btn{display:inline-block;border-radius:8px;padding:9px 14px;font-weight:700;font-size:15px;text-decoration:none;border:2px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;font-family:inherit}
 .vs-btn.ghost{background:transparent;color:var(--accent-ink);border-color:currentColor}
 .vs-trust{display:none;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 22px;background:var(--accent-ink);color:#fff;font-size:14px}
 .vs-trust span{display:inline-flex;gap:6px;align-items:center}
@@ -79,11 +79,11 @@
 .vs-site[data-tier=premium] .vs-site-nav{border-bottom:3px solid var(--accent)}
 .vs-slots{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 .vs-slot{font:inherit;font-size:14px;border:1px solid #cfc7b4;background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer}
-.vs-slot[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.vs-slot[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
 .vs-mini-status{font-size:14px;color:#2f5d3a;min-height:1.2em;margin:6px 0 0}
 .vs-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .vs-badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px;background:#173B2D;color:#F6F2E8}
-.vs-badge.gold{background:var(--accent);color:var(--accent-ink)}
+.vs-badge.gold{background:var(--accent);color:var(--on-accent)}
 .vs-quote{display:grid;gap:8px}
 .vs-quote input,.vs-quote select{font:inherit;padding:8px 10px;border:1px solid #cfc7b4;border-radius:8px;width:100%;min-width:0}
 .vs-mobile-note{display:none;font-size:13px;color:#4a5a50;padding:0 22px 18px}
@@ -135,7 +135,6 @@
 .vs-deposit .vs-amt{font-family:var(--serif);font-size:34px;color:var(--green);margin:0}
 .vs-deposit p{margin:0;font-size:15px}
 .vs-deposit button{margin-top:auto}
-.vs-staged-chip{display:inline-block;align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#F3E3B0;color:#4a3a08;border-radius:999px;padding:2px 9px}
 .vs-fallback{margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .vs-terms{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px}
 .vs-terms h3{margin-top:0}
@@ -151,7 +150,6 @@
 .vs-modal dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0}
 .vs-modal dt{font-weight:700}
 .vs-modal dd{margin:0}
-.vs-staged-badge{display:block;background:#173B2D;color:#F6F2E8;border-left:5px solid var(--gold);padding:10px 12px;border-radius:8px;font-weight:700;font-size:14px;margin:10px 0}
 .vs-modal-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 
 @media(max-width:1000px){
@@ -172,3 +170,9 @@
  .vs-hero-copy{padding-top:22px;padding-bottom:22px}
  .vs-chrome{padding:8px 10px}
 }
+
+.vs-base-note{font-size:13px;font-weight:700;color:#173B2D;margin:4px 0 8px}
+.vs-deposit-notice{background:#F6F2E8;border-left:5px solid #C59B27;border-radius:8px;padding:12px 14px;margin:0 0 16px;color:#173B2D}
+.vs-deposit-notice p{margin:0 0 6px}
+.vs-deposit-notice p:last-child{margin-bottom:0}
+.vs-deposit-notice:focus{outline:3px solid #C59B27;outline-offset:2px}

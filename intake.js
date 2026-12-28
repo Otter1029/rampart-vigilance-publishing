@@ -3,7 +3,7 @@ const INTAKE_ENDPOINT = "https://script.google.com/macros/s/AKfycbxNCvtB_huo8Geh
 /*
  * RVP Venture Studio — 2-tier web intake wiring.
  *
- * Field contract: /workspace/web/entity1-master-intake-apps-script.gs (Entity 1 Master Intake, tab "RVP Venture Studio")
+ * Field contract: Master Intake (tab "RVP Venture Studio")
  *   quick_lead:  name, business_trade (-> business), phone, email,
  *                preferred_kickoff, track_interest (-> track), notes
  *   full_intake: name, email, phone, business_name, entity_status, veteran_owned,
