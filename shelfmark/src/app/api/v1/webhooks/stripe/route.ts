@@ -1,5 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { ingestBillingWebhook, verifyStripeSignature } from "@/lib/billing-webhook";
+import { stripeWebhookSandbox } from "@/lib/stripe-billing";
 import { clearTenantContext } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +33,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Missing event id" }, { status: 400 });
   }
 
+  const sandbox = stripeWebhookSandbox();
   let result: Awaited<ReturnType<typeof ingestBillingWebhook>>;
   try {
-    result = await ingestBillingWebhook(raw, true);
+    result = await ingestBillingWebhook(raw, sandbox);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/invalid input syntax for type uuid/i.test(message)) {
@@ -49,14 +51,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Could not record that billing event." }, { status: 400 });
   }
   if (result.alreadyProcessed) {
-    return Response.json({ ok: true, already_processed: true, sandbox: true, live_charges: false });
+    return Response.json({ ok: true, already_processed: true, sandbox, live_charges: false });
   }
   return Response.json({
     ok: true,
     already_processed: false,
-    sandbox: true,
+    sandbox,
     live_charges: false,
     status: result.status,
   });
 }
-// © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

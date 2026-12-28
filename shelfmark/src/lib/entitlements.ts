@@ -3,7 +3,7 @@ import { sqlOne } from "./db";
 import { json } from "./http";
 import { singleStorePilotOn } from "./pilot";
 
-export type PlanTier = "TRIAL" | "STANDARD" | "PRO" | "PAUSED";
+export type PlanTier = "TRIAL" | "FOUNDER" | "STANDARD" | "PRO" | "PAUSED";
 
 export type StoreEntitlements = {
   storeId: string;
@@ -20,6 +20,7 @@ export type StoreEntitlements = {
 
 export const PLAN_DEFAULTS: Record<PlanTier, { seatLimit: number; whiteLabelEnabled: boolean; customDomainEnabled: boolean }> = {
   TRIAL: { seatLimit: 3, whiteLabelEnabled: false, customDomainEnabled: false },
+  FOUNDER: { seatLimit: 5, whiteLabelEnabled: false, customDomainEnabled: false },
   STANDARD: { seatLimit: 5, whiteLabelEnabled: false, customDomainEnabled: false },
   PRO: { seatLimit: 25, whiteLabelEnabled: true, customDomainEnabled: true },
   PAUSED: { seatLimit: 1, whiteLabelEnabled: false, customDomainEnabled: false },

@@ -106,10 +106,31 @@ export function readPublicHttpUrl(raw: string): URL {
   return url;
 }
 
-export async function assertPublicDestination(raw: string): Promise<URL> {
+export type PublicDestination = {
+  url: URL;
+  address: string;
+  family: number;
+};
+
+export function pinnedLookup(address: string, family: number) {
+  return ((
+    _hostname: string,
+    options: unknown,
+    callback?: (err: NodeJS.ErrnoException | null, address: string, family: number) => void,
+  ) => {
+    const done = (typeof options === "function" ? options : callback) as (
+      err: NodeJS.ErrnoException | null,
+      address: string,
+      family: number,
+    ) => void;
+    done(null, address, family);
+  });
+}
+
+export async function assertPublicDestination(raw: string): Promise<PublicDestination> {
   const url = readPublicHttpUrl(raw);
   const host = bareHostname(url.hostname);
-  let records: Array<{ address: string }>;
+  let records: Array<{ address: string; family: number }>;
   try {
     records = await lookup(host, { all: true });
   } catch {
@@ -121,5 +142,6 @@ export async function assertPublicDestination(raw: string): Promise<URL> {
   if (records.some((record) => isBlockedAddress(record.address))) {
     throw new PreviewExtractError("That website address is not a public site.");
   }
-  return url;
+  const chosen = records[0]!;
+  return { url, address: chosen.address, family: chosen.family || (chosen.address.includes(":") ? 6 : 4) };
 }

@@ -1,9 +1,11 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { assertPublicDestination, PreviewExtractError } from "./preview-ssrf";
+import http from "node:http";
+import https from "node:https";
+import { assertPublicDestination, pinnedLookup, PreviewExtractError, type PublicDestination } from "./preview-ssrf";
 
 const MAX_HTML_BYTES = 512 * 1024;
 const MAX_REDIRECTS = 3;
-const TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 8000;
 
 export type PreviewExtract = {
   store_name: string;
@@ -193,21 +195,25 @@ function contentAllowed(type: string): boolean {
   return value.includes("text/html") || value.includes("application/xhtml") || value.includes("text/plain");
 }
 
-async function readCapped(response: Response): Promise<string> {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
+function headerValue(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? "";
+  return value ?? "";
+}
+
+async function readCapped(stream: NodeJS.ReadableStream & { destroy?: () => void }): Promise<string> {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  while (size < MAX_HTML_BYTES) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value?.byteLength) continue;
+  for await (const value of stream) {
+    const bytes = value instanceof Uint8Array ? value : Buffer.from(String(value));
+    if (!bytes.byteLength) continue;
     const remaining = MAX_HTML_BYTES - size;
-    const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+    if (remaining <= 0) break;
+    const chunk = bytes.byteLength > remaining ? bytes.subarray(0, remaining) : bytes;
     chunks.push(chunk);
     size += chunk.byteLength;
+    if (size >= MAX_HTML_BYTES) break;
   }
-  await reader.cancel().catch(() => undefined);
+  stream.destroy?.();
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) {
@@ -217,50 +223,82 @@ async function readCapped(response: Response): Promise<string> {
   return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
 }
 
+type PinnedResponse = {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  body: http.IncomingMessage;
+};
+
+export function requestPinnedPage(destination: PublicDestination): Promise<PinnedResponse> {
+  const client = destination.url.protocol === "https:" ? https : http;
+  const port = destination.url.port || (destination.url.protocol === "https:" ? "443" : "80");
+  return new Promise((resolve, reject) => {
+    const request = client.request({
+      protocol: destination.url.protocol,
+      hostname: destination.url.hostname,
+      servername: destination.url.hostname,
+      port,
+      path: `${destination.url.pathname}${destination.url.search}`,
+      method: "GET",
+      headers: {
+        Host: destination.url.host,
+        Accept: "text/html,application/xhtml+xml,text/plain;q=0.8",
+        "User-Agent": "CypressBoundPreview/1.0",
+      },
+      lookup: pinnedLookup(destination.address, destination.family) as NonNullable<https.RequestOptions["lookup"]>,
+      timeout: TIMEOUT_MS,
+    }, (response) => {
+      resolve({
+        status: response.statusCode ?? 0,
+        headers: response.headers,
+        body: response,
+      });
+    });
+    request.on("timeout", () => {
+      request.destroy();
+      reject(new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502));
+    });
+    request.on("error", () => {
+      reject(new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502));
+    });
+    request.end();
+  });
+}
+
 export async function extractFromPublicWebsite(rawUrl: string): Promise<PreviewExtract> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    let current = rawUrl;
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-      const url = await assertPublicDestination(current);
-      let response: Response;
-      try {
-        response = await fetch(url, {
-          method: "GET",
-          redirect: "manual",
-          signal: controller.signal,
-          headers: {
-            Accept: "text/html,application/xhtml+xml,text/plain;q=0.8",
-            "User-Agent": "CypressBoundPreview/1.0",
-          },
-        });
-      } catch {
-        throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
-      }
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        if (!location || hop === MAX_REDIRECTS) {
-          throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
-        }
-        current = new URL(location, url).toString();
-        continue;
-      }
-      if (!response.ok) {
-        throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
-      }
-      const type = response.headers.get("content-type") || "";
-      if (!contentAllowed(type)) {
-        throw new PreviewExtractError("That website did not return a readable page.");
-      }
-      const html = await readCapped(response);
-      if (!type && !/^\s*</.test(html)) {
-        throw new PreviewExtractError("That website did not return a readable page.");
-      }
-      return extractBusinessMetadata(html, url.toString());
+  let current = rawUrl;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    const destination = await assertPublicDestination(current);
+    let response: PinnedResponse;
+    try {
+      response = await requestPinnedPage(destination);
+    } catch (error) {
+      if (error instanceof PreviewExtractError) throw error;
+      throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
     }
-    throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
-  } finally {
-    clearTimeout(timer);
+    if (response.status >= 300 && response.status < 400) {
+      response.body.resume();
+      const location = headerValue(response.headers.location);
+      if (!location || hop === MAX_REDIRECTS) {
+        throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
+      }
+      current = new URL(location, destination.url).toString();
+      continue;
+    }
+    if (response.status < 200 || response.status >= 300) {
+      response.body.resume();
+      throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
+    }
+    const type = headerValue(response.headers["content-type"]);
+    if (!contentAllowed(type)) {
+      response.body.resume();
+      throw new PreviewExtractError("That website did not return a readable page.");
+    }
+    const html = await readCapped(response.body);
+    if (!type && !/^\s*</.test(html)) {
+      throw new PreviewExtractError("That website did not return a readable page.");
+    }
+    return extractBusinessMetadata(html, destination.url.toString());
   }
+  throw new PreviewExtractError("That website could not be read. You can still fill in the preview by hand.", 502);
 }

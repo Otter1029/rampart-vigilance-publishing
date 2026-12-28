@@ -49,24 +49,35 @@ export function PlanBillingScreen({
 }) {
   const [tab, setTab] = useState<"billing" | "readiness">("billing");
   const [data, setData] = useState<BillingPayload | null>(null);
+  const [checkoutReady, setCheckoutReady] = useState(false);
   const [billingNote, setBillingNote] = useState("");
 
   useEffect(() => {
     api<BillingPayload>(`/api/v1/staff/billing?${storeQuery}`)
       .then(setData)
       .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load plan and billing."));
+    csrfFetch(`/api/v1/billing/status?${storeQuery}`)
+      .then(async (response) => {
+        if (!response.ok) {
+          setCheckoutReady(false);
+          return;
+        }
+        const status = await response.json().catch(() => ({})) as { configured?: boolean };
+        setCheckoutReady(status.configured === true);
+      })
+      .catch(() => setCheckoutReady(false));
   }, [storeQuery, onError]);
 
   async function startCheckout(interval: "month" | "year") {
     setBillingNote("");
-    const response = await csrfFetch(`/api/v1/staff/billing/checkout?${storeQuery}`, {
+    const response = await csrfFetch(`/api/v1/billing/checkout?${storeQuery}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ interval }),
     });
-    const payload = await response.json().catch(() => ({})) as { error?: string; url?: string };
+    const payload = await response.json().catch(() => ({})) as { error?: string; message?: string; url?: string };
     if (!response.ok || !payload.url) {
-      setBillingNote(payload.error || "Founder checkout is not set up yet.");
+      setBillingNote(payload.message || "Online checkout activates once Stripe keys are connected — no card is charged here.");
       return;
     }
     window.location.assign(payload.url);
@@ -95,11 +106,18 @@ export function PlanBillingScreen({
         <p className="sandbox-banner">{data.sandbox_label}</p>
         <h1>Plan & Billing</h1>
         <p>Founder pricing is $49 a month or $499 a year for early independent bookstores.</p>
-        <p className="muted">Founder checkout opens only after Stripe is set up. If it is not set up, the store stays on its current plan and no card is charged.</p>
+        <p>CypressBound Founder — $49/mo or $499/yr (14-day free trial)</p>
+        {checkoutReady ? null : (
+          <p className="muted">Online checkout activates once Stripe keys are connected — no card is charged here.</p>
+        )}
         {isNativeShell() ? null : (
           <div className="toolbar">
-            <button className="btn" type="button" onClick={() => { void startCheckout("month"); }}>Choose monthly founder plan</button>
-            <button className="btn" type="button" onClick={() => { void startCheckout("year"); }}>Choose yearly founder plan</button>
+            {checkoutReady ? (
+              <>
+                <button className="btn" type="button" onClick={() => { void startCheckout("month"); }}>Monthly</button>
+                <button className="btn" type="button" onClick={() => { void startCheckout("year"); }}>Annual</button>
+              </>
+            ) : null}
             <button className="btn" type="button" onClick={() => { void openPortal(); }}>Open billing portal</button>
           </div>
         )}

@@ -10,6 +10,7 @@ import { clientIp } from "../src/lib/rate-limit";
 import { ensureStoreReady } from "../src/lib/seed";
 import { clearTenantContext } from "../src/lib/tenant-context";
 import PrivacyPage from "../src/app/privacy/page";
+import RefundsPage from "../src/app/refunds/page";
 import TermsPage from "../src/app/terms/page";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -28,20 +29,45 @@ describe("public launch pages and health", () => {
   it("renders terms and privacy for Rampart Vigilance Publishing LLC", () => {
     const terms = renderToStaticMarkup(<TermsPage />);
     const privacy = renderToStaticMarkup(<PrivacyPage />);
-    for (const html of [terms, privacy]) {
+    const refunds = renderToStaticMarkup(<RefundsPage />);
+    for (const html of [terms, privacy, refunds]) {
       expect(html).toContain("Rampart Vigilance Publishing LLC");
       expect(html).toContain("Texas");
       expect(html).toContain("CypressBound");
       expect(html).toContain("info@cypressbound.com");
+      expect(html).toContain("December 27, 2026");
+      expect(html).toContain("TX SOS File #805847716");
+      expect(html).toContain("610 Highway 39, Unit B, Ingram, TX 78025");
+      expect(html).toContain("Registered Agents Inc., 5900 Balcones Dr Ste 100, Austin, TX 78731");
+      expect(html).toContain("(210) 452-5413");
       expect(html).toContain('href="/terms"');
       expect(html).toContain('href="/privacy"');
+      expect(html).toContain('href="/refunds"');
       expect(html).not.toContain("The Printed Page");
-      expect(html).not.toContain("610 Highway 39");
     }
     expect(terms).toContain("Terms of Service");
+    expect(terms).toContain("14-day free trial");
+    expect(terms).toContain("$49/month");
+    expect(terms).toContain("$499/year");
+    expect(terms).toContain("1.5 Subscriptions, billing, and automatic renewal");
+    expect(terms).toContain("1.6 Taxes");
+    expect(terms).toContain("1.8 Customer data ownership");
+    expect(terms).toContain("1.10 Suspension, termination, and account deletion");
+    expect(terms).toContain("1.14 Governing law and venue");
+    expect(terms).toContain("https://cypressbound.com/terms.html");
     expect(privacy).toContain("Privacy Policy");
     expect(privacy).toContain("Only the store owner and managers can open employee records");
     expect(privacy).toContain("profile photo");
+    expect(privacy).toContain("Stripe and Square");
+    expect(privacy).toContain("2.6 Privacy rights");
+    expect(privacy).toContain("TDPSA");
+    expect(privacy).toContain("CCPA");
+    expect(privacy).toContain("2.7 Security, retention, and account deletion");
+    expect(refunds).toContain("3.1 Free trial");
+    expect(refunds).toContain("3.2 Cancel anytime");
+    expect(refunds).toContain("3.3 Refunds");
+    expect(refunds).toContain("3.4 Billing errors");
+    expect(refunds).toContain("https://cypressbound.com/refunds.html");
   });
 
   it("links the legal pages from the front door, sign-in, and sign-up", async () => {
@@ -289,7 +315,10 @@ describe("founder billing and Clover handshake", () => {
       body: JSON.stringify({ interval: "month" }),
     }));
     expect(missing.status).toBe(503);
-    expect(await missing.json()).toMatchObject({ setup_needed: true });
+    expect(await missing.json()).toMatchObject({
+      error: "STRIPE_CHECKOUT_NOT_CONFIGURED",
+      configured: false,
+    });
 
     const { ingestBillingWebhook } = await import("../src/lib/billing-webhook");
     const completed = await ingestBillingWebhook(JSON.stringify({
@@ -302,7 +331,7 @@ describe("founder billing and Clover handshake", () => {
       `select plan_tier, billing_status, stripe_customer_id, stripe_subscription_id from store_subscriptions where store_id = $1`,
       [store!.id],
     )).toMatchObject({
-      plan_tier: "STANDARD",
+      plan_tier: "FOUNDER",
       billing_status: "ACTIVE",
       stripe_customer_id: "cus_live",
       stripe_subscription_id: "sub_live",

@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       storeId: session.storeId,
       interval,
       email: account?.email ?? "",
+      request,
     });
   });
 }

@@ -64,6 +64,67 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
+function unixIso(value: unknown): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  return new Date(value * 1000).toISOString();
+}
+
+function billingIntervalOf(object: Record<string, unknown>): string | null {
+  const metadata = asRecord(object.metadata);
+  if (metadata.billing_interval === "ANNUAL" || metadata.billing_interval === "MONTHLY") {
+    return metadata.billing_interval;
+  }
+  const items = asRecord(object.items);
+  const rows = Array.isArray(items.data) ? items.data : [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    const price = asRecord(item.price);
+    const recurring = asRecord(price.recurring);
+    const plan = asRecord(item.plan);
+    const raw = typeof recurring.interval === "string"
+      ? recurring.interval
+      : typeof plan.interval === "string"
+        ? plan.interval
+        : "";
+    if (raw === "year") return "ANNUAL";
+    if (raw === "month") return "MONTHLY";
+  }
+  return null;
+}
+
+function founderPriceIds(): string[] {
+  return [
+    process.env.STRIPE_PRICE_FOUNDER_MONTHLY?.trim() ?? "",
+    process.env.STRIPE_PRICE_FOUNDER_ANNUAL?.trim() ?? "",
+    process.env.STRIPE_PRICE_FOUNDER_YEARLY?.trim() ?? "",
+  ].filter(Boolean);
+}
+
+function matchesFounder(object: Record<string, unknown>): boolean {
+  const metadata = asRecord(object.metadata);
+  if (metadata.plan_tier === "FOUNDER") return true;
+  const prices = new Set(founderPriceIds());
+  if (!prices.size) return false;
+  const items = asRecord(object.items);
+  const rows = Array.isArray(items.data) ? items.data : [];
+  for (const row of rows) {
+    const item = asRecord(row);
+    const price = item.price;
+    const id = typeof price === "string" ? price : typeof asRecord(price).id === "string" ? String(asRecord(price).id) : "";
+    if (id && prices.has(id)) return true;
+  }
+  return false;
+}
+
+function subscriptionBillingStatus(status: string): string {
+  if (status === "trialing") return "TRIALING";
+  if (status === "active") return "ACTIVE";
+  if (status === "past_due" || status === "unpaid") return "PAST_DUE";
+  if (status === "paused") return "PAUSED";
+  if (status === "canceled" || status === "incomplete_expired") return "CANCELED";
+  return status ? status.toUpperCase() : "ACTIVE";
+}
+
 async function storeIdForEvent(payload: Record<string, unknown>): Promise<string | null> {
   const data = asRecord(payload.data);
   const object = asRecord(data.object);
@@ -173,16 +234,24 @@ async function recordBillingWebhook(
   if (storeId && eventType === "checkout.session.completed") {
     const customer = typeof object.customer === "string" ? object.customer : "";
     const subscription = typeof object.subscription === "string" ? object.subscription : "";
+    const planTier = "FOUNDER";
+    const interval = billingIntervalOf(object);
+    const trialEndsAt = unixIso(object.trial_end);
+    const paymentStatus = typeof object.payment_status === "string" ? object.payment_status : "";
+    const trialActive = Boolean(trialEndsAt && Date.parse(trialEndsAt) > Date.now());
+    const billingStatus = paymentStatus === "no_payment_required" || trialActive ? "TRIALING" : "ACTIVE";
     await sql(
       `update store_subscriptions
           set stripe_customer_id = coalesce(nullif($2, ''), stripe_customer_id),
               stripe_subscription_id = coalesce(nullif($3, ''), stripe_subscription_id),
-              plan_tier = case when plan_tier = 'PRO' then plan_tier else 'STANDARD' end,
-              seat_limit = case when plan_tier = 'PRO' then seat_limit else 5 end,
-              billing_status = 'ACTIVE',
+              plan_tier = $4,
+              seat_limit = 5,
+              billing_interval = coalesce($5, billing_interval),
+              billing_status = $6,
+              trial_ends_at = coalesce($7::timestamptz, trial_ends_at),
               updated_at = now()
         where store_id = $1`,
-      [storeId, customer, subscription],
+      [storeId, customer, subscription, planTier, interval, billingStatus, trialEndsAt],
     );
   }
 
@@ -190,42 +259,52 @@ async function recordBillingWebhook(
     const status = typeof object.status === "string" ? object.status.toLowerCase() : "";
     const customer = typeof object.customer === "string" ? object.customer : "";
     const subscription = typeof object.id === "string" ? object.id : "";
-    const ended = eventType === "customer.subscription.deleted" || status === "canceled" || status === "paused" || status === "unpaid" || status === "incomplete_expired";
-    const pastDue = status === "past_due";
-    if (ended) {
+    const interval = billingIntervalOf(object);
+    const trialEndsAt = unixIso(object.trial_end);
+    if (eventType === "customer.subscription.deleted") {
       await sql(
         `update store_subscriptions
             set plan_tier = 'PAUSED',
-                billing_status = $2,
+                billing_status = 'CANCELED',
                 white_label_enabled = false,
                 custom_domain_enabled = false,
-                stripe_customer_id = coalesce(nullif($3, ''), stripe_customer_id),
-                stripe_subscription_id = coalesce(nullif($4, ''), stripe_subscription_id),
-                updated_at = now()
-          where store_id = $1`,
-        [storeId, status ? status.toUpperCase() : "CANCELED", customer, subscription],
-      );
-    } else if (pastDue) {
-      await sql(
-        `update store_subscriptions
-            set billing_status = 'PAST_DUE',
                 stripe_customer_id = coalesce(nullif($2, ''), stripe_customer_id),
                 stripe_subscription_id = coalesce(nullif($3, ''), stripe_subscription_id),
+                billing_interval = coalesce($4, billing_interval),
+                trial_ends_at = coalesce($5::timestamptz, trial_ends_at),
                 updated_at = now()
           where store_id = $1`,
-        [storeId, customer, subscription],
+        [storeId, customer, subscription, interval, trialEndsAt],
       );
-    } else if (status === "active" || status === "trialing") {
+    } else {
+      const billingStatus = subscriptionBillingStatus(status);
+      const ended = status === "canceled" || status === "paused" || status === "incomplete_expired";
+      const current = await sqlOne<{ plan_tier: string }>(
+        `select plan_tier from store_subscriptions where store_id = $1`,
+        [storeId],
+      );
+      const founder = matchesFounder(object) || current?.plan_tier === "FOUNDER";
+      const nextTier = ended
+        ? "PAUSED"
+        : founder
+          ? "FOUNDER"
+          : current?.plan_tier === "PRO"
+            ? "PRO"
+            : "STANDARD";
       await sql(
         `update store_subscriptions
-            set plan_tier = case when plan_tier = 'PRO' then 'PRO' else 'STANDARD' end,
-                seat_limit = case when plan_tier = 'PRO' then seat_limit else 5 end,
-                billing_status = 'ACTIVE',
-                stripe_customer_id = coalesce(nullif($2, ''), stripe_customer_id),
-                stripe_subscription_id = coalesce(nullif($3, ''), stripe_subscription_id),
+            set plan_tier = $2,
+                seat_limit = case when $2 = 'PRO' then seat_limit when $2 = 'PAUSED' then seat_limit else 5 end,
+                billing_status = $3,
+                billing_interval = coalesce($4, billing_interval),
+                trial_ends_at = coalesce($5::timestamptz, trial_ends_at),
+                white_label_enabled = case when $2 = 'PAUSED' then false else white_label_enabled end,
+                custom_domain_enabled = case when $2 = 'PAUSED' then false else custom_domain_enabled end,
+                stripe_customer_id = coalesce(nullif($6, ''), stripe_customer_id),
+                stripe_subscription_id = coalesce(nullif($7, ''), stripe_subscription_id),
                 updated_at = now()
           where store_id = $1`,
-        [storeId, customer, subscription],
+        [storeId, nextTier, billingStatus, interval, trialEndsAt, customer, subscription],
       );
     }
   }

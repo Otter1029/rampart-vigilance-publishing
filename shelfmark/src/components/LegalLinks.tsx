@@ -4,6 +4,7 @@ export function LegalLinks() {
     <span className="legal-links">
       <a href="/terms">Terms of Service</a>
       <a href="/privacy">Privacy Policy</a>
+      <a href="/refunds">Refunds</a>
     </span>
   );
 }

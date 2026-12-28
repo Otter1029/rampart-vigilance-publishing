@@ -42,10 +42,12 @@ describe("notional demos and preview", () => {
     expect(started).toContain("fulfilled by Rampart Vigilance Publishing LLC");
   });
 
-  it("ships the branded social preview image and the refunds redirect", async () => {
+  it("ships the branded social preview image and a native refunds page", async () => {
     const layout = await readFile(path.join(ROOT, "src/app/layout.tsx"), "utf8");
     const refunds = await readFile(path.join(ROOT, "src/app/refunds/page.tsx"), "utf8");
     expect(layout).toContain('images: ["/images/cypressbound-hero-banner.jpg"]');
-    expect(refunds).toContain('redirect("https://cypressbound.com/refunds")');
+    expect(refunds).toContain("LegalPage");
+    expect(refunds).toContain("3.1 Free trial");
+    expect(refunds).not.toContain("redirect(");
   });
 });

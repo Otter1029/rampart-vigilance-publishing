@@ -1,10 +1,20 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
+import { lookup } from "node:dns/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractBusinessMetadata, extractFromPublicWebsite } from "../src/lib/preview-extract";
-import { PreviewExtractError, isBlockedAddress, readPublicHttpUrl } from "../src/lib/preview-ssrf";
+import { PreviewExtractError, assertPublicDestination, isBlockedAddress, pinnedLookup, readPublicHttpUrl } from "../src/lib/preview-ssrf";
+
+const httpsRequest = vi.hoisted(() => vi.fn());
 
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(async () => [{ address: "8.8.8.8", family: 4 }]),
+}));
+
+vi.mock("node:https", () => ({
+  default: { request: httpsRequest },
+  request: httpsRequest,
 }));
 
 const blocked = [
@@ -94,6 +104,33 @@ describe("preview website extract", () => {
     ]));
   });
 
+  it("pins the verified public address and ignores a later DNS answer", async () => {
+    const destination = await assertPublicDestination("https://example.com/");
+    expect(destination.address).toBe("8.8.8.8");
+    expect(destination.family).toBe(4);
+    const pinned = pinnedLookup(destination.address, destination.family);
+    await new Promise<void>((resolve, reject) => {
+      pinned("rebind.example", {}, (error: NodeJS.ErrnoException | null, address: string, family: number) => {
+        try {
+          expect(error).toBeNull();
+          expect(address).toBe("8.8.8.8");
+          expect(family).toBe(4);
+          resolve();
+        } catch (caught) {
+          reject(caught);
+        }
+      });
+    });
+  });
+
+  it("rejects a hostname when any resolved address is private", async () => {
+    vi.mocked(lookup).mockResolvedValueOnce([
+      { address: "8.8.8.8", family: 4 },
+      { address: "127.0.0.1", family: 4 },
+    ] as never);
+    await expect(assertPublicDestination("https://example.com/")).rejects.toBeInstanceOf(PreviewExtractError);
+  });
+
   it("reads head metadata from an HTML page larger than the extract cap", async () => {
     const html = `<html><head>
       <title>Large Page Books</title>
@@ -103,17 +140,34 @@ describe("preview website extract", () => {
       <meta name="theme-color" content="#173B2D">
     </head><body>${"x".repeat(512 * 1024)}</body></html>`;
     expect(html.length).toBeGreaterThan(512 * 1024);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(html, {
-      status: 200,
-      headers: {
-        "content-type": "text/html; charset=utf-8",
-        "content-length": String(html.length),
-      },
-    })));
+    httpsRequest.mockImplementation((options: {
+      hostname?: string;
+      servername?: string;
+      headers?: { Host?: string };
+      lookup?: (hostname: string, options: unknown, callback: (error: null, address: string, family: number) => void) => void;
+    }, callback: (response: Readable & { statusCode: number; headers: Record<string, string> }) => void) => {
+      expect(options.hostname).toBe("example.com");
+      expect(options.servername).toBe("example.com");
+      expect(options.headers?.Host).toBe("example.com");
+      options.lookup?.("example.com", {}, (_error, address, family) => {
+        expect(address).toBe("8.8.8.8");
+        expect(family).toBe(4);
+      });
+      const request = new EventEmitter() as EventEmitter & { end: () => void; destroy: () => void };
+      request.destroy = () => undefined;
+      request.end = () => {
+        const response = Readable.from([Buffer.from(html)]) as Readable & { statusCode: number; headers: Record<string, string> };
+        response.statusCode = 200;
+        response.headers = { "content-type": "text/html; charset=utf-8" };
+        callback(response);
+      };
+      return request;
+    });
     const extracted = await extractFromPublicWebsite("https://example.com/");
     expect(extracted.store_name).toBe("Large Page Books");
     expect(extracted.tagline).toBe("A wide shop with a long page.");
     expect(extracted.hero_url).toBe("https://cdn.example.com/hero.jpg");
     expect(extracted.theme_color).toBe("#173B2D");
+    expect(httpsRequest).toHaveBeenCalled();
   });
 });
