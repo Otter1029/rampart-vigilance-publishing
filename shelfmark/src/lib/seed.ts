@@ -4,7 +4,7 @@ import { seedMilestone2, seedMilestone2ForFlagship } from "./milestone2-seed";
 import { seedFlagshipChannels } from "./channels";
 import { seedFlagshipBranding, seedStoreBranding } from "./branding";
 import { defaultBuybackRules } from "./buyback-matrix";
-import { ensureOwnerStaffAccount } from "./staff-auth";
+import { ensureFlagshipAaronOwner, ensureOwnerStaffAccount } from "./staff-auth";
 
 const FLAGSHIP_ONBOARDING_STEPS = [
   "store_profile",
@@ -28,6 +28,7 @@ export async function seedIfEmpty(): Promise<void> {
   const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
   if (!store) return;
   await ensureOwnerStaffAccount();
+  await ensureFlagshipAaronOwner();
   await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
   await sql(
     `update stores

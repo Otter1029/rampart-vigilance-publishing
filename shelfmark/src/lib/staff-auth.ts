@@ -212,6 +212,10 @@ export async function ensureOwnerStaffAccount(): Promise<void> {
   await sql(`select app_private.ensure_flagship_owner_staff()`);
 }
 
+export async function ensureFlagshipAaronOwner(): Promise<void> {
+  await sql(`select app_private.ensure_flagship_aaron_owner()`);
+}
+
 export async function readStaffSession(request: Request): Promise<StaffAccount | null> {
   const token = cookieValue(request, STAFF_COOKIE);
   if (!token) return null;
@@ -345,6 +349,10 @@ export async function signOutStaff(request: Request): Promise<Response> {
 
 async function lockAccountEmail(email: string): Promise<void> {
   await sql(`select app_private.staff_lock_email($1)`, [email]);
+}
+
+export async function issueRecoveryResetToken(accountId: string): Promise<string> {
+  return issueAuthToken(accountId, "RESET", 1, null);
 }
 
 async function issueAuthToken(accountId: string, purpose: "RESET" | "INVITE", hours: number, storeId: string | null): Promise<string> {

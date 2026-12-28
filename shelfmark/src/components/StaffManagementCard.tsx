@@ -51,6 +51,13 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
   const [currentPassword, setCurrentPassword] = useState("");
   const [recordsFor, setRecordsFor] = useState("");
   const [titleDraft, setTitleDraft] = useState<Record<string, string>>({});
+  const [recoveryConfigured, setRecoveryConfigured] = useState(false);
+  const [recoveryChoices, setRecoveryChoices] = useState<Array<{ key: string; label: string }>>([]);
+  const [recoveryKeys, setRecoveryKeys] = useState(["", "", ""]);
+  const [recoveryAnswers, setRecoveryAnswers] = useState(["", "", ""]);
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryNotice, setRecoveryNotice] = useState("");
+  const [recoveryError, setRecoveryError] = useState("");
 
   const signedIn = members.find((member) => member.signed_in);
   const passwordAlreadySet = Boolean(signedIn?.password_set);
@@ -65,6 +72,20 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
 
   useEffect(() => {
     let cancelled = false;
+    csrfFetch("/api/auth/recovery-questions")
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({})) as {
+          configured?: boolean;
+          choices?: Array<{ key: string; label: string }>;
+          questions?: Array<{ key: string; label: string }>;
+        };
+        if (!response.ok || cancelled) return;
+        setRecoveryConfigured(Boolean(data.configured));
+        setRecoveryChoices(data.choices ?? []);
+        const keys = (data.questions ?? []).map((question) => question.key);
+        setRecoveryKeys([keys[0] ?? "", keys[1] ?? "", keys[2] ?? ""]);
+      })
+      .catch(() => undefined);
     csrfFetch(`/api/staff?${storeQuery}`)
       .then(async (response) => {
         const data = await response.json().catch(() => ({})) as { members?: Member[]; emailDelivery?: boolean; error?: string };
@@ -265,6 +286,49 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
           await load();
         }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that password."));
       }}>Save password</button>
+      <h3>Recovery questions</h3>
+      <p className="muted">Save two or three questions so you can reset your password if email is unavailable. Answers are stored hashed and are never shown again.</p>
+      {[0, 1, 2].map((index) => (
+        <div className="fields" key={index}>
+          <label className="field span">{index === 2 ? "Third question (optional)" : `Question ${index + 1}`}
+            <select value={recoveryKeys[index] ?? ""} onChange={(event) => setRecoveryKeys((current) => current.map((key, keyIndex) => keyIndex === index ? event.target.value : key))}>
+              <option value="">Choose a question</option>
+              {recoveryChoices.map((choice) => (
+                <option key={choice.key} value={choice.key}>{choice.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field span">Answer
+            <input value={recoveryAnswers[index] ?? ""} onChange={(event) => setRecoveryAnswers((current) => current.map((answer, answerIndex) => answerIndex === index ? event.target.value : answer))} autoComplete="off" />
+          </label>
+        </div>
+      ))}
+      {recoveryConfigured ? (
+        <label className="field span staff-password-field">Current password
+          <input type="password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} autoComplete="current-password" />
+        </label>
+      ) : null}
+      {recoveryError ? <p className="field-error">{recoveryError}</p> : null}
+      {recoveryNotice ? <p className="banner match" role="status">{recoveryNotice}</p> : null}
+      <button className="btn" type="button" onClick={() => {
+        const questions = recoveryKeys
+          .map((key, index) => ({ key, answer: recoveryAnswers[index] ?? "" }))
+          .filter((item) => item.key);
+        setRecoveryError("");
+        setRecoveryNotice("");
+        void csrfFetch("/api/auth/recovery-questions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "save", questions, current_password: recoveryPassword }),
+        }).then(async (response) => {
+          const data = await response.json().catch(() => ({})) as { error?: string };
+          if (!response.ok) throw new Error(data.error || "Could not save those recovery questions.");
+          setRecoveryNotice("Recovery questions saved.");
+          setRecoveryConfigured(true);
+          setRecoveryAnswers(["", "", ""]);
+          setRecoveryPassword("");
+        }).catch((err: unknown) => setRecoveryError(err instanceof Error ? err.message : "Could not save those recovery questions."));
+      }}>Save recovery questions</button>
     </section>
   );
 }
