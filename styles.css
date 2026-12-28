@@ -297,7 +297,7 @@ section.section{padding:80px 0}
  .hero .eyebrow::before{width:16px;margin-right:8px}
 }
 
-/* Author / Manuscript & Publishing Inquiry (Division 3, draft/author-inquiry-intake) */
+/* Author / Manuscript & Publishing Inquiry (Division 3) */
 .author-inquiry{padding:32px;background:var(--white);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:6px;min-width:0;scroll-margin-top:24px}
 .author-inquiry-head{max-width:72ch;margin-bottom:20px}
 .author-inquiry-head h3{margin:0 0 10px;font-size:32px}

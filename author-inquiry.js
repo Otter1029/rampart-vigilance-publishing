@@ -1,4 +1,4 @@
-/* RVP Author / Manuscript & Publishing Inquiry (draft/author-inquiry-intake).
+/* RVP Author / Manuscript & Publishing Inquiry.
  * Posts form_type "rvp_publishing_inquiry" to the Entity 1 Master Intake endpoint.
  * Kept separate from intake.js so the Venture Studio forms are untouched. */
 (function () {
