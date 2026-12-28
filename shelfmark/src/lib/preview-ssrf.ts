@@ -116,13 +116,21 @@ export function pinnedLookup(address: string, family: number) {
   return ((
     _hostname: string,
     options: unknown,
-    callback?: (err: NodeJS.ErrnoException | null, address: string, family: number) => void,
+    callback?: (
+      err: NodeJS.ErrnoException | null,
+      address: string | Array<{ address: string; family: number }>,
+      family?: number,
+    ) => void,
   ) => {
     const done = (typeof options === "function" ? options : callback) as (
       err: NodeJS.ErrnoException | null,
-      address: string,
-      family: number,
+      address: string | Array<{ address: string; family: number }>,
+      family?: number,
     ) => void;
+    if (options && typeof options === "object" && Boolean((options as { all?: boolean }).all)) {
+      done(null, [{ address, family }]);
+      return;
+    }
     done(null, address, family);
   });
 }

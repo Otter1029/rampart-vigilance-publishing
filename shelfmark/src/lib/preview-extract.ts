@@ -243,11 +243,13 @@ export function requestPinnedPage(destination: PublicDestination): Promise<Pinne
       headers: {
         Host: destination.url.host,
         Accept: "text/html,application/xhtml+xml,text/plain;q=0.8",
+        "Accept-Encoding": "identity",
         "User-Agent": "CypressBoundPreview/1.0",
       },
       lookup: pinnedLookup(destination.address, destination.family) as NonNullable<https.RequestOptions["lookup"]>,
+      autoSelectFamily: false,
       timeout: TIMEOUT_MS,
-    }, (response) => {
+    } as https.RequestOptions & { autoSelectFamily: false }, (response) => {
       resolve({
         status: response.statusCode ?? 0,
         headers: response.headers,

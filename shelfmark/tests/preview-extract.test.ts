@@ -104,6 +104,33 @@ describe("preview website extract", () => {
     ]));
   });
 
+  it("returns a pinned address list when lookup is asked for every record", async () => {
+    const pinned = pinnedLookup("8.8.8.8", 4);
+    await new Promise<void>((resolve, reject) => {
+      pinned("example.com", { all: true }, (error: NodeJS.ErrnoException | null, records: Array<{ address: string; family: number }>) => {
+        try {
+          expect(error).toBeNull();
+          expect(records).toEqual([{ address: "8.8.8.8", family: 4 }]);
+          resolve();
+        } catch (caught) {
+          reject(caught);
+        }
+      });
+    });
+    await new Promise<void>((resolve, reject) => {
+      pinned("example.com", {}, (error: NodeJS.ErrnoException | null, address: string, family: number) => {
+        try {
+          expect(error).toBeNull();
+          expect(address).toBe("8.8.8.8");
+          expect(family).toBe(4);
+          resolve();
+        } catch (caught) {
+          reject(caught);
+        }
+      });
+    });
+  });
+
   it("pins the verified public address and ignores a later DNS answer", async () => {
     const destination = await assertPublicDestination("https://example.com/");
     expect(destination.address).toBe("8.8.8.8");
@@ -143,15 +170,17 @@ describe("preview website extract", () => {
     httpsRequest.mockImplementation((options: {
       hostname?: string;
       servername?: string;
-      headers?: { Host?: string };
-      lookup?: (hostname: string, options: unknown, callback: (error: null, address: string, family: number) => void) => void;
+      autoSelectFamily?: boolean;
+      headers?: { Host?: string; "Accept-Encoding"?: string };
+      lookup?: (hostname: string, options: unknown, callback: (error: null, address: string | Array<{ address: string; family: number }>, family?: number) => void) => void;
     }, callback: (response: Readable & { statusCode: number; headers: Record<string, string> }) => void) => {
       expect(options.hostname).toBe("example.com");
       expect(options.servername).toBe("example.com");
       expect(options.headers?.Host).toBe("example.com");
-      options.lookup?.("example.com", {}, (_error, address, family) => {
-        expect(address).toBe("8.8.8.8");
-        expect(family).toBe(4);
+      expect(options.headers?.["Accept-Encoding"]).toBe("identity");
+      expect(options.autoSelectFamily).toBe(false);
+      options.lookup?.("example.com", { all: true }, (_error, records) => {
+        expect(records).toEqual([{ address: "8.8.8.8", family: 4 }]);
       });
       const request = new EventEmitter() as EventEmitter & { end: () => void; destroy: () => void };
       request.destroy = () => undefined;
