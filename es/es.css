@@ -1,0 +1,11 @@
+/* Spanish (/es/) page additions. Uses only the locked Entity 1 palette variables from styles.css. */
+.es-lang{font-weight:700}
+.nav .es-lang[aria-current="page"]{border-bottom-color:var(--gold)}
+.es-consent{display:flex;gap:12px;align-items:flex-start;font-weight:400;color:var(--text)}
+.es-consent input{width:22px;height:22px;margin:3px 0 0;flex-shrink:0;accent-color:var(--green)}
+.es-status{margin-top:16px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--gold);background:var(--tint);border-radius:4px}
+.es-status.is-error{border-left-color:#8A2B1F}
+.es-status a{font-weight:700}
+.es-mode-note{font-size:15px;color:var(--muted)}
+.es-hp{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
+.footer-bottom .es-lang-footer a{font-weight:700}
