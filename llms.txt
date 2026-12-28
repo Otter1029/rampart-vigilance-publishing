@@ -14,10 +14,10 @@
 
 - [CypressBound](https://cypressbound.com): Active cloud-native POS and inventory software for independent new and used bookstores, built and battle-tested inside The Printed Page, covering ISBN scanning, used-book trade-ins, in-store and online payments, gift cards, pricing, reordering, and accounting exports. Locked Founder pricing: $49/month or $499/year.
 - Vigilstone — **Coming Q3 2027**: https://rampartvigilancepublishing.com/vigilstone/ — Vigilstone is software from Rampart Vigilance Publishing LLC built for licensed Private Investigation (PI) agencies, Case Management, and Search & Rescue (SAR) teams. Coming soon, Q3 2027.
-  - Overview: Coming soon, Q3 2027, Vigilstone is planned as an iPhone app from Rampart Vigilance Publishing LLC to help licensed Private Investigation (PI) agencies, Case Management, and Search & Rescue (SAR) teams organize field records and coordinate their work. Each organization is planned to see only its own data. Vigilstone is not yet available and is not an emergency service.
+  - Overview: Coming soon, Q3 2027, Vigilstone is planned as an iPhone (iOS) app and a web app from Rampart Vigilance Publishing LLC, with Android & Desktop apps planned, to help licensed Private Investigation (PI) agencies, Case Management, and Search & Rescue (SAR) teams organize field records and coordinate their work. Each organization is planned to see only its own data. Vigilstone is not yet available and is not an emergency service.
   - Owner: Vigilstone is software from RVP Technologies, owned by Rampart Vigilance Publishing LLC (TX SOS File #805847716).
   - Planned features: field records with a SHA-256 custody trail; team rosters, check-ins, and opt-in team positions on a map.
-  - Availability and limits: version 1 is planned for iPhone. Not yet available.
+  - Availability and limits: version 1 is planned for iPhone (iOS), and a web app is part of the core build. Android and Desktop apps are planned and on the roadmap; they are not yet available. Coming Q3 2027.
   - Proposed pricing tiers — Coming Q3 2027 (proposed, subject to final legal and beta validation; not available to subscribe to today):
     - Individual: $39/month or $390/year
     - Team: $99/month (up to 5 users), then $15 per extra user/month
