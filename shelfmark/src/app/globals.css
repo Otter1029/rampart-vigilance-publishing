@@ -679,6 +679,10 @@ footer {
 .public-store-story { white-space: pre-wrap; line-height: 1.6; }
 .public-store-hours { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .public-store-social { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.public-catalog-search { display: grid; gap: 8px; margin: 8px 0; }
+.public-catalog-search .btn { min-height: 48px; justify-self: start; }
+.public-catalog-results { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.public-catalog-results li { display: grid; gap: 2px; }
 .public-store-back { margin: 0 0 12px; }
 .public-store-back a, .public-store-card a { color: var(--cb-brand-primary); }
 .staff-row { display: grid; gap: 8px; margin: 0 0 14px; }

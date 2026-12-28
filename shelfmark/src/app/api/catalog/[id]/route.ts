@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { assertWritable, withSession } from "@/lib/auth";
+import { assertWritable, canApprove, withSession } from "@/lib/auth";
 import { estimateOnlineNet } from "@/lib/buyback";
 import { sql, sqlOne } from "@/lib/db";
 import { intOrNull, isUuid, json, readJson, text } from "@/lib/http";
@@ -32,6 +32,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     );
     if (!current) return json({ error: "Item not found in this store." }, 404);
     const body = await readJson(request);
+    if ((body.cost_cents !== undefined || body.retail_price_cents !== undefined || body.online_list_price_cents !== undefined) && !canApprove(session.role)) {
+      return json({ error: "Only an owner or manager can change item prices or costs." }, 403);
+    }
 
     if (body.action === "adjust" || body.action === "sold") {
       const delta = body.action === "sold" ? -1 : intOrNull(body.delta) ?? 0;

@@ -51,10 +51,18 @@ export async function takePersistedRateLimit(key: string, limit: number, now = D
   return Number(row?.hit_count ?? limit + 1) <= limit;
 }
 
+function usableIp(value: string | null): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed || trimmed.length > 64) return "";
+  if (!/^[0-9a-fA-F:.]+$/.test(trimmed)) return "";
+  if (!trimmed.includes(".") && !trimmed.includes(":")) return "";
+  return trimmed;
+}
+
 export function clientIp(request: Request): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
+  const realIp = usableIp(request.headers.get("x-real-ip"));
   if (realIp) return realIp;
-  const hops = request.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean) ?? [];
+  const hops = request.headers.get("x-forwarded-for")?.split(",").map((part) => usableIp(part)).filter(Boolean) ?? [];
   const rightmost = hops[hops.length - 1];
   return rightmost || "local";
 }

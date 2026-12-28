@@ -259,8 +259,8 @@ describe("M12 P1 merchant ownership and account deletion", () => {
         body: JSON.stringify({
           idempotency_key: "p1-clover-live-fail",
           subtotal_cents: 1800,
-          tax_cents: 0,
-          tenders: [{ provider: "CLOVER_REST_PAY", amount_cents: 1800 }],
+          tax_cents: 149,
+          tenders: [{ provider: "CLOVER_REST_PAY", amount_cents: 1949 }],
         }),
       }));
       expect(sale.status).toBeGreaterThanOrEqual(400);

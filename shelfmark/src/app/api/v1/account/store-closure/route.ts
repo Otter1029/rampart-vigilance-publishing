@@ -2,6 +2,7 @@
 import { sql, sqlOne, withTransaction } from "@/lib/db";
 import { json } from "@/lib/http";
 import { withStaffStore } from "@/lib/staff-store";
+import { revokeStoreCustomerSessions } from "@/lib/customer-auth";
 import { cancelStoreSubscriptionIfConfigured } from "@/lib/stripe-cancel";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
         [session.storeId, session.userSub],
       );
       await sql(`select app_private.close_store_staff_access($1::uuid)`, [session.storeId]);
+      await revokeStoreCustomerSessions(session.storeId);
       const closed = await sqlOne<{ closed_at: string | null }>(
         `select closed_at::text from stores where id = $1`,
         [session.storeId],

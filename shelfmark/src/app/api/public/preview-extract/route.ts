@@ -2,12 +2,12 @@
 import { readJson, text } from "@/lib/http";
 import { extractFromPublicWebsite } from "@/lib/preview-extract";
 import { PreviewExtractError } from "@/lib/preview-ssrf";
-import { clientIp, takeRateLimit } from "@/lib/rate-limit";
+import { clientIp, takePersistedRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (!takeRateLimit(`preview-extract:${clientIp(request)}`, 12)) {
+  if (!(await takePersistedRateLimit(`preview-extract:${clientIp(request)}`, 12))) {
     return Response.json({ error: "Too many tries. Wait a few minutes and try again." }, { status: 429 });
   }
   const body = await readJson(request);

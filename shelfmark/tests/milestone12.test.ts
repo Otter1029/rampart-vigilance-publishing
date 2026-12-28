@@ -143,8 +143,8 @@ describe("milestone 12 mobile companion, Clover, and staff PINs", () => {
         body: JSON.stringify({
           idempotency_key: "m12-clover-sale",
           subtotal_cents: 1800,
-          tax_cents: 0,
-          tenders: [{ provider: "CLOVER_REST_PAY", amount_cents: 1800 }],
+          tax_cents: 149,
+          tenders: [{ provider: "CLOVER_REST_PAY", amount_cents: 1949 }],
         }),
       }));
       expect(sale.status).toBe(200);
@@ -154,7 +154,7 @@ describe("milestone 12 mobile companion, Clover, and staff PINs", () => {
         new Request(`http://127.0.0.1:43123/api/v1/staff/payments/${saleBody.transactions[0]!.id}/refund?store=the-printed-page-ingram`, {
           method: "POST",
           headers: originHeaders(),
-          body: JSON.stringify({ amount_cents: 1800, idempotency_key: "m12-clover-refund" }),
+          body: JSON.stringify({ amount_cents: 1949, idempotency_key: "m12-clover-refund" }),
         }),
         { params: Promise.resolve({ id: saleBody.transactions[0]!.id }) },
       );

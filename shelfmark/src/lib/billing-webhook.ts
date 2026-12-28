@@ -1,6 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { sql, sqlOne } from "./db";
+import { sql, sqlOne, withTransaction } from "./db";
 
 const TOLERANCE_SECONDS = 300;
 const STORE_ID_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -178,14 +178,18 @@ export async function ingestBillingWebhook(rawBody: string, sandbox: boolean): P
     return { alreadyProcessed: false, status: "FAILED", storeId: null, invalidStoreId: true };
   }
 
-  const existing = await sqlOne<{ id: string }>(
-    `select id from billing_webhook_events where stripe_event_id = $1`,
-    [eventId],
-  );
-  if (existing) return { alreadyProcessed: true, status: "PROCESSED", storeId: null };
-
   try {
-    return await recordBillingWebhook(payload, eventId, eventType, sandbox);
+    return await withTransaction(async () => {
+      const claimed = await sqlOne<{ id: string }>(
+        `insert into billing_webhook_events (stripe_event_id, store_id, event_type, status, payload_summary, processed_at)
+         values ($1, null, $2, 'IGNORED', $3, now())
+         on conflict (stripe_event_id) do nothing
+         returning id`,
+        [eventId, eventType, `${sandbox ? "sandbox " : ""}${summaryOf(payload)}`],
+      );
+      if (!claimed) return { alreadyProcessed: true, status: "PROCESSED" as const, storeId: null };
+      return recordBillingWebhook(payload, eventId, eventType, sandbox);
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/duplicate|unique/i.test(message)) return { alreadyProcessed: true, status: "PROCESSED", storeId: null };
@@ -207,6 +211,24 @@ async function recordBillingWebhook(
   const storeId = await storeIdForEvent(payload);
   const data = asRecord(payload.data);
   const object = asRecord(data.object);
+  const eventCreated = typeof payload.created === "number" && Number.isFinite(payload.created) ? Math.round(payload.created) : null;
+
+  if (storeId && eventCreated) {
+    const current = await sqlOne<{ last_stripe_event_created: string | number | null }>(
+      `select last_stripe_event_created from store_subscriptions where store_id = $1 for update`,
+      [storeId],
+    );
+    const lastCreated = current?.last_stripe_event_created == null ? null : Number(current.last_stripe_event_created);
+    if (lastCreated && eventCreated < lastCreated) {
+      await sql(
+        `update billing_webhook_events
+            set store_id = $2, status = 'IGNORED', processed_at = now()
+          where stripe_event_id = $1`,
+        [eventId, storeId],
+      );
+      return { alreadyProcessed: false, status: "IGNORED", storeId };
+    }
+  }
 
   if (storeId && (eventType === "invoice.paid" || eventType === "invoice.payment_succeeded")) {
     const invoiceId = typeof object.id === "string" ? object.id : eventId;
@@ -231,6 +253,7 @@ async function recordBillingWebhook(
     );
   }
 
+  let checkoutRejected = false;
   if (storeId && eventType === "checkout.session.completed") {
     const customer = typeof object.customer === "string" ? object.customer : "";
     const subscription = typeof object.subscription === "string" ? object.subscription : "";
@@ -239,6 +262,9 @@ async function recordBillingWebhook(
     const trialEndsAt = unixIso(object.trial_end);
     const paymentStatus = typeof object.payment_status === "string" ? object.payment_status : "";
     const trialActive = Boolean(trialEndsAt && Date.parse(trialEndsAt) > Date.now());
+    if (paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
+      checkoutRejected = true;
+    } else {
     const billingStatus = paymentStatus === "no_payment_required" || trialActive ? "TRIALING" : "ACTIVE";
     await sql(
       `update store_subscriptions
@@ -253,6 +279,7 @@ async function recordBillingWebhook(
         where store_id = $1`,
       [storeId, customer, subscription, planTier, interval, billingStatus, trialEndsAt],
     );
+    }
   }
 
   if (storeId && (eventType === "customer.subscription.created" || eventType === "customer.subscription.updated" || eventType === "customer.subscription.deleted")) {
@@ -318,11 +345,22 @@ async function recordBillingWebhook(
     );
   }
 
-  const status = storeId ? "PROCESSED" : "IGNORED";
+  if (storeId && eventCreated && !checkoutRejected) {
+    await sql(
+      `update store_subscriptions
+          set last_stripe_event_created = greatest(coalesce(last_stripe_event_created, 0), $2),
+              updated_at = now()
+        where store_id = $1`,
+      [storeId, eventCreated],
+    );
+  }
+
+  const status = storeId && !checkoutRejected ? "PROCESSED" : "IGNORED";
   await sql(
-    `insert into billing_webhook_events (stripe_event_id, store_id, event_type, status, payload_summary, processed_at)
-     values ($1,$2,$3,$4,$5, now())`,
-    [eventId, storeId, eventType, status, `${sandbox ? "sandbox " : ""}${summaryOf(payload)}`],
+    `update billing_webhook_events
+        set store_id = $2, status = $3, payload_summary = $4, processed_at = now()
+      where stripe_event_id = $1`,
+    [eventId, storeId, status, `${sandbox ? "sandbox " : ""}${summaryOf(payload)}`],
   );
   return { alreadyProcessed: false, status, storeId };
 }

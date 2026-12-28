@@ -114,7 +114,7 @@ export async function verifyCustomerToken(token: string): Promise<CustomerClaims
   if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as CustomerClaims;
-    if (claims.aud !== "cypressbound:customer" || !claims.sub || !claims.store_id || claims.exp <= Math.floor(Date.now() / 1000)) return null;
+    if (claims.aud !== "cypressbound:customer" || !claims.sub || !claims.sid || !claims.store_id || claims.exp <= Math.floor(Date.now() / 1000)) return null;
     return claims;
   } catch {
     return null;
@@ -160,11 +160,21 @@ export async function requireCustomer(request: Request): Promise<CustomerClaims 
   return runWithTenant(
     { userSub: `customer:${claims.sub}`, storeId: claims.store_id, role: "CUSTOMER" },
     async () => {
-      const account = await sqlOne<{ id: string }>(
-        `select id from customer_accounts where store_id = $1 and id = $2 and deleted_at is null`,
-        [claims.store_id, claims.sub],
+      const session = await sqlOne<{ id: string }>(
+        `select t.id
+           from customer_refresh_tokens t
+           join customer_accounts a on a.store_id = t.store_id and a.id = t.account_id
+           join stores s on s.id = t.store_id
+          where t.store_id = $1
+            and t.account_id = $2
+            and t.sid = $3
+            and t.revoked_at is null
+            and t.expires_at > now()
+            and a.deleted_at is null
+            and s.closed_at is null`,
+        [claims.store_id, claims.sub, claims.sid],
       );
-      if (!account) return Response.json({ error: "Sign in to your customer account." }, { status: 401 });
+      if (!session) return Response.json({ error: "Sign in to your customer account." }, { status: 401 });
       return claims;
     },
   );
@@ -179,6 +189,24 @@ export async function withCustomer(
   return runWithTenant(
     { userSub: `customer:${claims.sub}`, storeId: claims.store_id, role: "CUSTOMER" },
     () => handler(claims),
+  );
+}
+
+export async function revokeOtherCustomerSessions(storeId: string, accountId: string, keepSid: string): Promise<void> {
+  await sql(
+    `update customer_refresh_tokens
+        set revoked_at = now()
+      where store_id = $1 and account_id = $2 and sid <> $3 and revoked_at is null`,
+    [storeId, accountId, keepSid],
+  );
+}
+
+export async function revokeStoreCustomerSessions(storeId: string): Promise<void> {
+  await sql(
+    `update customer_refresh_tokens
+        set revoked_at = now()
+      where store_id = $1 and revoked_at is null`,
+    [storeId],
   );
 }
 

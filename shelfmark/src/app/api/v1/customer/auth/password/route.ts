@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sqlOne } from "@/lib/db";
 import { readJson, text } from "@/lib/http";
-import { customerCookie, customerPasswordNeedsRehash, hashPassword, issueCustomerSession, normalizeEmail, verifyPassword, withCustomer } from "@/lib/customer-auth";
+import { customerCookie, customerPasswordNeedsRehash, hashPassword, issueCustomerSession, normalizeEmail, revokeOtherCustomerSessions, verifyPassword, withCustomer } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
 import { clientIp, takePersistedRateLimit } from "@/lib/rate-limit";
 import { ensureStoreReady } from "@/lib/seed";
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
         `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null`,
         [claims.store_id, claims.sub, await hashPassword(password)],
       );
+      await revokeOtherCustomerSessions(claims.store_id, claims.sub, claims.sid);
       return Response.json({ ok: true });
     });
   }

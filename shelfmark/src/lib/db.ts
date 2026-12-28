@@ -31,8 +31,18 @@ async function applyTenantContext(query: (text: string, params?: unknown[]) => P
   await query(`select set_config('app.current_user_sub', $1, true)`, [tenant.userSub]);
   await query(`select set_config('app.current_store_id', $1, true)`, [tenant.storeId ?? ""]);
   await query(`select set_config('app.current_role', $1, true)`, [tenant.role ?? ""]);
+  const configuredRole = process.env.APP_DB_ROLE?.trim() || "cypressbound_app";
+  const production = process.env.NODE_ENV === "production" || published;
+  if (production && configuredRole !== "cypressbound_app") {
+    throw new Error("Restricted database role is not configured.");
+  }
   if (await cypressboundAppRoleExists(query)) {
     await query("set local role cypressbound_app");
+    return;
+  }
+  if (production) {
+    appRoleExists = undefined;
+    throw new Error("Restricted database role is not configured.");
   }
 }
 

@@ -324,7 +324,7 @@ describe("founder billing and Clover handshake", () => {
     const completed = await ingestBillingWebhook(JSON.stringify({
       id: "evt_live_checkout",
       type: "checkout.session.completed",
-      data: { object: { customer: "cus_live", subscription: "sub_live", metadata: { store_id: store!.id } } },
+      data: { object: { customer: "cus_live", subscription: "sub_live", payment_status: "paid", metadata: { store_id: store!.id } } },
     }), true);
     expect(completed.status).toBe("PROCESSED");
     expect(await sqlOne<{ plan_tier: string; billing_status: string; stripe_customer_id: string; stripe_subscription_id: string }>(

@@ -259,7 +259,9 @@ export class CloverRestPayAdapter implements PaymentProviderAdapter {
     );
     if (!claimed?.claimed) return { ok: true, alreadyProcessed: true, eventId: payload.id, status: 200 };
     const objectId = typeof payload.objectId === "string" ? payload.objectId : "";
-    if (objectId) {
+    const eventType = typeof payload.type === "string" ? payload.type.trim().toUpperCase() : "";
+    const captureEvent = eventType === "PAYMENT" || eventType === "PAYMENT.CAPTURED" || eventType === "PAYMENT.SUCCEEDED" || eventType === "PAYMENT_CAPTURED" || eventType === "CAPTURED";
+    if (objectId && captureEvent) {
       await runWithTenant(
         { userSub: target.member_sub, storeId: target.store_id, role: "CLERK" },
         async () => {

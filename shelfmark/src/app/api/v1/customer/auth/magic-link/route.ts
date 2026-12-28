@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!slug) return Response.json({ error: "Choose the store for this sign-in link." }, { status: 400 });
   if (!email.includes("@")) return Response.json({ error: "Enter the email for this store account." }, { status: 400 });
   const store = await sqlOne<{ id: string; display_name: string }>(
-    `select id, display_name from stores where slug = $1`,
+    `select id, display_name from stores where slug = $1 and closed_at is null`,
     [slug],
   );
   if (!store) return Response.json({ error: "That store was not found." }, { status: 404 });
@@ -34,6 +34,7 @@ export async function POST(request: Request) {
   const token = await createMagicLink(store.id, account.id);
   const link = `${staffLinkOrigin()}/s/${encodeURIComponent(slug)}/account?token=${encodeURIComponent(token)}`;
   const resend = process.env.RESEND_API_KEY?.trim() ?? "";
+  const emailDelivery = Boolean(resend);
   if (resend) {
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -55,5 +56,11 @@ export async function POST(request: Request) {
   const preview = devLinksEnabled()
     ? `${new URL(request.url).origin}/s/${slug}/account?token=${encodeURIComponent(token)}`
     : undefined;
-  return Response.json({ ok: true, expires_in: 900, ...(preview ? { devPreviewUrl: preview } : {}) });
+  return Response.json({
+    ok: true,
+    emailDelivery,
+    expires_in: 900,
+    ...(emailDelivery ? {} : { message: "Email sign-in links activate once store email is configured." }),
+    ...(preview ? { devPreviewUrl: preview } : {}),
+  });
 }

@@ -68,15 +68,8 @@ export async function checkoutSale(input: {
   cashTenderedCents?: number;
   changeDueCents?: number;
 }): Promise<{ order_ref: string; transactions: PaymentTx[]; replayed: boolean; receipt: SaleReceipt | null }> {
-  const subtotal = Math.round(input.subtotalCents);
-  const tax = Math.round(input.taxCents);
-  const total = subtotal + tax;
-  if (subtotal < 0 || tax < 0 || total < 1) throw httpError("Checkout total must be at least 1 cent.", 400);
   if (!input.tenders.length) throw httpError("Add at least one tender.", 400);
-  const tenderTotal = input.tenders.reduce((sum, tender) => sum + Math.round(tender.amount_cents), 0);
-  if (tenderTotal !== total) throw httpError("Tender amounts must equal the sale total.", 400);
-
-  return withTransaction(async () => checkoutSaleInTransaction(input, subtotal, tax, total));
+  return withTransaction(async () => checkoutSaleInTransaction(input));
 }
 
 async function checkoutSaleInTransaction(input: {
@@ -91,7 +84,7 @@ async function checkoutSaleInTransaction(input: {
   giftCardSale?: boolean;
   cashTenderedCents?: number;
   changeDueCents?: number;
-}, subtotal: number, tax: number, total: number): Promise<{ order_ref: string; transactions: PaymentTx[]; replayed: boolean; receipt: SaleReceipt | null }> {
+}): Promise<{ order_ref: string; transactions: PaymentTx[]; replayed: boolean; receipt: SaleReceipt | null }> {
   const existing = await sql<PaymentTx>(
     `select id, order_ref, provider, total_cents, platform_fee_cents, status, provider_payment_id, external_auth_code
        from payment_transactions
@@ -104,10 +97,18 @@ async function checkoutSaleInTransaction(input: {
   }
 
   const prepared = await prepareSaleLines(input.storeId, input.items ?? []);
-  if (prepared.length) {
-    const lineTotal = prepared.reduce((sum, line) => sum + line.line_total_cents, 0);
-    if (lineTotal !== subtotal) throw httpError("Cart items must match the sale subtotal.", 400);
+  const subtotal = prepared.length
+    ? prepared.reduce((sum, line) => sum + line.line_total_cents, 0)
+    : Math.round(input.subtotalCents);
+  if (prepared.length && Math.round(input.subtotalCents) !== subtotal) {
+    throw httpError("Cart items must match the sale subtotal.", 400);
   }
+  const store = await sqlOne<{ tax_rate_bps: number }>(`select tax_rate_bps from stores where id = $1`, [input.storeId]);
+  const tax = input.giftCardSale ? 0 : Math.round((subtotal * (store?.tax_rate_bps ?? 0)) / 10000);
+  const total = subtotal + tax;
+  if (subtotal < 0 || tax < 0 || total < 1) throw httpError("Checkout total must be at least 1 cent.", 400);
+  const tenderTotal = input.tenders.reduce((sum, tender) => sum + Math.round(tender.amount_cents), 0);
+  if (tenderTotal !== total) throw httpError("Tender amounts must equal the sale total.", 400);
 
   const orderRef = (input.orderRef || `SALE-${randomUUID().slice(0, 8)}`).slice(0, 80);
   const stripeConfig = await paymentProviderFor(input.storeId, "STRIPE_CONNECT");
@@ -222,7 +223,10 @@ async function checkoutSaleInTransaction(input: {
   }
 
   const cashTendered = Math.max(0, Math.round(input.cashTenderedCents ?? 0));
-  const changeDue = Math.max(0, Math.round(input.changeDueCents ?? 0));
+  const cashApplied = input.tenders
+    .filter((tender) => tender.provider === "CASH")
+    .reduce((sum, tender) => sum + Math.round(tender.amount_cents), 0);
+  const changeDue = cashApplied > 0 ? Math.max(0, cashTendered - cashApplied) : 0;
   await sql(
     `insert into sale_receipts (store_id, order_ref, subtotal_cents, tax_cents, total_cents, cash_tendered_cents, change_due_cents, tenders_json)
      values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
@@ -334,9 +338,34 @@ export async function refundPayment(input: {
     );
     const current = rows[0];
     if (!current) throw httpError("Payment not found.", 404);
+    const prior = await query<{ payment_id: string; amount_cents: number }>(
+      `select payment_id, amount_cents from payment_refund_requests
+        where store_id = $1 and idempotency_key = $2`,
+      [input.storeId, input.idempotencyKey],
+    );
+    if (prior[0]) {
+      if (prior[0].payment_id !== input.paymentId || Number(prior[0].amount_cents) !== amount) {
+        throw httpError("That refund key was already used.", 409);
+      }
+      return {
+        id: current.id,
+        order_ref: current.order_ref,
+        provider: current.provider,
+        total_cents: current.total_cents,
+        platform_fee_cents: current.platform_fee_cents,
+        status: current.status,
+        provider_payment_id: current.provider_payment_id,
+        external_auth_code: current.external_auth_code,
+      };
+    }
     if (current.status === "REFUNDED" || current.status === "VOIDED" || current.status === "FAILED") {
       throw httpError("This payment cannot be refunded.", 409);
     }
+    await query(
+      `insert into payment_refund_requests (store_id, idempotency_key, payment_id, amount_cents)
+       values ($1,$2,$3,$4)`,
+      [input.storeId, input.idempotencyKey, input.paymentId, amount],
+    );
     const nextRefunded = current.refunded_cents + amount;
     if (nextRefunded > current.total_cents) throw httpError("Refund exceeds the captured amount.", 409);
     if (current.provider === "SQUARE" || current.provider === "STRIPE_CONNECT" || current.provider === "EXTERNAL_TERMINAL" || current.provider === "CLOVER_REST_PAY") {

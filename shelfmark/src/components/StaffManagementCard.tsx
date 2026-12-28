@@ -303,11 +303,9 @@ export function StaffManagementCard({ storeQuery, role, onError }: { storeQuery:
           </label>
         </div>
       ))}
-      {recoveryConfigured ? (
-        <label className="field span staff-password-field">Current password
-          <input type="password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} autoComplete="current-password" />
-        </label>
-      ) : null}
+      <label className="field span staff-password-field">Current password to save recovery questions
+        <input type="password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} autoComplete="current-password" />
+      </label>
       {recoveryError ? <p className="field-error">{recoveryError}</p> : null}
       {recoveryNotice ? <p className="banner match" role="status">{recoveryNotice}</p> : null}
       <button className="btn" type="button" onClick={() => {

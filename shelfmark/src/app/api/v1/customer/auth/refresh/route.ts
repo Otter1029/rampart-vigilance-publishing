@@ -15,6 +15,8 @@ export async function POST(request: Request) {
   if (!row || row.revoked_at || Date.parse(row.expires_at) <= Date.now()) {
     return Response.json({ error: "The refresh token is missing or no longer valid." }, { status: 401 });
   }
+  const store = await sqlOne<{ id: string }>(`select id from stores where id = $1 and closed_at is null`, [row.store_id]);
+  if (!store) return Response.json({ error: "The refresh token is missing or no longer valid." }, { status: 401 });
   const rotated = await sqlOne<{ id: string }>(`update customer_refresh_tokens set revoked_at = now() where id = $1 and revoked_at is null returning id`, [row.id]);
   if (!rotated) return Response.json({ error: "The refresh token is missing or no longer valid." }, { status: 401 });
   const session = await issueCustomerSession(row.account_id, row.store_id);

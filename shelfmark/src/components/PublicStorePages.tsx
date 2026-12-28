@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { PublicCatalogSearch } from "@/components/PublicCatalogSearch";
 import { PoweredByPill } from "@/components/m6/PoweredByPill";
 import { StorefrontHero } from "@/components/StorefrontHero";
 import { publicHoursLines, type PublicStoreProfile } from "@/lib/store-profile";
@@ -34,6 +35,7 @@ export function PublicStorefront({
         <a className="btn primary" href={`/s/${profile.slug}/about`}>About this store</a>
         <a className="btn" href={`/s/${profile.slug}/account`}>Reader account</a>
       </div>
+      <PublicCatalogSearch storeSlug={profile.slug} />
       <section className="public-store-card">
         <h2>Visit</h2>
         <p>{profile.address}</p>

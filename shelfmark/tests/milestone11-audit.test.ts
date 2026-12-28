@@ -139,8 +139,8 @@ describe("milestone 11 audit fixes", () => {
         body: JSON.stringify({
           idempotency_key: "m11-audit-cash",
           subtotal_cents: 500,
-          tax_cents: 0,
-          tenders: [{ provider: "CASH", amount_cents: 500 }],
+          tax_cents: 41,
+          tenders: [{ provider: "CASH", amount_cents: 541 }],
         }),
       }));
       expect(sale.status).toBe(200);
@@ -150,7 +150,7 @@ describe("milestone 11 audit fixes", () => {
         new Request(`http://127.0.0.1:43123/api/v1/staff/payments/${saleBody.transactions[0]?.id}/refund?store=the-printed-page-ingram`, {
           method: "POST",
           headers: originHeaders(),
-          body: JSON.stringify({ amount_cents: 500, idempotency_key: "m11-audit-refund" }),
+          body: JSON.stringify({ amount_cents: 541, idempotency_key: "m11-audit-refund" }),
         }),
         { params: Promise.resolve({ id: saleBody.transactions[0]!.id }) },
       );
@@ -196,8 +196,8 @@ describe("milestone 11 audit fixes", () => {
         body: JSON.stringify({
           idempotency_key: "m11-audit-clerk-checkout",
           subtotal_cents: 700,
-          tax_cents: 0,
-          tenders: [{ provider: "CASH", amount_cents: 700 }],
+          tax_cents: 58,
+          tenders: [{ provider: "CASH", amount_cents: 758 }],
         }),
       }));
       const text = await sale.text();
@@ -265,13 +265,13 @@ describe("milestone 11 audit fixes", () => {
       body: JSON.stringify({
         idempotency_key: "m11-audit-stripe-fee",
         subtotal_cents: 2000,
-        tax_cents: 0,
-        tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 2000 }],
+        tax_cents: 165,
+        tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 2165 }],
       }),
     }));
     expect(stripe.status).toBe(200);
     const body = await stripe.json() as { transactions: Array<{ platform_fee_cents: number }> };
-    expect(body.transactions[0]?.platform_fee_cents).toBe(80);
+    expect(body.transactions[0]?.platform_fee_cents).toBe(84);
   });
 
   it("claims Stripe Connect webhooks atomically and updates the payment under tenant RLS", async () => {
@@ -285,8 +285,8 @@ describe("milestone 11 audit fixes", () => {
       body: JSON.stringify({
         idempotency_key: "m11-audit-webhook-sale",
         subtotal_cents: 1500,
-        tax_cents: 0,
-        tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 1500 }],
+        tax_cents: 124,
+        tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 1624 }],
       }),
     }));
     expect(stripe.status).toBe(200);

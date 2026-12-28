@@ -174,18 +174,26 @@ export async function saveSignedInRecovery(request: Request, input: {
     `select question_key from app_private.staff_recovery_keys_for_account($1::uuid)`,
     [account.id],
   );
-  if (existing.length >= 2) {
-    if (!account.password_set) {
-      return Response.json({ error: "Set your password before changing recovery questions." }, { status: 400 });
-    }
-    const storedHash = await sqlOne<{ hash: string | null }>(
-      `select app_private.staff_password_hash_for_verify($1::uuid) as hash`,
-      [account.id],
-    );
-    const matched = await verifyPassword(input.currentPassword, storedHash?.hash ?? null);
-    if (!matched) {
-      return Response.json({ error: "Enter your current password to change recovery questions." }, { status: 400 });
-    }
+  const ip = clientIp(request);
+  const ipOk = await takePersistedRateLimit(`staff-recovery-password-ip:${ip}`, 5, Date.now(), 60 * 60_000);
+  const userOk = await takePersistedRateLimit(`staff-recovery-password-user:${account.id}`, 5, Date.now(), 60 * 60_000);
+  if (!ipOk || !userOk) {
+    return Response.json({ error: "Too many password tries. Wait a bit and try again." }, { status: 429 });
+  }
+  if (!account.password_set) {
+    return Response.json({ error: "Set your password before saving recovery questions." }, { status: 400 });
+  }
+  const storedHash = await sqlOne<{ hash: string | null }>(
+    `select app_private.staff_password_hash_for_verify($1::uuid) as hash`,
+    [account.id],
+  );
+  const matched = await verifyPassword(input.currentPassword, storedHash?.hash ?? null);
+  if (!matched) {
+    return Response.json({
+      error: existing.length >= 2
+        ? "Enter your current password to change recovery questions."
+        : "Enter your current password to save recovery questions.",
+    }, { status: 400 });
   }
   if (input.questions.length < 2 || input.questions.length > 3) {
     return Response.json({ error: "Choose two or three recovery questions." }, { status: 400 });

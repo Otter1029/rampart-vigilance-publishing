@@ -145,10 +145,12 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ email, store_slug: storeSlug }),
           }).then(async (response) => {
-            const data = await response.json() as { devPreviewUrl?: string; error?: string };
+            const data = await response.json() as { devPreviewUrl?: string; error?: string; emailDelivery?: boolean; message?: string };
             if (!response.ok) throw new Error(data.error || "Could not send the sign-in link.");
             setPreview(data.devPreviewUrl || "");
-            setNotice("Check your email for a 15-minute sign-in link.");
+            setNotice(data.emailDelivery === false
+              ? (data.message || "Email sign-in links activate once store email is configured.")
+              : "Check your email for a 15-minute sign-in link.");
           }).catch((error: unknown) => setNotice(error instanceof Error ? error.message : "Could not send the link."));
         }}>Email me a sign-in link</button>
         {preview ? <p><a href={preview}>Open sandbox sign-in link</a></p> : null}

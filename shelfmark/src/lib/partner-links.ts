@@ -1,7 +1,6 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "./db";
 import { normalizePartnerUrl } from "./partner-url";
-import { runWithTenant } from "./tenant-context";
 
 export { normalizePartnerUrl };
 
@@ -63,10 +62,14 @@ export function publicPartnerLinks(settings: WholesaleSettings) {
 }
 
 export async function loadPublicPartnerLinks(storeId: string) {
-  return runWithTenant(
-    { userSub: `public-partner:${storeId}`, storeId, role: "PUBLIC" },
-    async () => publicPartnerLinks(await loadWholesaleSettings(storeId)),
+  const row = await sqlOne<{ bookshop_org_url: string | null; libro_fm_url: string | null }>(
+    `select bookshop_org_url, libro_fm_url from app_private.public_partner_links($1::uuid)`,
+    [storeId],
   );
+  return {
+    bookshopOrgUrl: row?.bookshop_org_url ?? null,
+    libroFmUrl: row?.libro_fm_url ?? null,
+  };
 }
 
 export async function searchOutOfStock(storeId: string, query: string) {

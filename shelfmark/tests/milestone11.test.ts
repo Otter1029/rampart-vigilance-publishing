@@ -260,13 +260,13 @@ describe("milestone 11 payments, gift cards, and accounting", () => {
         idempotency_key: "m11-stripe-1",
         order_ref: "SALE-STRIPE-1",
         subtotal_cents: 2000,
-        tax_cents: 0,
-        tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 2000 }],
+        tax_cents: 165,
+        tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 2165 }],
       }),
     }));
     expect(stripe.status).toBe(200);
     const stripeBody = await stripe.json() as { transactions: Array<{ platform_fee_cents: number; provider_payment_id: string }> };
-    expect(stripeBody.transactions[0]?.platform_fee_cents).toBe(80);
+    expect(stripeBody.transactions[0]?.platform_fee_cents).toBe(84);
     expect(stripeBody.transactions[0]?.provider_payment_id).toContain("sandbox");
 
     const square = await checkout(new Request("http://127.0.0.1:43123/api/v1/staff/payments/checkout?store=the-printed-page-ingram", {

@@ -74,6 +74,7 @@ describe("staff recovery questions", () => {
       headers: headers({ cookie }),
       body: JSON.stringify({
         action: "save",
+        current_password: "printed-page-owner",
         questions: [
           { key: "birth_city", answer: "  Ingram " },
           { key: "first_pet", answer: "Scout" },
@@ -179,7 +180,20 @@ describe("staff recovery questions", () => {
         ],
       }),
     }));
-    expect(first.status).toBe(200);
+    expect(first.status).toBe(400);
+    const initial = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
+      method: "POST",
+      headers: headers({ cookie }),
+      body: JSON.stringify({
+        action: "save",
+        current_password: "printed-page-owner",
+        questions: [
+          { key: "first_school", answer: "Ingram" },
+          { key: "favorite_book", answer: "Charlotte" },
+        ],
+      }),
+    }));
+    expect(initial.status).toBe(200);
     const denied = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
       method: "POST",
       headers: headers({ cookie }),
