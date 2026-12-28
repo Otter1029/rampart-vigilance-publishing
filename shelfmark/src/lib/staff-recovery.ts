@@ -1,7 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { createHmac } from "node:crypto";
 import { sql, sqlOne } from "./db";
 import { clientIp, takePersistedRateLimit } from "./rate-limit";
 import { singleStorePilotOn } from "./pilot";
+import { deriveSigningKey } from "./secrets";
 import {
   consumePasswordToken,
   ensureOwnerStaffAccount,
@@ -26,7 +28,6 @@ export const RECOVERY_QUESTIONS = [
 export type RecoveryQuestionKey = (typeof RECOVERY_QUESTIONS)[number]["key"];
 
 const QUESTION_LABEL = new Map(RECOVERY_QUESTIONS.map((item) => [item.key, item.label]));
-const LOOKUP_NONE = "If that email has recovery questions, they will appear here. If not, use the email reset link or ask your store owner.";
 const VERIFY_FAIL = "Those answers did not match.";
 const DUMMY_HASH = "scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
@@ -70,6 +71,23 @@ async function recoveryAllowed(userSub: string): Promise<boolean> {
   return (await membershipCount(userSub)) <= 1;
 }
 
+function decoyRecoveryQuestions(email: string): Array<{ key: string; label: string }> {
+  const secret = deriveSigningKey("cypressbound:staff-recovery-decoy:v1");
+  const digest = createHmac("sha256", secret).update(email).digest();
+  const first = digest[0]! % RECOVERY_QUESTIONS.length;
+  let second = digest[1]! % (RECOVERY_QUESTIONS.length - 1);
+  if (second >= first) second += 1;
+  return [RECOVERY_QUESTIONS[first]!, RECOVERY_QUESTIONS[second]!].map((item) => ({ key: item.key, label: item.label }));
+}
+
+function recoveryLookupResponse(questions: Array<{ key: string; label: string }>): Response {
+  return Response.json({
+    ok: true,
+    configured: true,
+    questions,
+  }, { headers: { "cache-control": "private, no-store" } });
+}
+
 export async function loadRecoveryQuestions(request: Request, emailRaw: string): Promise<Response> {
   const email = normalizeEmail(emailRaw);
   const ip = clientIp(request);
@@ -81,20 +99,16 @@ export async function loadRecoveryQuestions(request: Request, emailRaw: string):
   await ensureOwnerStaffAccount();
   const account = email ? await accountByEmail(email) : null;
   if (!account || account.status !== "ACTIVE" || !(await recoveryAllowed(account.user_sub))) {
-    return Response.json({ ok: true, configured: false, message: LOOKUP_NONE }, { headers: { "cache-control": "private, no-store" } });
+    return recoveryLookupResponse(decoyRecoveryQuestions(email || "blank"));
   }
   const rows = await sql<{ slot_no: number; question_key: string }>(
     `select slot_no, question_key from app_private.staff_recovery_question_keys($1)`,
     [email],
   );
   if (rows.length < 2) {
-    return Response.json({ ok: true, configured: false, message: LOOKUP_NONE }, { headers: { "cache-control": "private, no-store" } });
+    return recoveryLookupResponse(decoyRecoveryQuestions(email));
   }
-  return Response.json({
-    ok: true,
-    configured: true,
-    questions: rows.map((row) => ({ key: row.question_key, label: recoveryQuestionLabel(row.question_key) })),
-  }, { headers: { "cache-control": "private, no-store" } });
+  return recoveryLookupResponse(rows.map((row) => ({ key: row.question_key, label: recoveryQuestionLabel(row.question_key) })));
 }
 
 export async function resetPasswordWithRecovery(request: Request, input: {

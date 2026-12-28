@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { sql, sqlOne } from "./db";
+import { sql, sqlOne, sqlPrivileged } from "./db";
 import { type ChannelKind } from "./channel-kinds";
 
 export { CHANNEL_KINDS, CHANNEL_LABELS, isChannelKind, type ChannelKind } from "./channel-kinds";
@@ -50,13 +50,13 @@ export async function listPublicChannelsBySlug(storeSlug: string): Promise<Store
 }
 
 export async function seedFlagshipChannels(storeId: string): Promise<void> {
-  await sql(
+  await sqlPrivileged(
     `insert into store_channels (store_id, kind, label, url, is_public, is_enabled, sort_order)
      select $1, 'WEBSITE', 'Website', 'https://www.theprintedpage-ingram.com/', true, true, 1
       where not exists (select 1 from store_channels where store_id = $1 and kind = 'WEBSITE')`,
     [storeId],
   );
-  await sql(
+  await sqlPrivileged(
     `insert into store_channels (store_id, kind, label, url, is_public, is_enabled, sort_order)
      select $1, 'FACEBOOK', 'Facebook', 'https://www.facebook.com/profile.php?id=61575443351931', true, true, 2
       where not exists (select 1 from store_channels where store_id = $1 and kind = 'FACEBOOK')`,

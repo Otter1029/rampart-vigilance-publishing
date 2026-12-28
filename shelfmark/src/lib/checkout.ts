@@ -21,6 +21,7 @@ export type CheckoutItem = {
   qty?: number;
   title?: string;
   unit_price_cents?: number;
+  gift_card?: boolean;
 };
 
 export type SaleReceipt = {
@@ -96,15 +97,16 @@ async function checkoutSaleInTransaction(input: {
     return { order_ref: existing[0]!.order_ref, transactions: existing, replayed: true, receipt: await loadSaleReceipt(input.storeId, existing[0]!.order_ref) };
   }
 
-  const prepared = await prepareSaleLines(input.storeId, input.items ?? []);
-  const subtotal = prepared.length
-    ? prepared.reduce((sum, line) => sum + line.line_total_cents, 0)
-    : Math.round(input.subtotalCents);
-  if (prepared.length && Math.round(input.subtotalCents) !== subtotal) {
+  const prepared = await prepareSaleLines(input.storeId, input.items ?? [], input.giftCardSale === true);
+  if (!prepared.length) throw httpError("Add at least one item.", 400);
+  const subtotal = prepared.reduce((sum, line) => sum + line.line_total_cents, 0);
+  if (Math.round(input.subtotalCents) !== subtotal) {
     throw httpError("Cart items must match the sale subtotal.", 400);
   }
   const store = await sqlOne<{ tax_rate_bps: number }>(`select tax_rate_bps from stores where id = $1`, [input.storeId]);
-  const tax = input.giftCardSale ? 0 : Math.round((subtotal * (store?.tax_rate_bps ?? 0)) / 10000);
+  const taxable = prepared.filter((line) => !line.giftCard).reduce((sum, line) => sum + line.line_total_cents, 0);
+  const tax = Math.round((taxable * (store?.tax_rate_bps ?? 0)) / 10000);
+  const giftCardOnly = prepared.every((line) => line.giftCard);
   const total = subtotal + tax;
   if (subtotal < 0 || tax < 0 || total < 1) throw httpError("Checkout total must be at least 1 cent.", 400);
   const tenderTotal = input.tenders.reduce((sum, tender) => sum + Math.round(tender.amount_cents), 0);
@@ -167,7 +169,7 @@ async function checkoutSaleInTransaction(input: {
        returning id, order_ref, provider, total_cents, platform_fee_cents, status, provider_payment_id, external_auth_code`,
       [
         input.storeId,
-        input.giftCardSale ? `GC-${orderRef}` : orderRef,
+        giftCardOnly ? `GC-${orderRef}` : orderRef,
         key,
         tender.provider,
         providerPaymentId,
@@ -202,9 +204,9 @@ async function checkoutSaleInTransaction(input: {
   }
 
   const savedRef = created[0]?.order_ref ?? orderRef;
-  if (!input.giftCardSale) {
+  if (!giftCardOnly) {
     for (const line of prepared) {
-      if (!line.catalog_item_id) continue;
+      if (!line.catalog_item_id || line.giftCard) continue;
       const next = await adjustQuantity(input.storeId, line.catalog_item_id, -line.qty);
       if (next === null) throw httpError("Not enough stock for that checkout item.", 409);
       await sql(
@@ -252,24 +254,41 @@ async function checkoutSaleInTransaction(input: {
   return { order_ref: savedRef, transactions: created, replayed: false, receipt: await loadSaleReceipt(input.storeId, savedRef) };
 }
 
-async function prepareSaleLines(storeId: string, items: CheckoutItem[]) {
-  const lines: Array<{ catalog_item_id: string | null; title: string; sku: string | null; qty: number; unit_price_cents: number; line_total_cents: number }> = [];
+async function prepareSaleLines(storeId: string, items: CheckoutItem[], giftCardSale: boolean) {
+  const lines: Array<{ catalog_item_id: string | null; title: string; sku: string | null; qty: number; unit_price_cents: number; line_total_cents: number; giftCard: boolean }> = [];
   for (const item of items) {
     const qty = Math.max(1, Math.round(item.qty ?? 1));
     if (item.catalog_item_id) {
-      const row = await sqlOne<{ id: string; title: string; sku: string; qty_on_hand: number; retail_price_cents: number | null }>(
-        `select id, title, sku, qty_on_hand, retail_price_cents from catalog_items where store_id = $1 and id = $2 and archived_at is null for update`,
+      const row = await sqlOne<{ id: string; title: string; sku: string; qty_on_hand: number; retail_price_cents: number | null; item_type: string }>(
+        `select id, title, sku, qty_on_hand, retail_price_cents, item_type from catalog_items where store_id = $1 and id = $2 and archived_at is null for update`,
         [storeId, item.catalog_item_id],
       );
       if (!row) throw httpError("That checkout item is not in this store.", 404);
       if (row.qty_on_hand < qty) throw httpError("Not enough stock for that checkout item.", 409);
       const unit = row.retail_price_cents ?? Math.max(0, Math.round(item.unit_price_cents ?? 0));
-      lines.push({ catalog_item_id: row.id, title: row.title, sku: row.sku, qty, unit_price_cents: unit, line_total_cents: unit * qty });
+      const catalogBook = row.item_type === "book_new" || row.item_type === "book_used";
+      lines.push({
+        catalog_item_id: row.id,
+        title: row.title,
+        sku: row.sku,
+        qty,
+        unit_price_cents: unit,
+        line_total_cents: unit * qty,
+        giftCard: !catalogBook && item.gift_card === true,
+      });
       continue;
     }
     const title = (item.title || "Misc item").slice(0, 180);
     const unit = Math.max(0, Math.round(item.unit_price_cents ?? 0));
-    lines.push({ catalog_item_id: null, title, sku: null, qty, unit_price_cents: unit, line_total_cents: unit * qty });
+    lines.push({
+      catalog_item_id: null,
+      title,
+      sku: null,
+      qty,
+      unit_price_cents: unit,
+      line_total_cents: unit * qty,
+      giftCard: item.gift_card === true || giftCardSale,
+    });
   }
   return lines;
 }

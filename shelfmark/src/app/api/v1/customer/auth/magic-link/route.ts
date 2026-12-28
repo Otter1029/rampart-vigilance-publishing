@@ -4,6 +4,7 @@ import { readJson, text } from "@/lib/http";
 import { createMagicLink, devLinksEnabled, normalizeEmail } from "@/lib/customer-auth";
 import { clientIp, takePersistedRateLimit } from "@/lib/rate-limit";
 import { ensureStoreReady } from "@/lib/seed";
+import { runWithTenant } from "@/lib/tenant-context";
 import { staffLinkOrigin } from "@/lib/staff-origin";
 
 export const dynamic = "force-dynamic";
@@ -19,19 +20,23 @@ export async function POST(request: Request) {
   if (!slug) return Response.json({ error: "Choose the store for this sign-in link." }, { status: 400 });
   if (!email.includes("@")) return Response.json({ error: "Enter the email for this store account." }, { status: 400 });
   const store = await sqlOne<{ id: string; display_name: string }>(
-    `select id, display_name from stores where slug = $1 and closed_at is null`,
+    `select id, display_name from app_private.open_store_by_slug($1)`,
     [slug],
   );
   if (!store) return Response.json({ error: "That store was not found." }, { status: 404 });
-  const account = await sqlOne<{ id: string }>(
-    `insert into customer_accounts (store_id, email_normalized)
-     values ($1,$2)
-     on conflict (store_id, email_normalized) do update set updated_at = now()
-     returning id`,
-    [store.id, email],
-  );
-  if (!account) return Response.json({ error: "Could not start sign-in." }, { status: 500 });
-  const token = await createMagicLink(store.id, account.id);
+  const started = await runWithTenant({ userSub: "", storeId: store.id, role: null }, async () => {
+    const account = await sqlOne<{ id: string }>(
+      `insert into customer_accounts (store_id, email_normalized)
+       values ($1,$2)
+       on conflict (store_id, email_normalized) do update set updated_at = now()
+       returning id`,
+      [store.id, email],
+    );
+    if (!account) return null;
+    return createMagicLink(store.id, account.id);
+  });
+  if (!started) return Response.json({ error: "Could not start sign-in." }, { status: 500 });
+  const token = started;
   const link = `${staffLinkOrigin()}/s/${encodeURIComponent(slug)}/account?token=${encodeURIComponent(token)}`;
   const resend = process.env.RESEND_API_KEY?.trim() ?? "";
   const emailDelivery = Boolean(resend);

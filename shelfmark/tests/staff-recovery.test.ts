@@ -122,9 +122,9 @@ describe("staff recovery questions", () => {
       headers: headers(),
       body: JSON.stringify({ email: "nobody@example.com" }),
     }));
-    const unknownBody = await unknown.json() as { configured: boolean; message: string };
-    expect(unknownBody.configured).toBe(false);
-    expect(unknownBody.message).toMatch(/recovery questions/i);
+    const unknownBody = await unknown.json() as { configured: boolean; questions: Array<{ label: string }> };
+    expect(unknownBody.configured).toBe(true);
+    expect(unknownBody.questions).toHaveLength(2);
 
     const { POST: reset } = await import("../src/app/api/auth/recovery-reset/route");
     const wrong = await reset(new Request("http://127.0.0.1:43123/api/auth/recovery-reset", {

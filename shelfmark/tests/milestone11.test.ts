@@ -245,6 +245,7 @@ describe("milestone 11 payments, gift cards, and accounting", () => {
         order_ref: "SALE-SPLIT-1",
         subtotal_cents: 1800,
         tax_cents: 149,
+        items: [{ title: "Counter sale", qty: 1, unit_price_cents: 1800 }],
         tenders: [
           { provider: "GIFT_CARD", amount_cents: 1000, gift_card_code: giftCode },
           { provider: "EXTERNAL_TERMINAL", amount_cents: 949, external_auth_code: "AUTH99" },
@@ -261,6 +262,7 @@ describe("milestone 11 payments, gift cards, and accounting", () => {
         order_ref: "SALE-STRIPE-1",
         subtotal_cents: 2000,
         tax_cents: 165,
+        items: [{ title: "Counter sale", qty: 1, unit_price_cents: 2000 }],
         tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 2165 }],
       }),
     }));
@@ -277,6 +279,7 @@ describe("milestone 11 payments, gift cards, and accounting", () => {
         order_ref: "SALE-SQUARE-1",
         subtotal_cents: 1200,
         tax_cents: 99,
+        items: [{ title: "Counter sale", qty: 1, unit_price_cents: 1200 }],
         tenders: [{ provider: "SQUARE", amount_cents: 1299 }],
       }),
     }));

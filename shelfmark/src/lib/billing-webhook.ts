@@ -122,7 +122,7 @@ function subscriptionBillingStatus(status: string): string {
   if (status === "past_due" || status === "unpaid") return "PAST_DUE";
   if (status === "paused") return "PAUSED";
   if (status === "canceled" || status === "incomplete_expired") return "CANCELED";
-  return status ? status.toUpperCase() : "ACTIVE";
+  return "PAUSED";
 }
 
 async function storeIdForEvent(payload: Record<string, unknown>): Promise<string | null> {
@@ -132,7 +132,7 @@ async function storeIdForEvent(payload: Record<string, unknown>): Promise<string
   const storeId = typeof metadata.store_id === "string" ? metadata.store_id : "";
   if (storeId) {
     if (!STORE_ID_UUID.test(storeId)) return null;
-    const row = await sqlOne<{ id: string }>(`select id from stores where id = $1`, [storeId]);
+    const row = await sqlOne<{ id: string }>(`select app_private.billing_store_exists($1::uuid) as id`, [storeId]);
     if (row) return row.id;
   }
   const customer = typeof object.customer === "string" ? object.customer : "";

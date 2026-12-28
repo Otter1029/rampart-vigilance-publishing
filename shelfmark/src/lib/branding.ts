@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { sql, sqlOne } from "./db";
+import { sql, sqlOne, sqlOnePrivileged, sqlPrivileged } from "./db";
 import { evaluateThemeContrast, isHexColor } from "./theme-contrast";
 
 export type StoreBranding = {
@@ -71,9 +71,9 @@ export async function seedStoreBranding(
 }
 
 export async function seedFlagshipBranding(storeId: string): Promise<void> {
-  const existing = await sqlOne<{ store_id: string }>(`select store_id from store_branding where store_id = $1`, [storeId]);
+  const existing = await sqlOnePrivileged<{ store_id: string }>(`select store_id from store_branding where store_id = $1`, [storeId]);
   if (existing) return;
-  await sql(
+  await sqlPrivileged(
     `insert into store_branding (
        store_id, display_name, tagline, primary_hex, accent_hex, surface_hex, ink_hex,
        white_label_tier, hide_powered_by, receipt_footer

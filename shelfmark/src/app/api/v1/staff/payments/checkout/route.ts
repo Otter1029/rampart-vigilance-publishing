@@ -2,7 +2,7 @@
 import { checkoutSale, type CheckoutTender } from "@/lib/checkout";
 import { isUuid, json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
-import { errorStatus, requireCounterStaff } from "@/lib/staff-roles";
+import { errorStatus, requireCounterStaff, requireOwnerOrManager } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,17 @@ export async function POST(request: Request) {
     if (blocked) return blocked;
     const body = await readJson(request);
     const tenders = Array.isArray(body.tenders) ? body.tenders as CheckoutTender[] : [];
-    const items = Array.isArray(body.items) ? body.items as Array<{ catalog_item_id?: string; qty?: number; title?: string; unit_price_cents?: number }> : [];
+    const items = Array.isArray(body.items)
+      ? (body.items as Array<{ catalog_item_id?: string; qty?: number; title?: string; unit_price_cents?: number; gift_card?: boolean }>).map((item) => ({
+        ...item,
+        gift_card: item.gift_card === true,
+      }))
+      : [];
+    if (!items.length) return json({ error: "Add at least one item." }, 400);
+    if (items.some((item) => !item.catalog_item_id)) {
+      const blockedCustom = requireOwnerOrManager(session);
+      if (blockedCustom) return json({ error: "Only an owner or manager can sell a custom item." }, 403);
+    }
     const invalid = invalidCheckoutUuid(items, body.tenders);
     if (invalid) return json({ error: invalid, code: "INVALID_UUID" }, 400);
     try {

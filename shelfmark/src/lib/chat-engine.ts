@@ -9,6 +9,7 @@ import { BRAND } from "./brand";
 import { hashPublicKey } from "./contact";
 import { allocateCode, yymm } from "./inventory";
 import { deriveSigningKey } from "./secrets";
+import { currentTenant, runWithTenant } from "./tenant-context";
 
 export type ChatSession = {
   sid: string;
@@ -59,11 +60,8 @@ export function requestOrigin(request: Request): string | null {
 export async function authorizePublicKey(storeSlug: string, key: string, origin: string | null) {
   if (!key || !origin) return null;
   const row = await sqlOne<{ id: string; store_id: string; allowed_origins: string[]; slug: string }>(
-    `select k.id, k.store_id, k.allowed_origins, s.slug
-     from store_public_keys k
-     join stores s on s.id = k.store_id
-     where k.key_hash = $1 and k.is_active = true and k.revoked_at is null and s.slug = $2`,
-    [hashPublicKey(key), storeSlug],
+    `select id, store_id, allowed_origins, slug from app_private.public_widget_key($1, $2)`,
+    [storeSlug, hashPublicKey(key)],
   );
   if (!row) return null;
   if (!widgetOriginAllowed(origin, row.allowed_origins)) return null;
@@ -105,6 +103,17 @@ export function llmEnabled(): boolean {
 }
 
 export async function publicConfig(storeId: string) {
+  const tenant = currentTenant();
+  if (tenant?.storeId !== storeId) {
+    return runWithTenant(
+      { userSub: tenant?.userSub ?? "", storeId, role: tenant?.role ?? null },
+      () => loadPublicConfig(storeId),
+    );
+  }
+  return loadPublicConfig(storeId);
+}
+
+async function loadPublicConfig(storeId: string) {
   const profile = await sqlOne<{
     display_name: string;
     address: string;

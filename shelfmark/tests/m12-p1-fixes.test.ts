@@ -260,6 +260,7 @@ describe("M12 P1 merchant ownership and account deletion", () => {
           idempotency_key: "p1-clover-live-fail",
           subtotal_cents: 1800,
           tax_cents: 149,
+          items: [{ title: "Counter sale", qty: 1, unit_price_cents: 1800 }],
           tenders: [{ provider: "CLOVER_REST_PAY", amount_cents: 1949 }],
         }),
       }));

@@ -329,6 +329,11 @@ export function CustomerAccount({ storeSlug }: { storeSlug: string }) {
           <ChannelPills channels={channels} />
         </section>
       ) : null}
+      <button className="btn" type="button" onClick={() => {
+        csrfFetch("/api/v1/customer/auth/logout", { method: "POST", headers: authHeaders, credentials: "include" })
+          .then(() => { setProfile(null); setToken(""); setNotice("You are signed out."); })
+          .catch(() => setNotice("Could not sign out."));
+      }}>Sign out</button>
       <button className="btn danger-hover" type="button" onClick={() => {
         csrfFetch("/api/v1/customer/me", { method: "DELETE", headers: authHeaders, credentials: "include" })
           .then(() => { setProfile(null); setToken(""); setNotice("Your account was deleted."); })

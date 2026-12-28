@@ -1,9 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { seedIfEmpty } from "../src/lib/seed";
-import { sqlOne } from "../src/lib/db";
+import { sqlOnePrivileged } from "../src/lib/db";
 
 await Promise.all([seedIfEmpty(), seedIfEmpty(), seedIfEmpty()]);
-const row = await sqlOne<{ n: string }>(
+const row = await sqlOnePrivileged<{ n: string }>(
   `select count(*)::text as n
      from catalog_items c
      join stores s on s.id = c.store_id

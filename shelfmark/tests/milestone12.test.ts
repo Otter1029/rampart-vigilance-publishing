@@ -144,6 +144,7 @@ describe("milestone 12 mobile companion, Clover, and staff PINs", () => {
           idempotency_key: "m12-clover-sale",
           subtotal_cents: 1800,
           tax_cents: 149,
+          items: [{ title: "Counter sale", qty: 1, unit_price_cents: 1800 }],
           tenders: [{ provider: "CLOVER_REST_PAY", amount_cents: 1949 }],
         }),
       }));

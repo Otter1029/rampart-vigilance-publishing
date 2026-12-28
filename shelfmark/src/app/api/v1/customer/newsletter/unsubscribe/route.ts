@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { sql, sqlOne } from "@/lib/db";
 import { ipHash, unsubscribeToken } from "@/lib/customer-auth";
+import { runWithTenant } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ const UNKNOWN_STORE = { name: "CypressBound", address: "", email: "" };
 
 async function resolve(token: string) {
   const event = await sqlOne<{ store_id: string; email_normalized: string; account_id: string | null }>(
-    `select store_id, email_normalized, account_id from customer_email_consent_events where unsubscribe_token = $1 order by created_at desc limit 1`,
+    `select store_id, email_normalized, account_id from app_private.unsubscribe_consent($1)`,
     [token],
   );
   if (event) return event;
@@ -40,7 +41,7 @@ async function resolve(token: string) {
 
 async function storeDetails(storeId: string) {
   const store = await sqlOne<{ display_name: string; address: string; public_email: string | null }>(
-    `select display_name, address, public_email from stores where id = $1`,
+    `select display_name, address, public_email from app_private.unsubscribe_store($1::uuid)`,
     [storeId],
   );
   return {
@@ -74,14 +75,16 @@ export async function POST(request: Request) {
   if (!event || unsubscribeToken(event.store_id, event.email_normalized) !== token) {
     return page("That unsubscribe link is not valid.", "", false, UNKNOWN_STORE);
   }
-  if (event.account_id) {
-    await sql(`update customer_accounts set newsletter_opt_in = false, updated_at = now() where store_id = $1 and id = $2`, [event.store_id, event.account_id]);
-  }
-  await sql(
-    `insert into customer_email_consent_events (store_id, account_id, email_normalized, action, source, ip_hash, unsubscribe_token)
-     values ($1,$2,$3,'OPT_OUT','one_click',$4,$5)`,
-    [event.store_id, event.account_id, event.email_normalized, ipHash(request), token],
-  );
+  await runWithTenant({ userSub: "", storeId: event.store_id, role: null }, async () => {
+    if (event.account_id) {
+      await sql(`update customer_accounts set newsletter_opt_in = false, updated_at = now() where store_id = $1 and id = $2`, [event.store_id, event.account_id]);
+    }
+    await sql(
+      `insert into customer_email_consent_events (store_id, account_id, email_normalized, action, source, ip_hash, unsubscribe_token)
+       values ($1,$2,$3,'OPT_OUT','one_click',$4,$5)`,
+      [event.store_id, event.account_id, event.email_normalized, ipHash(request), token],
+    );
+  });
   const store = await storeDetails(event.store_id);
   return page(`You are unsubscribed from the ${store.name} newsletter.`, "", false, store);
 }

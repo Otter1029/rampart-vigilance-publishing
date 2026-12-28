@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { randomBytes } from "node:crypto";
 import { BRAND } from "./brand";
-import { sql, sqlOne } from "./db";
+import { sql, sqlOne, sqlOnePrivileged, sqlPrivileged } from "./db";
 import { hashPublicKey } from "./contact";
 import { decryptSecret, encryptSecret } from "./secrets";
 
@@ -19,6 +19,13 @@ const appDb: SeedDb = {
     await sql(text, params);
   },
   one: (text, params = []) => sqlOne(text, params),
+};
+
+const seedDb: SeedDb = {
+  run: async (text, params = []) => {
+    await sqlPrivileged(text, params);
+  },
+  one: (text, params = []) => sqlOnePrivileged(text, params),
 };
 
 const TIERS = [
@@ -142,8 +149,8 @@ export async function seedMilestone2(storeId: string, db: SeedDb = appDb): Promi
 }
 
 export async function seedMilestone2ForFlagship(): Promise<void> {
-  const store = await sqlOne<{ id: string; slug: string }>(`select id, slug from stores where is_flagship = true`);
+  const store = await sqlOnePrivileged<{ id: string; slug: string }>(`select id, slug from stores where is_flagship = true`);
   if (!store) return;
-  await seedMilestone2(store.id);
+  await seedMilestone2(store.id, seedDb);
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

@@ -100,7 +100,7 @@ describe("public launch pages and health", () => {
     const spoofed = new Request("http://127.0.0.1/api/health", {
       headers: { "x-forwarded-for": "203.0.113.9, 198.51.100.4", "x-real-ip": "192.0.2.8" },
     });
-    expect(clientIp(spoofed)).toBe("192.0.2.8");
+    expect(clientIp(spoofed)).toBe("198.51.100.4");
     const forwarded = new Request("http://127.0.0.1/api/health", {
       headers: { "x-forwarded-for": "203.0.113.9, 198.51.100.4" },
     });
@@ -237,7 +237,7 @@ describe("account deletion and store closure", () => {
     const { POST } = await import("../src/app/api/v1/customer/auth/magic-link/route");
     const missing = await POST(new Request("http://127.0.0.1:43123/api/v1/customer/auth/magic-link", {
       method: "POST",
-      headers: originHeaders({ "x-real-ip": "192.0.2.55" }),
+      headers: originHeaders({ "x-forwarded-for": "192.0.2.55" }),
       body: JSON.stringify({ email: "reader@example.com" }),
     }));
     expect(missing.status).toBe(400);
@@ -269,7 +269,7 @@ describe("account deletion and store closure", () => {
     for (let i = 0; i < 14; i += 1) {
       const response = await POST(new Request("http://127.0.0.1:43123/api/auth/reset-password", {
         method: "POST",
-        headers: originHeaders({ "x-real-ip": "192.0.2.44" }),
+        headers: originHeaders({ "x-forwarded-for": "192.0.2.44" }),
         body: JSON.stringify({ token: "short", password: "long-enough-password" }),
       }));
       if (response.status === 429) limited = true;

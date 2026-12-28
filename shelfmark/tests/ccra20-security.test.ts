@@ -112,7 +112,7 @@ describe("CCRA-20 security and payment guards", () => {
     const { POST } = await import("../src/app/api/auth/recovery-questions/route");
     const missing = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
       method: "POST",
-      headers: headers({ cookie, "x-real-ip": "192.0.2.40" }),
+      headers: headers({ cookie, "x-forwarded-for": "192.0.2.40" }),
       body: JSON.stringify({
         action: "save",
         questions: [
@@ -126,7 +126,7 @@ describe("CCRA-20 security and payment guards", () => {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const denied = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
         method: "POST",
-        headers: headers({ cookie, "x-real-ip": "192.0.2.40" }),
+        headers: headers({ cookie, "x-forwarded-for": "192.0.2.40" }),
         body: JSON.stringify({
           action: "save",
           current_password: "wrong-password",
@@ -140,7 +140,7 @@ describe("CCRA-20 security and payment guards", () => {
     }
     const limited = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
       method: "POST",
-      headers: headers({ cookie, "x-real-ip": "192.0.2.40" }),
+      headers: headers({ cookie, "x-forwarded-for": "192.0.2.40" }),
       body: JSON.stringify({
         action: "save",
         current_password: "printed-page-owner",
@@ -154,15 +154,21 @@ describe("CCRA-20 security and payment guards", () => {
 
     const unknown = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
       method: "POST",
-      headers: headers({ "x-real-ip": "192.0.2.41" }),
+      headers: headers({ "x-forwarded-for": "192.0.2.41" }),
       body: JSON.stringify({ email: "nobody-ccra20@example.com" }),
     }));
     const unconfigured = await POST(new Request("http://127.0.0.1:43123/api/auth/recovery-questions", {
       method: "POST",
-      headers: headers({ "x-real-ip": "192.0.2.42" }),
+      headers: headers({ "x-forwarded-for": "192.0.2.42" }),
       body: JSON.stringify({ email: OWNER_LOGIN_EMAIL }),
     }));
-    expect(await unknown.json()).toEqual(await unconfigured.json());
+    const unknownBody = await unknown.json() as { ok: boolean; configured: boolean; questions: unknown[] };
+    const unconfiguredBody = await unconfigured.json() as { ok: boolean; configured: boolean; questions: unknown[] };
+    expect(unknownBody).toMatchObject({ ok: true, configured: true });
+    expect(unconfiguredBody).toMatchObject({ ok: true, configured: true });
+    expect(unknownBody.questions).toHaveLength(2);
+    expect(unconfiguredBody.questions).toHaveLength(2);
+    expect(Object.keys(unknownBody).sort()).toEqual(Object.keys(unconfiguredBody).sort());
   });
 
   it("does not claim a customer sign-in email was sent when delivery is off", async () => {
@@ -172,7 +178,7 @@ describe("CCRA-20 security and payment guards", () => {
     const { POST } = await import("../src/app/api/v1/customer/auth/magic-link/route");
     const response = await POST(new Request("http://127.0.0.1:43123/api/v1/customer/auth/magic-link", {
       method: "POST",
-      headers: headers({ "x-real-ip": "192.0.2.43" }),
+      headers: headers({ "x-forwarded-for": "192.0.2.43" }),
       body: JSON.stringify({ email: "ccra20-magic@example.com", store_slug: "the-printed-page-ingram" }),
     }));
     if (previous) process.env.RESEND_API_KEY = previous;
@@ -345,7 +351,7 @@ describe("CCRA-20 security and payment guards", () => {
     const { GET } = await import("../src/app/api/public/[storeSlug]/catalog/route");
     const response = await GET(
       new Request("http://127.0.0.1:43123/api/public/the-printed-page-ingram/catalog?q=Cypress%20Search%20Lantern", {
-        headers: { "x-real-ip": "192.0.2.44" },
+        headers: { "x-forwarded-for": "192.0.2.44" },
       }),
       { params: Promise.resolve({ storeSlug: "the-printed-page-ingram" }) },
     );

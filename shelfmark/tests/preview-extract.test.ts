@@ -37,7 +37,7 @@ describe("preview website extract", () => {
     for (const [index, url] of blocked.entries()) {
       const response = await POST(new Request("http://127.0.0.1:43123/api/public/preview-extract", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-real-ip": `192.0.2.${90 + index}` },
+        headers: { "content-type": "application/json", "x-forwarded-for": `192.0.2.${90 + index}` },
         body: JSON.stringify({ url }),
       }));
       expect(response.status, url).toBe(400);

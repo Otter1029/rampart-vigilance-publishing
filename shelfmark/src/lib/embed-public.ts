@@ -57,15 +57,11 @@ export function embedCorsHeaders(origin: string | null, allowed: boolean): Heade
 export async function originAllowedForStore(storeSlug: string, origin: string | null): Promise<boolean> {
   if (!origin) return false;
   await ensureStoreReady();
-  const row = await sqlOne<{ allowed_origins: string[] }>(
-    `select k.allowed_origins
-       from store_public_keys k
-       join stores s on s.id = k.store_id
-      where s.slug = $1 and k.is_active = true and k.revoked_at is null
-      order by k.created_at desc limit 1`,
+  const row = await sqlOne<{ allowed_origins: string[] | null }>(
+    `select app_private.public_widget_origins($1) as allowed_origins`,
     [storeSlug],
   );
-  return Boolean(row && widgetOriginAllowed(origin, row.allowed_origins));
+  return Boolean(row?.allowed_origins && widgetOriginAllowed(origin, row.allowed_origins));
 }
 
 export async function embedPreflight(request: Request, storeSlug: string): Promise<Response> {

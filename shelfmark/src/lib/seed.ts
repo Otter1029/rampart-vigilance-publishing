@@ -1,5 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
-import { sql, sqlOne } from "./db";
+import { sqlOnePrivileged, sqlPrivileged } from "./db";
 import { seedMilestone2, seedMilestone2ForFlagship } from "./milestone2-seed";
 import { seedFlagshipChannels } from "./channels";
 import { seedFlagshipBranding, seedStoreBranding } from "./branding";
@@ -25,12 +25,12 @@ export function ensureStoreReady(): Promise<void> {
 }
 
 export async function seedIfEmpty(): Promise<void> {
-  const store = await sqlOne<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
+  const store = await sqlOnePrivileged<{ id: string }>(`select id from stores where slug = 'the-printed-page-ingram'`);
   if (!store) return;
   await ensureOwnerStaffAccount();
   await ensureFlagshipAaronOwner();
-  await sql(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
-  await sql(
+  await sqlPrivileged(`insert into store_settings (store_id) values ($1) on conflict (store_id) do nothing`, [store.id]);
+  await sqlPrivileged(
     `update stores
         set public_email = 'info@theprintedpage-ingram.com'
       where id = $1
@@ -42,7 +42,7 @@ export async function seedIfEmpty(): Promise<void> {
   await seedMilestone2ForFlagship();
   await seedFlagshipChannels(store.id);
   await seedFlagshipBranding(store.id);
-  await sql(
+  await sqlPrivileged(
     `insert into store_subscriptions (
        store_id, plan_tier, seat_limit, white_label_enabled, custom_domain_enabled, billing_status
      ) values ($1,'PRO',25,true,true,'ACTIVE')
@@ -56,17 +56,17 @@ export async function seedIfEmpty(): Promise<void> {
     [store.id],
   );
   for (const step of FLAGSHIP_ONBOARDING_STEPS) {
-    await sql(
+    await sqlPrivileged(
       `insert into store_onboarding_steps (store_id, step_key, completed, completed_by, completed_at)
        values ($1,$2,true,'flagship-seed', now())
        on conflict (store_id, step_key) do nothing`,
       [store.id, step],
     );
   }
-  const existingRules = await sqlOne<{ n: string }>(`select count(*)::text as n from store_buyback_rules where store_id = $1`, [store.id]);
+  const existingRules = await sqlOnePrivileged<{ n: string }>(`select count(*)::text as n from store_buyback_rules where store_id = $1`, [store.id]);
   if (Number(existingRules?.n ?? 0) === 0) {
     for (const rule of defaultBuybackRules()) {
-      await sql(
+      await sqlPrivileged(
         `insert into store_buyback_rules (
            store_id, category, grade, list_band_cents, shelf_cents, sticker_label,
            credit_rate_bps, credit_cents, cash_eligible, cash_rate_bps, cash_cents
@@ -76,19 +76,27 @@ export async function seedIfEmpty(): Promise<void> {
       );
     }
   }
-  const others = await sql<{ id: string; display_name: string; address: string }>(`select id, display_name, address from stores where is_flagship = false`);
+  const others = await sqlPrivileged<{ id: string; display_name: string; address: string }>(`select id, display_name, address from stores where is_flagship = false`);
   for (const other of others) {
     await seedVendors(other.id);
-    await seedMilestone2(other.id);
-    await seedStoreBranding(other.id, other.display_name, other.address);
+    await seedMilestone2(other.id, {
+      run: async (text, params = []) => {
+        await sqlPrivileged(text, params);
+      },
+      one: (text, params = []) => sqlOnePrivileged(text, params),
+    });
+    await seedStoreBranding(other.id, other.display_name, other.address, {
+      one: (text, params = []) => sqlOnePrivileged(text, params),
+      exec: (text, params = []) => sqlPrivileged(text, params),
+    });
   }
 
-  const settings = await sqlOne<{ sample_cleared: boolean }>(
+  const settings = await sqlOnePrivileged<{ sample_cleared: boolean }>(
     `select sample_cleared from store_settings where store_id = $1`,
     [store.id],
   );
-  const count = await sqlOne<{ n: string }>(`select count(*)::text as n from catalog_items where store_id = $1`, [store.id]);
-  await sql(
+  const count = await sqlOnePrivileged<{ n: string }>(`select count(*)::text as n from catalog_items where store_id = $1`, [store.id]);
+  await sqlPrivileged(
     `insert into catalog_items (
       store_id, item_type, sku, title, retail_price_cents, qty_on_hand, shelf_section, shelf_bin,
       track_inventory_in_square, metadata_source, is_sample, notes
@@ -195,7 +203,7 @@ export async function seedIfEmpty(): Promise<void> {
   ];
 
   for (const item of samples) {
-    await sql(
+    await sqlPrivileged(
       `insert into catalog_items (
         store_id, item_type, sku, isbn_13, upc, title, author, publisher, publication_year, binding,
         condition_grade, buyback_category, sticker_tier, square_pos_sku, shelf_section, shelf_bin,
@@ -240,7 +248,7 @@ export async function seedIfEmpty(): Promise<void> {
     );
   }
 
-  await sql(
+  await sqlPrivileged(
     `insert into customer_wishlists (
       store_id, request_id, request_type, customer_name, phone, preferred_contact, title, author, isbn_13, status, is_sample, notes
     ) values ($1,'SO-2612-001','USED_WISH_LIST','Sample · Jordan Hale','830-555-0148','TEXT','Lonesome Dove','Larry McMurtry','9780671683900','NEW_REQUEST', true, 'Sample wishlist alert')
@@ -248,12 +256,12 @@ export async function seedIfEmpty(): Promise<void> {
     [store.id],
   );
 
-  const ingram = await sqlOne<{ id: string }>(
+  const ingram = await sqlOnePrivileged<{ id: string }>(
     `select id from vendors where store_id = $1 and vendor_code = 'INGRAM'`,
     [store.id],
   );
   if (ingram) {
-    const po = await sqlOne<{ id: string }>(
+    const po = await sqlOnePrivileged<{ id: string }>(
       `insert into purchase_orders (store_id, po_number, vendor_id, distributor_channel, status, ship_to_account, order_date, is_sample, notes)
        values ($1,'ING-20261223',$2,'INGRAM_IPAGE','DRAFT','VERIFY IN PORTAL', current_date, true, 'Sample Ingram PO')
        on conflict (store_id, po_number) do update set notes = excluded.notes
@@ -261,7 +269,7 @@ export async function seedIfEmpty(): Promise<void> {
       [store.id, ingram.id],
     );
     if (po) {
-      await sql(
+      await sqlPrivileged(
         `insert into purchase_order_lines (
           store_id, purchase_order_id, line_no, isbn_13, description, qty_ordered, unit_list_cents, discount_code, discount_pct, est_wholesale_cents, returnable_flag
         ) values ($1,$2,1,'9780306809422','Sample · Lone Star',1,2600,'REG',40,1560,true)
@@ -271,7 +279,7 @@ export async function seedIfEmpty(): Promise<void> {
     }
   }
 
-  await sql(
+  await sqlPrivileged(
     `insert into store_counters (store_id, name, value) values
       ($1,'used-202612',1), ($1,'amz-202612',1), ($1,'wishlist-2612',1)
      on conflict do nothing`,
@@ -281,7 +289,7 @@ export async function seedIfEmpty(): Promise<void> {
 
 export async function seedVendors(
   storeId: string,
-  run: (text: string, params?: unknown[]) => Promise<unknown> = (text, params = []) => sql(text, params),
+  run: (text: string, params?: unknown[]) => Promise<unknown> = (text, params = []) => sqlPrivileged(text, params),
 ): Promise<void> {
   const vendors = [
     ["INGRAM", "Ingram Content Group", "book_distributor", "INGRAM_IPAGE", "Prepaid Daily ACH"],
@@ -300,29 +308,29 @@ export async function seedVendors(
 }
 
 export async function clearSampleData(storeId: string): Promise<void> {
-  await sql(`delete from buyback_lines where store_id = $1 and buyback_transaction_id in (select id from buyback_transactions where store_id = $1 and is_sample)`, [storeId]);
-  await sql(`delete from buyback_transactions where store_id = $1 and is_sample`, [storeId]);
-  await sql(`delete from receiving_events where store_id = $1 and is_sample`, [storeId]);
-  await sql(`delete from vendor_returns where store_id = $1 and is_sample`, [storeId]);
-  await sql(
+  await sqlPrivileged(`delete from buyback_lines where store_id = $1 and buyback_transaction_id in (select id from buyback_transactions where store_id = $1 and is_sample)`, [storeId]);
+  await sqlPrivileged(`delete from buyback_transactions where store_id = $1 and is_sample`, [storeId]);
+  await sqlPrivileged(`delete from receiving_events where store_id = $1 and is_sample`, [storeId]);
+  await sqlPrivileged(`delete from vendor_returns where store_id = $1 and is_sample`, [storeId]);
+  await sqlPrivileged(
     `delete from purchase_order_lines where store_id = $1 and purchase_order_id in (select id from purchase_orders where store_id = $1 and is_sample)`,
     [storeId],
   );
-  await sql(`delete from purchase_orders where store_id = $1 and is_sample`, [storeId]);
-  await sql(`delete from customer_wishlists where store_id = $1 and is_sample`, [storeId]);
-  await sql(`delete from inventory_ledger where store_id = $1 and catalog_item_id in (select id from catalog_items where store_id = $1 and is_sample)`, [storeId]);
-  await sql(`delete from catalog_items where store_id = $1 and is_sample`, [storeId]);
-  await sql(`update store_settings set sample_cleared = true, updated_at = now() where store_id = $1`, [storeId]);
+  await sqlPrivileged(`delete from purchase_orders where store_id = $1 and is_sample`, [storeId]);
+  await sqlPrivileged(`delete from customer_wishlists where store_id = $1 and is_sample`, [storeId]);
+  await sqlPrivileged(`delete from inventory_ledger where store_id = $1 and catalog_item_id in (select id from catalog_items where store_id = $1 and is_sample)`, [storeId]);
+  await sqlPrivileged(`delete from catalog_items where store_id = $1 and is_sample`, [storeId]);
+  await sqlPrivileged(`update store_settings set sample_cleared = true, updated_at = now() where store_id = $1`, [storeId]);
 }
 
 export async function restoreSampleData(storeId: string): Promise<void> {
-  await sql(`update store_settings set sample_cleared = false, updated_at = now() where store_id = $1`, [storeId]);
-  const samples = await sqlOne<{ n: string }>(
+  await sqlPrivileged(`update store_settings set sample_cleared = false, updated_at = now() where store_id = $1`, [storeId]);
+  const samples = await sqlOnePrivileged<{ n: string }>(
     `select count(*)::text as n from catalog_items where store_id = $1 and is_sample = true`,
     [storeId],
   );
   if (Number(samples?.n ?? 0) > 0) return;
-  await sql(
+  await sqlPrivileged(
     `insert into catalog_items (
       store_id, item_type, sku, isbn_13, title, author, condition_grade, shelf_section, shelf_bin,
       retail_price_cents, qty_on_hand, metadata_source, is_sample, notes
@@ -332,7 +340,7 @@ export async function restoreSampleData(storeId: string): Promise<void> {
     on conflict (store_id, sku) do nothing`,
     [storeId],
   );
-  await sql(`update catalog_items set track_inventory_in_square = false where store_id = $1 and sku = 'COF-DRIP-12'`, [storeId]);
+  await sqlPrivileged(`update catalog_items set track_inventory_in_square = false where store_id = $1 and sku = 'COF-DRIP-12'`, [storeId]);
 }
 
 export async function linkPrintedPageOwner(): Promise<void> {

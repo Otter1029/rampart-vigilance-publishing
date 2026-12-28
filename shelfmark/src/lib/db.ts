@@ -25,14 +25,23 @@ async function cypressboundAppRoleExists(
   return appRoleExists;
 }
 
+function productionDatabase(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
+function restrictedQueryRequired(): boolean {
+  const tenant = currentTenant();
+  return productionDatabase() || Boolean(tenant?.userSub || tenant?.storeId);
+}
+
 async function applyTenantContext(query: (text: string, params?: unknown[]) => Promise<unknown>): Promise<void> {
   const tenant = currentTenant();
-  if (!tenant?.userSub) return;
-  await query(`select set_config('app.current_user_sub', $1, true)`, [tenant.userSub]);
-  await query(`select set_config('app.current_store_id', $1, true)`, [tenant.storeId ?? ""]);
-  await query(`select set_config('app.current_role', $1, true)`, [tenant.role ?? ""]);
+  const production = productionDatabase();
+  if (!production && !tenant?.userSub && !tenant?.storeId) return;
+  await query(`select set_config('app.current_user_sub', $1, true)`, [tenant?.userSub ?? ""]);
+  await query(`select set_config('app.current_store_id', $1, true)`, [tenant?.storeId ?? ""]);
+  await query(`select set_config('app.current_role', $1, true)`, [tenant?.role ?? ""]);
   const configuredRole = process.env.APP_DB_ROLE?.trim() || "cypressbound_app";
-  const production = process.env.NODE_ENV === "production" || published;
   if (production && configuredRole !== "cypressbound_app") {
     throw new Error("Restricted database role is not configured.");
   }
@@ -60,9 +69,13 @@ export async function sql<T = Record<string, unknown>>(
 ): Promise<T[]> {
   const nested = activeQuery.getStore();
   if (nested) return nested<T>(text, params);
-  if (currentTenant()?.userSub) {
+  if (restrictedQueryRequired()) {
     return withTransaction(async (query) => query<T>(text, params));
   }
+  return privilegedQuery<T>(text, params);
+}
+
+async function privilegedQuery<T>(text: string, params: unknown[]): Promise<T[]> {
   if (databaseUrl !== "") {
     cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     return (await cache.dbPool.query(text, params)).rows as T[];
@@ -77,6 +90,21 @@ export async function sql<T = Record<string, unknown>>(
     throw error;
   });
   return (await (await cache.dbLocal).query<T>(text, params)).rows;
+}
+
+export async function sqlPrivileged<T = Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  return privilegedQuery<T>(text, params);
+}
+
+export async function sqlOnePrivileged<T = Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T | null> {
+  const rows = await sqlPrivileged<T>(text, params);
+  return rows[0] ?? null;
 }
 
 export async function sqlOne<T = Record<string, unknown>>(

@@ -2,7 +2,7 @@
 import { json, readJson, text } from "@/lib/http";
 import { requireSameOrigin } from "@/lib/request-guard";
 import { refundSale } from "@/lib/sales";
-import { errorStatus, requireCounterStaff } from "@/lib/staff-roles";
+import { errorStatus, requireOwnerOrManager } from "@/lib/staff-roles";
 import { withStaffStore } from "@/lib/staff-store";
 
 export const dynamic = "force-dynamic";
@@ -12,18 +12,20 @@ export async function POST(request: Request) {
     return json({ error: "This request did not come from the CypressBound app.", code: "CSRF_FAILED" }, 403);
   }
   return withStaffStore(request, true, async (session) => {
-    const blocked = requireCounterStaff(session);
+    const blocked = requireOwnerOrManager(session);
     if (blocked) return blocked;
     const body = await readJson(request);
     const orderRef = text(body.order_ref);
     if (!orderRef) return json({ error: "Choose a sale to refund." }, 400);
+    const idempotencyKey = text(body.idempotency_key);
+    if (!idempotencyKey) return json({ error: "Send an idempotency key." }, 400);
     try {
       const result = await refundSale({
         storeId: session.storeId,
         orderRef,
         actor: session.userSub,
         restock: body.restock === true,
-        idempotencyKey: text(body.idempotency_key) || crypto.randomUUID(),
+        idempotencyKey,
       });
       return json({ ok: true, restocked: result.restocked, receipt: result.receipt });
     } catch (error) {

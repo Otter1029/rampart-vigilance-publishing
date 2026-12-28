@@ -5,6 +5,7 @@ import { customerCookie, customerPasswordNeedsRehash, hashPassword, issueCustome
 import { sql } from "@/lib/db";
 import { clientIp, takePersistedRateLimit } from "@/lib/rate-limit";
 import { ensureStoreReady } from "@/lib/seed";
+import { runWithTenant } from "@/lib/tenant-context";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   const password = text(body.password);
   const slug = text(body.store_slug);
   if (!slug) return Response.json({ error: "Choose the store for this sign-in." }, { status: 400 });
-  const store = await sqlOne<{ id: string }>(`select id from stores where slug = $1 and closed_at is null`, [slug]);
+  const store = await sqlOne<{ id: string }>(`select id from app_private.open_store_by_slug($1)`, [slug]);
   if (!store || password.length < 8) return Response.json({ error: "Email and a password of at least 8 characters are required." }, { status: 400 });
   if (body.mode === "set") {
     return withCustomer(request, async (claims) => {
@@ -30,21 +31,23 @@ export async function POST(request: Request) {
       return Response.json({ ok: true });
     });
   }
-  const account = await sqlOne<{ id: string; password_hash: string | null }>(
-    `select id, password_hash from customer_accounts where store_id = $1 and email_normalized = $2 and deleted_at is null`,
-    [store.id, email],
-  );
-  const matched = await verifyPassword(password, account?.password_hash ?? null);
-  if (!account || !matched) {
-    return Response.json({ error: "Email or password did not match." }, { status: 401 });
-  }
-  if (customerPasswordNeedsRehash(account.password_hash)) {
-    await sql(
-      `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null and password_hash = $4`,
-      [store.id, account.id, await hashPassword(password), account.password_hash],
+  return runWithTenant({ userSub: "", storeId: store.id, role: null }, async () => {
+    const account = await sqlOne<{ id: string; password_hash: string | null }>(
+      `select id, password_hash from customer_accounts where store_id = $1 and email_normalized = $2 and deleted_at is null`,
+      [store.id, email],
     );
-  }
-  return sessionResponse(await issueCustomerSession(account.id, store.id));
+    const matched = await verifyPassword(password, account?.password_hash ?? null);
+    if (!account || !matched) {
+      return Response.json({ error: "Email or password did not match." }, { status: 401 });
+    }
+    if (customerPasswordNeedsRehash(account.password_hash)) {
+      await sql(
+        `update customer_accounts set password_hash = $3, updated_at = now() where store_id = $1 and id = $2 and deleted_at is null and password_hash = $4`,
+        [store.id, account.id, await hashPassword(password), account.password_hash],
+      );
+    }
+    return sessionResponse(await issueCustomerSession(account.id, store.id));
+  });
 }
 
 function sessionResponse(session: { access_token: string; refresh_token: string; expires_in: number; refresh_expires_in: number }) {

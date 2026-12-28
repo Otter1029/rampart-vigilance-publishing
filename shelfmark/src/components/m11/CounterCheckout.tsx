@@ -199,12 +199,14 @@ export function CounterCheckout({
           tax_cents: taxCents,
           cash_tendered_cents: cashApplied > 0 ? cashTenderedCents : 0,
           change_due_cents: changeDue,
-          items: cart.map((line) => ({
-            catalog_item_id: line.catalog_item_id,
-            qty: line.qty,
-            title: line.title,
-            unit_price_cents: line.unit_price_cents,
-          })),
+          items: cart.length
+            ? cart.map((line) => ({
+              catalog_item_id: line.catalog_item_id,
+              qty: line.qty,
+              title: line.title,
+              unit_price_cents: line.unit_price_cents,
+            }))
+            : [{ title: "Counter sale", qty: 1, unit_price_cents: subtotalCents }],
           tenders: [
             ...(giftCents > 0 ? [{ provider: "GIFT_CARD", amount_cents: giftCents, gift_card_code: lookupCode }] : []),
             ...(creditCents > 0 ? [{ provider: "STORE_CREDIT", amount_cents: creditCents, customer_id: customerId, credit_bucket: "TRADE_IN" }] : []),

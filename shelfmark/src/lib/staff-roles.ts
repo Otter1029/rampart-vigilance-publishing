@@ -12,6 +12,10 @@ export function requireOwnerManager(session: StaffStoreSession): Response | null
   return json({ error: "Only an owner or manager can change this setting." }, 403);
 }
 
+export function requireOwnerOrManager(session: StaffStoreSession): Response | null {
+  return requireOwnerManager(session);
+}
+
 export function errorStatus(error: unknown, fallback = 500): number {
   if (error && typeof error === "object" && "status" in error && typeof (error as { status: unknown }).status === "number") {
     return (error as { status: number }).status;

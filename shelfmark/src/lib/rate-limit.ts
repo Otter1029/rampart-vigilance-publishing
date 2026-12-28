@@ -60,11 +60,18 @@ function usableIp(value: string | null): string {
 }
 
 export function clientIp(request: Request): string {
-  const realIp = usableIp(request.headers.get("x-real-ip"));
-  if (realIp) return realIp;
-  const hops = request.headers.get("x-forwarded-for")?.split(",").map((part) => usableIp(part)).filter(Boolean) ?? [];
-  const rightmost = hops[hops.length - 1];
-  return rightmost || "local";
+  const cloudflare = usableIp(request.headers.get("cf-connecting-ip"));
+  if (cloudflare) return cloudflare;
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const hops = forwarded.split(",").map((part) => usableIp(part)).filter(Boolean);
+    return hops[hops.length - 1] || "unknown";
+  }
+  if (process.env.TRUST_X_REAL_IP === "true") {
+    const realIp = usableIp(request.headers.get("x-real-ip"));
+    if (realIp) return realIp;
+  }
+  return "unknown";
 }
 
 export async function rejectIfIpLimited(

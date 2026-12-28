@@ -1,7 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensureStoreReady } from "../src/lib/seed";
-import { sql, sqlOne } from "../src/lib/db";
+import { sql, sqlOne, sqlOnePrivileged } from "../src/lib/db";
 import { resetPersistedRateLimits } from "../src/lib/rate-limit";
 import { ensureOwnerStaffAccount } from "../src/lib/staff-auth";
 import { clearTenantContext } from "../src/lib/tenant-context";
@@ -45,14 +45,14 @@ describe("interested bookstore sign-up", () => {
     const before = await sqlOne<{ n: string }>(`select count(*)::text as n from store_interest_leads`);
     const missing = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-real-ip": "192.0.2.80" },
+      headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.80" },
       body: JSON.stringify({ ...lead, email: "not-an-email" }),
     }));
     expect(missing.status).toBe(400);
 
     const trapped = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-real-ip": "192.0.2.81" },
+      headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.81" },
       body: JSON.stringify({ ...lead, website_hp: "https://spam.example" }),
     }));
     expect(trapped.status).toBe(200);
@@ -70,7 +70,7 @@ describe("interested bookstore sign-up", () => {
       const { POST } = await import("../src/app/api/public/store-leads/route");
       const response = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-real-ip": "192.0.2.82" },
+        headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.82" },
         body: JSON.stringify(lead),
       }));
       expect(response.status).toBe(200);
@@ -78,7 +78,7 @@ describe("interested bookstore sign-up", () => {
       expect(body.ok).toBe(true);
       expect(body.synced_to_sheet).toBe(false);
       expect(body.ref_id).toMatch(/^CB-SIGNUP-/);
-      const saved = await sqlOne<{ email: string; sheet_sync_status: string; plan_interest: string }>(
+      const saved = await sqlOnePrivileged<{ email: string; sheet_sync_status: string; plan_interest: string }>(
         `select email, sheet_sync_status, plan_interest from store_interest_leads where ref_id = $1`,
         [body.ref_id],
       );
@@ -97,12 +97,12 @@ describe("interested bookstore sign-up", () => {
       const { POST } = await import("../src/app/api/public/store-leads/route");
       const response = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-real-ip": "192.0.2.83" },
+        headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.83" },
         body: JSON.stringify({ ...lead, email: "sheet@example.com", plan_interest: "$499/yr" }),
       }));
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ ok: true, ref_id: "CB-SIGNUP-SHEET", synced_to_sheet: true });
-      const saved = await sqlOne<{ sheet_sync_status: string; sheet_ref_id: string }>(
+      const saved = await sqlOnePrivileged<{ sheet_sync_status: string; sheet_ref_id: string }>(
         `select sheet_sync_status, sheet_ref_id from store_interest_leads where email = $1`,
         ["sheet@example.com"],
       );
@@ -122,7 +122,7 @@ describe("interested bookstore sign-up", () => {
       const { POST } = await import("../src/app/api/public/store-leads/route");
       const response = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-real-ip": "192.0.2.85" },
+        headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.85" },
         body: JSON.stringify({
           ...lead,
           email: "branding@example.com",
@@ -130,7 +130,7 @@ describe("interested bookstore sign-up", () => {
         }),
       }));
       expect(response.status).toBe(200);
-      const saved = await sqlOne<{ notes: string }>(
+      const saved = await sqlOnePrivileged<{ notes: string }>(
         `select notes from store_interest_leads where email = $1`,
         ["branding@example.com"],
       );
@@ -172,7 +172,7 @@ describe("interested bookstore sign-up", () => {
     const { POST } = await import("../src/app/api/public/store-leads/route");
     const saved = await POST(new Request("http://127.0.0.1:43123/api/public/store-leads", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-real-ip": "192.0.2.84" },
+      headers: { "content-type": "application/json", "x-forwarded-for": "192.0.2.84" },
       body: JSON.stringify({ ...lead, email: "owner-export@example.com" }),
     }));
     expect(saved.status).toBe(200);

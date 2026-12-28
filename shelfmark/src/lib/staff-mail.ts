@@ -24,20 +24,14 @@ export function staffMailFrom(): string {
 export async function staffMailStore(storeId: string | null | undefined, userSub?: string | null): Promise<StaffMailStore> {
   if (storeId) {
     const row = await sqlOne<{ display_name: string; address: string }>(
-      `select display_name, address from stores where id = $1`,
+      `select display_name, address from app_private.staff_mail_store($1::uuid)`,
       [storeId],
     );
     if (row) return { name: row.display_name, address: row.address };
   }
   if (userSub) {
     const row = await sqlOne<{ display_name: string; address: string }>(
-      `select s.display_name, s.address
-         from store_memberships m
-         join stores s on s.id = m.store_id
-        where m.user_sub = $1
-          and coalesce(m.access_status, 'ACTIVE') = 'ACTIVE'
-        order by s.is_flagship desc, s.display_name
-        limit 1`,
+      `select display_name, address from app_private.staff_mail_store_for_sub($1)`,
       [userSub],
     );
     if (row) return { name: row.display_name, address: row.address };

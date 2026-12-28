@@ -15,7 +15,8 @@ export async function GET(request: Request, context: { params: Promise<{ storeSl
   const profile = await loadPublicStoreProfile(storeSlug);
   if (!profile) return Response.json({ error: "Store not found." }, { status: 404 });
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
-  const results = query
+  const cleaned = query.replace(/[%_]/g, "").trim();
+  const results = cleaned
     ? await sql<{
       title: string;
       author: string | null;
@@ -26,7 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ storeSl
     }>(
       `select title, author, isbn, condition, retail_price_cents, in_stock
          from app_private.public_catalog_search($1, $2)`,
-      [storeSlug, query.slice(0, 80)],
+      [storeSlug, cleaned.slice(0, 80)],
     )
     : [];
   return Response.json(

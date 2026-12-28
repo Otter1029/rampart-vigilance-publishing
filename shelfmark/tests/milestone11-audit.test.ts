@@ -140,6 +140,7 @@ describe("milestone 11 audit fixes", () => {
           idempotency_key: "m11-audit-cash",
           subtotal_cents: 500,
           tax_cents: 41,
+          items: [{ title: "Counter sale", qty: 1, unit_price_cents: 500 }],
           tenders: [{ provider: "CASH", amount_cents: 541 }],
         }),
       }));
@@ -187,6 +188,12 @@ describe("milestone 11 audit fixes", () => {
   it("lets a CLERK checkout without writing owner-only payment provider rows", async () => {
     const flagship = await ensureDevOwner();
     await sql(`update store_memberships set role = 'CLERK' where user_sub = 'user:dev' and store_id = $1`, [flagship.id]);
+    const clerkItem = await sqlOne<{ id: string }>(
+      `insert into catalog_items (store_id, item_type, sku, title, qty_on_hand, retail_price_cents, condition_grade)
+       values ($1, 'book_new', $2, 'Clerk Checkout Book', 2, 700, 'NEW')
+       returning id`,
+      [flagship.id, `CLERK-CHECKOUT-${Date.now()}`],
+    );
     const { POST: checkout } = await import("../src/app/api/v1/staff/payments/checkout/route");
 
     await asAppRole(async () => {
@@ -197,6 +204,7 @@ describe("milestone 11 audit fixes", () => {
           idempotency_key: "m11-audit-clerk-checkout",
           subtotal_cents: 700,
           tax_cents: 58,
+          items: [{ catalog_item_id: clerkItem!.id, qty: 1 }],
           tenders: [{ provider: "CASH", amount_cents: 758 }],
         }),
       }));
@@ -266,6 +274,7 @@ describe("milestone 11 audit fixes", () => {
         idempotency_key: "m11-audit-stripe-fee",
         subtotal_cents: 2000,
         tax_cents: 165,
+        items: [{ title: "Counter sale", qty: 1, unit_price_cents: 2000 }],
         tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 2165 }],
       }),
     }));
@@ -286,6 +295,7 @@ describe("milestone 11 audit fixes", () => {
         idempotency_key: "m11-audit-webhook-sale",
         subtotal_cents: 1500,
         tax_cents: 124,
+        items: [{ title: "Counter sale", qty: 1, unit_price_cents: 1500 }],
         tenders: [{ provider: "STRIPE_CONNECT", amount_cents: 1624 }],
       }),
     }));
@@ -354,6 +364,7 @@ describe("milestone 11 audit fixes", () => {
         idempotency_key: "m11-audit-bad-customer",
         subtotal_cents: 500,
         tax_cents: 0,
+        items: [{ title: "Counter sale", qty: 1, unit_price_cents: 500 }],
         tenders: [{ provider: "STORE_CREDIT", amount_cents: 500, customer_id: "also-not-a-uuid" }],
       }),
     }));
