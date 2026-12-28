@@ -158,6 +158,45 @@
 <div class="note mt-lg" id="intake"><h3>Share your story or writing</h3>
 <p>We welcome stories, photographs, oral histories, podcast interest, and publishing inquiries by email. Sharing is optional. We use nothing without your permission, and you can ask us to set aside or remove what you sent at any time.</p>
 <p style="margin:0">Write to <a class="email-link" href="mailto:info@rampartvigilancepublishing.com">info@<wbr>rampartvigilancepublishing.com</a>. Community and author submission portals are not yet open.</p></div>
+<!-- DRAFT ONLY (local branch draft/author-inquiry-intake): Author / Manuscript & Publishing Inquiry intake, Division 3. Unpublished; do not merge without Aaron's approval. -->
+<div class="author-inquiry mt-lg" id="author-inquiry" aria-labelledby="author-inquiry-title">
+<div class="author-inquiry-head"><p class="eyebrow">Division 3 · Authors &amp; Manuscripts</p><h3 id="author-inquiry-title">Author / Manuscript &amp; Publishing Inquiry</h3><p>Are you an author with a manuscript, a book idea, or a publishing question? Tell us about your work and we will follow up personally. <strong>We reply within 1–2 business days.</strong></p></div>
+<form class="intake-form author-inquiry-form" data-author-inquiry method="post" action="javascript:void(0);" novalidate>
+<input type="hidden" name="form_type" value="rvp_publishing_inquiry">
+<input type="hidden" name="source_site" value="rampartvigilancepublishing.com">
+<input type="hidden" name="source_page" value="index.html#author-inquiry">
+<div class="hp-field" aria-hidden="true"><label for="ai-hp">Leave this field empty</label><input type="text" id="ai-hp" name="website_hp" tabindex="-1" autocomplete="off"></div>
+<div class="security-banner" role="note" aria-label="Security notice"><p><strong>Secure, HTTPS-only submission.</strong> Please do not paste your full manuscript here; share a short pitch, and we will ask for more if it is a fit. Never enter SSNs, EINs, bank account numbers, or passwords on this form.</p></div>
+<div class="form-grid">
+<div class="field"><label for="ai-name">Author Name <span class="req">(required)</span></label><input type="text" id="ai-name" name="author_name" autocomplete="name" maxlength="200" required></div>
+<div class="field"><label for="ai-email">Email <span class="req">(required)</span></label><input type="email" id="ai-email" name="email" autocomplete="email" maxlength="254" required></div>
+<div class="field"><label for="ai-phone">Phone</label><input type="tel" id="ai-phone" name="phone" autocomplete="tel" maxlength="40"></div>
+<div class="field"><label for="ai-type">Inquiry Type <span class="req">(required)</span></label><select id="ai-type" name="inquiry_type" required>
+<option value="">Choose one</option>
+<option>Manuscript submission</option>
+<option>Book proposal or idea</option>
+<option>Publishing services question</option>
+<option>Documentary or media collaboration</option>
+<option>Other publishing inquiry</option>
+</select></div>
+<div class="field full"><label for="ai-title">Manuscript / Book Title &amp; Genre</label><input type="text" id="ai-title" name="manuscript_title_genre" maxlength="500" placeholder="Title, and genre such as memoir, military history, or fiction"></div>
+<div class="field"><label for="ai-words">Word Count / Manuscript Status</label><select id="ai-words" name="word_count_status">
+<option value="">Choose one</option>
+<option>Idea or outline stage</option>
+<option>Draft in progress</option>
+<option>Complete manuscript, under 40,000 words</option>
+<option>Complete manuscript, 40,000–80,000 words</option>
+<option>Complete manuscript, over 80,000 words</option>
+<option>Already published</option>
+</select></div>
+<div class="field"><label for="ai-link">Link to Book / Website</label><input type="text" id="ai-link" name="book_website_link" inputmode="url" maxlength="1000" placeholder="https://"></div>
+<div class="field full"><label for="ai-pitch">Pitch / Notes</label><textarea id="ai-pitch" name="pitch_notes" rows="4" maxlength="4000" placeholder="A short summary of your book or question, and anything else we should know."></textarea></div>
+</div>
+<div class="intake-actions"><button class="btn author-inquiry-submit" type="submit">Send publishing inquiry</button></div>
+<p class="intake-privacy">Submitted details are used solely by Rampart Vigilance Publishing LLC to review and respond to your inquiry. We reply within 1–2 business days.</p>
+<noscript><p class="intake-privacy">This form requires JavaScript. To reach us without it, email <a href="mailto:info@rampartvigilancepublishing.com">info@<wbr>rampartvigilancepublishing.com</a> or call <a href="tel:+12104525413">(210) 452-5413</a>.</p></noscript>
+</form>
+</div>
 </div></section>
 
 <section class="section" id="retail"><span class="anchor" id="bookstore"></span><div class="wrap">
@@ -236,5 +275,6 @@
 </div>
 </footer>
 <script src="./intake.js" defer></script>
+<script src="./author-inquiry.js" defer></script>
 </body>
 </html>
