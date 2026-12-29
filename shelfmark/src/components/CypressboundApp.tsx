@@ -1562,7 +1562,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
         <button className={tab === "accounting" ? "active" : ""} type="button" role="tab" aria-selected={tab === "accounting"} onClick={() => setTab("accounting")}>Accounting</button>
       </div>
       {tab === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={onError} /> : null}
-      {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} onError={onError} /> : null}
+      {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} role={boot.role} onError={onError} /> : null}
       {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} storeId={boot.store.id} role={boot.role} squareEnvironment={boot.square.environment} onError={onError} /> : null}
       {tab === "accounting" ? <AccountingExportScreen storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
       {tab === "store" ? (
