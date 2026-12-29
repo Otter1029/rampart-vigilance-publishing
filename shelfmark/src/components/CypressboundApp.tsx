@@ -1229,7 +1229,12 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                       } : row);
                       void requote(next).then(() => {
                         if (payload.data?.duplicate_cap_note) {
-                          setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, note: payload.data?.duplicate_cap_note || row.note, shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents } : row));
+                          setLines((current) => current.map((row, rowIndex) => rowIndex === index ? {
+                            ...row,
+                            note: payload.data?.duplicate_cap_note || row.note,
+                            shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents,
+                            stickerLabel: payload.data?.suggested_resale_cents ? `Market shelf from manual comp` : row.stickerLabel,
+                          } : row));
                         }
                       });
                     }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that comp."));
