@@ -17,7 +17,7 @@ export interface ScannerAdapter {
   readonly id: "web-barcode-detector" | "web-zxing" | "capacitor-mlkit";
   isSupported(): Promise<boolean>;
   getCapabilities(): ScannerCapabilities;
-  start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void>;
+  start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<boolean>;
   stop(): Promise<void>;
   setTorch(enabled: boolean): Promise<void>;
 }
@@ -83,7 +83,7 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
     return { torch: Boolean(caps?.torch), continuousFocus: Boolean(caps?.focusMode?.includes("continuous")), nativeOverlay: false };
   }
 
-  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void> {
+  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<boolean> {
     const generation = ++this.generation;
     this.stopped = false;
     let stream: MediaStream | null = null;
@@ -91,13 +91,13 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
       stream = await openCamera();
       if (this.stopped || generation !== this.generation) {
         releaseStream(stream);
-        return;
+        return false;
       }
       this.stream = stream;
       const video = cameraVideo(container);
       video.srcObject = stream;
       await video.play();
-      if (this.stopped || generation !== this.generation) return;
+      if (this.stopped || generation !== this.generation) return false;
       const ctor = (globalThis as unknown as { BarcodeDetector: DetectorCtor }).BarcodeDetector;
       const detector = new ctor({ formats: ["ean_13", "ean_8", "upc_a", "code_128"] });
       const tick = async () => {
@@ -115,11 +115,13 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
         this.timer = window.setTimeout(() => { void tick(); }, 60);
       };
       void tick();
+      return true;
     } catch (error) {
       releaseStream(stream);
       if (this.stream === stream) this.stream = null;
-      if (isCancelledStart(error, this.stopped || generation !== this.generation)) return;
+      if (isCancelledStart(error, this.stopped || generation !== this.generation)) return false;
       onError(error instanceof Error ? error : new Error("Camera access was blocked."));
+      return false;
     }
   }
 
@@ -154,23 +156,23 @@ class WebZxingFallbackAdapter implements ScannerAdapter {
     return { torch: false, continuousFocus: false, nativeOverlay: false };
   }
 
-  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void> {
+  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<boolean> {
     const generation = ++this.generation;
     this.stopped = false;
     let stream: MediaStream | null = null;
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
-      if (this.stopped || generation !== this.generation) return;
+      if (this.stopped || generation !== this.generation) return false;
       const video = cameraVideo(container);
       stream = await openCamera();
       if (this.stopped || generation !== this.generation) {
         releaseStream(stream);
-        return;
+        return false;
       }
       this.stream = stream;
       video.srcObject = stream;
       await video.play();
-      if (this.stopped || generation !== this.generation) return;
+      if (this.stopped || generation !== this.generation) return false;
       const reader = new BrowserMultiFormatReader();
       const controls = await reader.decodeFromVideoElement(video, (result) => {
         if (this.stopped || generation !== this.generation) return;
@@ -179,14 +181,16 @@ class WebZxingFallbackAdapter implements ScannerAdapter {
       });
       if (this.stopped || generation !== this.generation) {
         controls.stop();
-        return;
+        return false;
       }
       this.stopReader = () => controls.stop();
+      return true;
     } catch (error) {
       releaseStream(stream);
       if (this.stream === stream) this.stream = null;
-      if (isCancelledStart(error, this.stopped || generation !== this.generation)) return;
+      if (isCancelledStart(error, this.stopped || generation !== this.generation)) return false;
       onError(error instanceof Error ? error : new Error("Camera fallback could not start."));
+      return false;
     }
   }
 
@@ -213,7 +217,7 @@ class CapacitorMlKitAdapter implements ScannerAdapter {
   getCapabilities(): ScannerCapabilities {
     return { torch: true, continuousFocus: true, nativeOverlay: true };
   }
-  async start(): Promise<void> {
+  async start(): Promise<boolean> {
     throw new Error("Native barcode scanning is reserved for a later wrapper. Use the web camera.");
   }
   async stop(): Promise<void> {

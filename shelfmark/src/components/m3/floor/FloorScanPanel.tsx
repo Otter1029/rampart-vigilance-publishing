@@ -418,13 +418,14 @@ export function FloorScanPanel({
     if (!cameraOpen) return;
     let cancelled = false;
     setCameraError("");
+    dispatcher.current.resetCameraHold();
     void createCameraScannerAdapter().then(async (adapter) => {
       if (cancelled) {
         await adapter.stop();
         return;
       }
       adapterRef.current = adapter;
-      await adapter.start(cameraHost.current, (event) => {
+      const started = await adapter.start(cameraHost.current, (event) => {
         void queueScanRef.current(event.raw_barcode, "camera");
         if (!continuousRef.current) {
           void adapter.stop();
@@ -432,13 +433,15 @@ export function FloorScanPanel({
         }
       }, (error) => {
         if (!cancelled) setCameraError(error.message.replace(/\.+$/, ""));
-      }, () => dispatcher.current.cameraMiss());
+      }, () => dispatcher.current.cameraMiss(Date.now()));
       if (cancelled) {
         await adapter.stop();
         return;
       }
-      setCameraError("");
-      setTorchAvailable(adapter.getCapabilities().torch);
+      if (started) {
+        setCameraError("");
+        setTorchAvailable(adapter.getCapabilities().torch);
+      }
     });
     return () => {
       cancelled = true;
