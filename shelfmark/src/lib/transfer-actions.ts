@@ -150,7 +150,7 @@ export async function transitionTransfer(request: Request, transferId: string, a
         return { ok: true, status: "IN_TRANSIT" };
       });
 
-      if ("error" in result) return json({ error: result.error }, result.status);
+      if ("error" in result) return json({ error: result.error }, Number(result.status));
       return json(result);
     } catch (error) {
       const mapped = transferErrorMessage(error);

@@ -50,12 +50,13 @@ describe("used-book floor scan pricing", () => {
       `select retail_price_cents, notes from catalog_items where id = $1`,
       [result[0]?.catalog_item_id],
     );
-    if (created?.retail_price_cents == null) {
+    expect(created).toBeTruthy();
+    if (created!.retail_price_cents == null) {
       expect(result[0]?.status).toBe("NEEDS_REVIEW");
       expect(result[0]?.review_reason).toBe("NEEDS_PRICE");
-      expect(created.notes).toMatch(/Needs a price/);
+      expect(created!.notes).toMatch(/Needs a price/);
     } else {
-      expect(created.retail_price_cents).toBeGreaterThan(0);
+      expect(created!.retail_price_cents).toBeGreaterThan(0);
     }
   });
 });
