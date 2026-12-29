@@ -121,7 +121,25 @@ export function quoteBuyback(input: {
       note: "Rejected for donation. Payout is $0.00.",
     };
   }
-  const bandCents = nearestBand(Math.max(input.listCents || 1500, 500));
+  if (listPriceAssumed) {
+    return {
+      accepted: false,
+      grade: input.grade,
+      category: input.category,
+      bandCents: 0,
+      shelfPriceCents: 0,
+      sticker: stickerForPrice(0),
+      creditRateBps: 0,
+      cashRateBps: 0,
+      creditCents: 0,
+      cashCents: 0,
+      cashEligible: false,
+      duplicateCapHit,
+      listPriceAssumed: true,
+      note: "List price not found. Enter a list price before this book can be accepted.",
+    };
+  }
+  const bandCents = nearestBand(Math.max(input.listCents, 500));
   const matrixCategory = input.category === "OTHER" ? "CLASSICS_LITERARY" : input.category;
   const matrix = input.grade === "A" ? null : matrixQuote(matrixCategory, input.grade, bandCents);
   let shelfPriceCents = matrix?.shelfCents ?? shelfFromBand(bandCents, input.grade, input.category);
@@ -133,12 +151,11 @@ export function quoteBuyback(input: {
   const cashCents = duplicateCapHit ? Math.round((shelfPriceCents * cashRateBps) / 10000) : (cashEligible ? (matrix?.cashCents ?? 0) : 0);
   const sticker = stickerForPrice(shelfPriceCents);
   if (matrix && !duplicateCapHit) sticker.label = matrix.stickerLabel;
-  const assumedNote = listPriceAssumed ? " List price was missing, so the $15.00 fallback was assumed." : "";
-  const note = (duplicateCapHit
+  const note = duplicateCapHit
     ? `Already ${input.onHand} on hand (cap ${cap}). Accept only at the $1 tier if the shelf has room.`
     : cashEligible
       ? "Store credit is the default. Cash needs owner approval and a verified comp of $25 or more."
-      : "Store credit only. Cash is reserved for owner-approved comps of $25 or more.") + assumedNote;
+      : "Store credit only. Cash is reserved for owner-approved comps of $25 or more.";
   return {
     accepted: true,
     grade: input.grade,

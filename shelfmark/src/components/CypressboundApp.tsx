@@ -48,6 +48,7 @@ import { PartnerLinksCard } from "./m13/PartnerLinksCard";
 import { purchaseOrderStatusLabel } from "@/lib/order-labels";
 import { NewsletterScreen } from "./newsletter/NewsletterScreen";
 import { applyBrandVars } from "@/lib/apply-brand";
+import { NON_BOOK_BARCODE_MESSAGE, TITLE_NOT_FOUND, tradeInLineBlocked, tradeInScanDecision } from "@/lib/trade-in-scan";
 import type { ShareKind } from "@/lib/social-share";
 
 type Screen = "floor" | "trade" | "sell" | "orders" | "inbox" | "fundraiser" | "chat" | "embeds" | "share" | "insights" | "billing" | "settings" | "support" | "newsletter";
@@ -121,6 +122,7 @@ type Lookup = {
     list_price_cents: number | null;
     metadata_source: string;
   };
+  metadataNote?: string | null;
   onHand: number;
   wishlists: Array<{ request_id: string; customer_name: string; preferred_contact: string; title: string }>;
   suggestedCategory: string;
@@ -139,6 +141,8 @@ type TradeLine = {
   metadata_source: string;
   list_cents: number;
   list_price_assumed: boolean;
+  title_missing?: boolean;
+  comp_note?: string;
   condition_grade: string;
   buyback_category: string;
   accepted: boolean;
@@ -720,6 +724,9 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
 
 function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError, onScanned, onSaved, onShare }: { storeId: string; storeQuery: string; operator: string; stats: Bootstrap["stats"]; onChanged: () => void; onError: (value: string) => void; onScanned: () => void; onSaved: (item: Item) => void; onShare: (kind: ShareKind, item: Item) => void }) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupNote, setLookupNote] = useState("");
+  const lookupResultRef = useRef<HTMLElement | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
@@ -761,6 +768,8 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
   const runLookup = useCallback(async (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) return;
+    setLookupBusy(true);
+    setLookupNote("Looking up that code…");
     try {
       const data = await api<Lookup>(`/api/lookup?${storeQuery}`, { method: "POST", body: JSON.stringify({ code: trimmed }) });
       if (data.normalized.kind === "unknown" && !data.normalized.isbn13 && !data.local.length) {
@@ -769,6 +778,10 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
       setLookup(data);
       const meta = data.metadata;
       const local = data.local[0];
+      const found = Boolean(meta?.title || local?.title);
+      setLookupNote(data.metadataNote || (found
+        ? `Found ${meta?.title || local?.title}.`
+        : "No book information was found for that code. You can still add the title by hand."));
       setForm((current) => ({
         ...current,
         item_type: data.normalized.isbn13 ? current.item_type : "convenience_packaged",
@@ -784,8 +797,16 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
         isbn_13: data.normalized.isbn13 || "",
         condition_grade: current.item_type === "book_used" ? "VG" : "NEW",
       }));
+      window.requestAnimationFrame(() => {
+        lookupResultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        lookupResultRef.current?.focus({ preventScroll: true });
+      });
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Lookup failed.");
+      const message = err instanceof Error ? err.message : "Lookup failed.";
+      setLookupNote(message);
+      onError(message);
+    } finally {
+      setLookupBusy(false);
     }
   }, [onError, storeQuery]);
 
@@ -881,14 +902,14 @@ function FloorScreen({ storeId, storeQuery, operator, stats, onChanged, onError,
 
   return (
     <>
-      <FloorScanPanel storeId={storeId} storeQuery={storeQuery} operator={operator} onSynced={() => { void loadItems(); onChanged(); }} onError={onError} onScanned={onScanned} onLookup={(value) => { void runLookup(value); }} />
+      <FloorScanPanel storeId={storeId} storeQuery={storeQuery} operator={operator} onSynced={() => { void loadItems(); onChanged(); }} onError={onError} onScanned={onScanned} onLookup={(value) => { void runLookup(value); }} lookupBusy={lookupBusy} lookupNote={lookupNote} />
       <div className="stats">
         <div className="stat"><span className="muted">Titles</span><b>{stats.titles}</b></div>
         <div className="stat"><span className="muted">Units on hand</span><b>{stats.units}</b></div>
         <div className="stat"><span className="muted">Inventory retail</span><b>{money(stats.retailCents)}</b></div>
         <div className="stat"><span className="muted">Online eligible</span><b>{stats.online}</b></div>
       </div>
-      <section className="card lookup-help">
+      <section className="card lookup-help" id="floor-lookup-result" ref={lookupResultRef} tabIndex={-1}>
         <h2>Look up a title</h2>
         <p className="muted">Use the scan box above. Switch it to Look Up, then scan. ISBN-10 is converted to ISBN-13 automatically.</p>
         {lookup?.wishlists?.length ? (
@@ -1077,6 +1098,11 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
   const [cashApproved, setCashApproved] = useState(false);
   const [lines, setLines] = useState<TradeLine[]>([]);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [scanNote, setScanNote] = useState("");
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualAuthor, setManualAuthor] = useState("");
+  const [manualPrice, setManualPrice] = useState("");
 
   useEffect(() => { inputRef.current?.focus(); }, []);
 
@@ -1103,7 +1129,11 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
         onHand: data.quotes[index]?.onHand ?? 0,
         wishlists: data.quotes[index]?.wishlists ?? [],
         list_price_assumed: data.quotes[index]?.listPriceAssumed ?? line.list_price_assumed,
-        accepted: line.condition_grade === "REJECT_DONATE" ? false : line.accepted,
+        accepted: line.condition_grade === "REJECT_DONATE" || tradeInLineBlocked({
+          title: line.title,
+          listPriceAssumed: data.quotes[index]?.listPriceAssumed ?? line.list_price_assumed,
+          listCents: line.list_cents,
+        }) ? false : line.accepted,
       })));
     } catch (err) {
       onError(err instanceof Error ? err.message : "Could not re-quote the batch.");
@@ -1113,23 +1143,36 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
   async function scan(value: string) {
     try {
       const data = await api<Lookup>(`/api/lookup?${storeQuery}`, { method: "POST", body: JSON.stringify({ code: value }) });
+      const decision = tradeInScanDecision({ isbn13: data.normalized.isbn13, localCount: data.local.length });
+      if (decision === "reject") {
+        setScanNote(NON_BOOK_BARCODE_MESSAGE);
+        setManualOpen(true);
+        setCode("");
+        inputRef.current?.focus();
+        return;
+      }
       const meta = data.metadata;
-      const assumed = !meta?.list_price_cents;
+      const local = data.local[0];
+      const foundTitle = meta?.title || local?.title || "";
+      const foundPrice = meta?.list_price_cents || local?.retail_price_cents || 0;
+      const titleMissing = !foundTitle;
+      const assumed = !foundPrice;
       const line: TradeLine = {
         code: value,
-        isbn_13: data.normalized.isbn13 || "",
-        title: meta?.title || data.local[0]?.title || value,
-        author: meta?.author || "",
+        isbn_13: data.normalized.isbn13 || local?.isbn_13 || "",
+        title: titleMissing ? TITLE_NOT_FOUND : foundTitle,
+        title_missing: titleMissing,
+        author: meta?.author || local?.author || "",
         publisher: meta?.publisher || "",
         publication_year: meta?.publication_year ?? null,
         binding: meta?.binding || "",
         cover_url: meta?.cover_url || "",
-        metadata_source: meta?.metadata_source || "manual",
-        list_cents: meta?.list_price_cents || 1500,
+        metadata_source: meta?.metadata_source || (local ? "manual" : "manual"),
+        list_cents: foundPrice,
         list_price_assumed: assumed,
         condition_grade: "VG",
         buyback_category: data.suggestedCategory || "OTHER",
-        accepted: true,
+        accepted: !assumed && !titleMissing,
         onHand: data.onHand,
         creditCents: 0,
         cashCents: 0,
@@ -1138,12 +1181,61 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
         note: "",
         wishlists: data.wishlists,
       };
+      setScanNote(titleMissing
+        ? "Title not found. Enter the title before this book can be accepted."
+        : assumed
+          ? "List price not found. Enter a list price before this book can be accepted."
+          : "");
       await requote([line, ...lines]);
       setCode("");
       inputRef.current?.focus();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Trade-in scan failed.");
+      const message = err instanceof Error ? err.message : "Trade-in scan failed.";
+      setScanNote(message);
+      onError(message);
     }
+  }
+
+  async function addManualLine() {
+    const title = manualTitle.trim();
+    const cents = Math.round(Number(manualPrice) * 100);
+    if (!title) {
+      setScanNote("Enter the title for a book with no barcode.");
+      return;
+    }
+    if (!Number.isFinite(cents) || cents <= 0) {
+      setScanNote("Enter a list price before this book can be accepted.");
+      return;
+    }
+    const line: TradeLine = {
+      code: `manual-${Date.now()}`,
+      isbn_13: "",
+      title,
+      author: manualAuthor.trim(),
+      publisher: "",
+      publication_year: null,
+      binding: "",
+      cover_url: "",
+      metadata_source: "manual",
+      list_cents: cents,
+      list_price_assumed: false,
+      condition_grade: "VG",
+      buyback_category: "OTHER",
+      accepted: true,
+      onHand: 0,
+      creditCents: 0,
+      cashCents: 0,
+      shelfPriceCents: 0,
+      stickerLabel: "",
+      note: "",
+      wishlists: [],
+    };
+    setScanNote("");
+    setManualOpen(false);
+    setManualTitle("");
+    setManualAuthor("");
+    setManualPrice("");
+    await requote([line, ...lines]);
   }
 
   async function acceptBatch() {
@@ -1177,12 +1269,35 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
           <button className="btn primary" type="submit">Add to batch</button>
           <CameraScan onCode={(value) => void scan(value)} />
         </form>
+        {scanNote ? <p className="banner" role="status">{scanNote}</p> : null}
+        {manualOpen ? (
+          <div className="sheet">
+            <p className="muted">Enter a book with no barcode, or one whose title was not found.</p>
+            <label className="field">Title<input value={manualTitle} onChange={(event) => setManualTitle(event.target.value)} /></label>
+            <label className="field">Author<input value={manualAuthor} onChange={(event) => setManualAuthor(event.target.value)} /></label>
+            <label className="field">List price<input className="trade-price-input" inputMode="decimal" value={manualPrice} onChange={(event) => setManualPrice(event.target.value)} placeholder="0.00" /></label>
+            <button className="btn primary" type="button" onClick={() => void addManualLine()}>Add book by hand</button>
+          </div>
+        ) : (
+          <button className="btn" type="button" onClick={() => setManualOpen(true)}>No barcode / enter title by hand</button>
+        )}
         {lines.length === 0 ? <p className="muted">Scan a used book to start this buy.</p> : null}
         {lines.map((line, index) => (
           <div key={`${line.code}-${index}`} className="card" style={{ marginBottom: 8 }}>
-            <strong>{line.title}</strong>
-            <div className="muted">{line.author} · on hand {line.onHand} · shelf {money(line.shelfPriceCents)} · {line.stickerLabel || "Sticker pending"}</div>
-            {line.list_price_assumed ? <div className="banner">List price not found — assumed $15.00. Confirm or edit. <a href="#competitor-pricing">Check competitor prices</a></div> : null}
+            {line.title_missing || line.title === TITLE_NOT_FOUND ? (
+              <label className="field">Title not found
+                <input value={line.title === TITLE_NOT_FOUND ? "" : line.title} placeholder="Enter the title" onChange={(event) => {
+                  const title = event.target.value;
+                  setLines(lines.map((row, rowIndex) => rowIndex === index ? { ...row, title: title || TITLE_NOT_FOUND, title_missing: !title.trim() } : row));
+                }} onBlur={(event) => {
+                  const title = event.currentTarget.value.trim();
+                  const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, title: title || TITLE_NOT_FOUND, title_missing: !title, accepted: Boolean(title) && !row.list_price_assumed } : row);
+                  void requote(next);
+                }} />
+              </label>
+            ) : <strong>{line.title}</strong>}
+            <div className="muted">{line.author} · on hand {line.onHand} · shelf {line.list_price_assumed ? "—" : money(line.shelfPriceCents)} · {line.stickerLabel || "Sticker pending"}</div>
+            {line.list_price_assumed ? <div className="banner">List price not found. Enter a list price before this book can be accepted. <a href="#competitor-pricing">Check competitor prices</a></div> : null}
             <div id="competitor-pricing" className="comp-lookup">
               <strong>Competitor Pricing Lookup</strong>
               <div className="toolbar">
@@ -1200,13 +1315,18 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                   void api<{ data?: { suggested_list_cents?: number | null } }>(`/api/v1/staff/pricing/comps?isbn=${encodeURIComponent(line.isbn_13)}&${storeQuery}`)
                     .then((payload) => {
                       const cents = payload.data?.suggested_list_cents;
-                      if (!cents) return;
-                      const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: cents, list_price_assumed: false, comp_source: "google_books", comp_price_cents: cents } : row);
+                      if (!cents) {
+                        setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, comp_note: "No list price came back from the free comps. Enter a price by hand." } : row));
+                        setScanNote("No list price came back from the free comps. Enter a price by hand.");
+                        return;
+                      }
+                      const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: cents, list_price_assumed: false, accepted: row.title !== TITLE_NOT_FOUND && !row.title_missing, comp_source: "google_books", comp_price_cents: cents, comp_note: "" } : row);
                       void requote(next);
                     })
                     .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not load competitor prices."));
                 }}>Fetch free comps</button>
               </div>
+              {line.comp_note ? <p className="banner" role="status">{line.comp_note}</p> : null}
               <label className="field">Manual comp ($)
                 <input
                   placeholder="Enter a seen price"
@@ -1273,16 +1393,22 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                 </select>
               </label>
               <label className="field">List price
+                {line.list_price_assumed ? <span className="muted">List price not found</span> : null}
                 <input
-                  value={(line.list_cents / 100).toFixed(2)}
+                  className="trade-price-input"
+                  inputMode="decimal"
+                  placeholder="Enter list price"
+                  value={line.list_price_assumed ? "" : (line.list_cents / 100).toFixed(2)}
                   onChange={(event) => {
                     const cents = Math.round(Number(event.target.value) * 100);
-                    const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: Number.isFinite(cents) ? cents : row.list_cents, list_price_assumed: false } : row);
+                    const priced = Number.isFinite(cents) && cents > 0;
+                    const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: priced ? cents : 0, list_price_assumed: !priced, accepted: priced && row.title !== TITLE_NOT_FOUND && !row.title_missing } : row);
                     setLines(next);
                   }}
                   onBlur={(event) => {
                     const cents = Math.round(Number(event.currentTarget.value) * 100);
-                    const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: Number.isFinite(cents) && cents > 0 ? cents : row.list_cents, list_price_assumed: false } : row);
+                    const priced = Number.isFinite(cents) && cents > 0;
+                    const next = lines.map((row, rowIndex) => rowIndex === index ? { ...row, list_cents: priced ? cents : row.list_cents, list_price_assumed: !priced, accepted: priced && row.title !== TITLE_NOT_FOUND && !row.title_missing } : row);
                     void requote(next);
                   }}
                 />
@@ -1310,7 +1436,7 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
           <p><strong>Store credit {money(totals.credit)}</strong></p>
           <p><strong>Cash {money(totals.cash)}</strong></p>
         </div>
-        <button className="btn primary" type="button" disabled={!lines.length} onClick={() => void acceptBatch()}>Accept batch</button>
+        <button className="btn primary" type="button" disabled={!lines.length || lines.some((line) => line.accepted && tradeInLineBlocked({ title: line.title, listPriceAssumed: line.list_price_assumed, listCents: line.list_cents }))} onClick={() => void acceptBatch()}>Accept batch</button>
         {receipt ? (
           <div className="banner match print-receipt">
             <strong>{storeName}</strong>

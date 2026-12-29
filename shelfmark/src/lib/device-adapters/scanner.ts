@@ -42,6 +42,14 @@ function cameraVideo(container: HTMLElement | null): HTMLVideoElement {
   return video;
 }
 
+function releaseStream(stream: MediaStream | null): void {
+  stream?.getTracks().forEach((track) => track.stop());
+}
+
+function isCancelledStart(_error: unknown, cancelled: boolean): boolean {
+  return cancelled;
+}
+
 async function openCamera(): Promise<MediaStream> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
@@ -60,6 +68,7 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
   private stream: MediaStream | null = null;
   private timer: number | null = null;
   private stopped = true;
+  private generation = 0;
 
   async isSupported(): Promise<boolean> {
     const ctor = (globalThis as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
@@ -75,36 +84,51 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
   }
 
   async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void> {
+    const generation = ++this.generation;
     this.stopped = false;
+    let stream: MediaStream | null = null;
     try {
-      this.stream = await openCamera();
+      stream = await openCamera();
+      if (this.stopped || generation !== this.generation) {
+        releaseStream(stream);
+        return;
+      }
+      this.stream = stream;
       const video = cameraVideo(container);
-      video.srcObject = this.stream;
+      video.srcObject = stream;
       await video.play();
+      if (this.stopped || generation !== this.generation) return;
       const ctor = (globalThis as unknown as { BarcodeDetector: DetectorCtor }).BarcodeDetector;
       const detector = new ctor({ formats: ["ean_13", "ean_8", "upc_a", "code_128"] });
       const tick = async () => {
-        if (this.stopped) return;
+        if (this.stopped || generation !== this.generation) return;
         try {
           const codes = await detector.detect(video);
           const value = codes[0]?.rawValue;
           if (value) onScan({ raw_barcode: value, source: "camera", captured_at: new Date().toISOString() });
           else onMiss?.();
         } catch (error) {
-          onError(error instanceof Error ? error : new Error("Camera scan failed."));
+          if (!this.stopped && generation === this.generation) {
+            onError(error instanceof Error ? error : new Error("Camera scan failed."));
+          }
         }
         this.timer = window.setTimeout(() => { void tick(); }, 60);
       };
       void tick();
     } catch (error) {
+      releaseStream(stream);
+      if (this.stream === stream) this.stream = null;
+      if (isCancelledStart(error, this.stopped || generation !== this.generation)) return;
       onError(error instanceof Error ? error : new Error("Camera access was blocked."));
     }
   }
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.generation += 1;
     if (this.timer) window.clearTimeout(this.timer);
-    this.stream?.getTracks().forEach((track) => track.stop());
+    this.timer = null;
+    releaseStream(this.stream);
     this.stream = null;
   }
 
@@ -119,6 +143,8 @@ class WebZxingFallbackAdapter implements ScannerAdapter {
   readonly id = "web-zxing" as const;
   private stopReader: (() => void) | null = null;
   private stream: MediaStream | null = null;
+  private stopped = true;
+  private generation = 0;
 
   async isSupported(): Promise<boolean> {
     return typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
@@ -129,27 +155,47 @@ class WebZxingFallbackAdapter implements ScannerAdapter {
   }
 
   async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void> {
+    const generation = ++this.generation;
+    this.stopped = false;
+    let stream: MediaStream | null = null;
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
+      if (this.stopped || generation !== this.generation) return;
       const video = cameraVideo(container);
-      this.stream = await openCamera();
-      video.srcObject = this.stream;
+      stream = await openCamera();
+      if (this.stopped || generation !== this.generation) {
+        releaseStream(stream);
+        return;
+      }
+      this.stream = stream;
+      video.srcObject = stream;
       await video.play();
+      if (this.stopped || generation !== this.generation) return;
       const reader = new BrowserMultiFormatReader();
       const controls = await reader.decodeFromVideoElement(video, (result) => {
+        if (this.stopped || generation !== this.generation) return;
         if (result) onScan({ raw_barcode: result.getText(), source: "camera", captured_at: new Date().toISOString() });
         else onMiss?.();
       });
+      if (this.stopped || generation !== this.generation) {
+        controls.stop();
+        return;
+      }
       this.stopReader = () => controls.stop();
     } catch (error) {
+      releaseStream(stream);
+      if (this.stream === stream) this.stream = null;
+      if (isCancelledStart(error, this.stopped || generation !== this.generation)) return;
       onError(error instanceof Error ? error : new Error("Camera fallback could not start."));
     }
   }
 
   async stop(): Promise<void> {
+    this.stopped = true;
+    this.generation += 1;
     this.stopReader?.();
     this.stopReader = null;
-    this.stream?.getTracks().forEach((track) => track.stop());
+    releaseStream(this.stream);
     this.stream = null;
   }
 

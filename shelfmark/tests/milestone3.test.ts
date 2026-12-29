@@ -216,7 +216,8 @@ describe("milestone 3 nudges and mobile API", () => {
       is_sample: true,
     })).toBeNull();
     expect(lowStockNudge({ id: "3", title: "Water", qty_on_hand: 1, reorder_point: 6, is_sample: false })?.kind).toBe("LOW_STOCK");
-    expect(tradeInFallbackNudge(true)?.title).toContain("$15.00");
+    expect(tradeInFallbackNudge(true)?.title).toBe("List price not found");
+    expect(tradeInFallbackNudge(true)?.detail).toContain("not a real price");
     expect(redeemCapNudge(1200, 500)?.title).toBe("Max $5.00");
     expect(redeemCapNudge(400, 500)).toBeNull();
   });
