@@ -66,8 +66,8 @@ export function tradeInFallbackNudge(listPriceAssumed: boolean): Nudge | null {
   return {
     id: "trade-in-fallback",
     kind: "TRADE_IN_FALLBACK",
-    title: "List price not found — assumed $15.00",
-    detail: "Confirm or edit the list price. The quote updates from the value you enter.",
+    title: "List price not found",
+    detail: "Enter a list price before this book can be accepted. The $15.00 fallback is not a real price.",
   };
 }
 

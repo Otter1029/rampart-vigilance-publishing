@@ -55,11 +55,18 @@ export function CameraScan({ onCode }: { onCode: (code: string) => void }) {
     }
 
     async function start() {
+      let local: MediaStream | null = null;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-        if (!video) return;
+        local = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        if (stopped || !video) {
+          local.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = local;
         video.srcObject = stream;
         await video.play();
+        if (stopped) return;
+        setError("");
         const DetectorCtor = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => Detector }).BarcodeDetector;
         if (DetectorCtor) {
           const detector = new DetectorCtor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
@@ -78,13 +85,21 @@ export function CameraScan({ onCode }: { onCode: (code: string) => void }) {
           return;
         }
         const { BrowserMultiFormatReader } = await import("@zxing/browser");
+        if (stopped) return;
         const reader = new BrowserMultiFormatReader();
         controls = await reader.decodeFromVideoElement(video, (result) => {
           if (!result || stopped) return;
           accept(result.getText());
         });
+        if (stopped) {
+          controls.stop();
+          controls = null;
+          return;
+        }
         stream = null;
       } catch {
+        local?.getTracks().forEach((track) => track.stop());
+        if (stopped) return;
         setError("Camera access was blocked or is unavailable. Use a USB scanner or type the ISBN.");
         setActive(false);
       }

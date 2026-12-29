@@ -4,7 +4,7 @@ import { sql } from "@/lib/db";
 import { json, readJson, text } from "@/lib/http";
 import { normalizeScan } from "@/lib/isbn";
 import { duplicateCap, matchWishlists } from "@/lib/inventory";
-import { lookupIsbn } from "@/lib/lookup";
+import { lookupIsbnReport, lookupMissNote } from "@/lib/lookup";
 import { loadSquareConfig } from "@/lib/square";
 import { quoteBuyback, suggestCategory, type UsedGrade } from "@/lib/buyback";
 
@@ -26,9 +26,17 @@ export async function POST(request: Request) {
       [session.store.id, normalized.lookup, normalized.isbn13, normalized.upc, normalized.kind === "plu" ? normalized.lookup : null, normalized.isbn10],
     );
     let metadata = null;
+    let metadataNote: string | null = null;
     if (normalized.isbn13) {
       const square = await loadSquareConfig(session.store.id);
-      metadata = await lookupIsbn(normalized.isbn13, square.googleBooksKey);
+      const report = await lookupIsbnReport(normalized.isbn13, square.googleBooksKey);
+      metadata = report.metadata;
+      const localTitle = (local[0] as { title?: string } | undefined)?.title ?? null;
+      metadataNote = lookupMissNote(normalized.isbn13, report, localTitle);
+    } else if (!local.length) {
+      metadataNote = "That code is not in this store, and it is not an ISBN that Open Library or Google Books can look up.";
+    } else {
+      metadataNote = `Found in this store: ${(local[0] as { title?: string }).title ?? normalized.lookup}.`;
     }
     const title = (local[0] as { title?: string } | undefined)?.title ?? metadata?.title ?? null;
     const onHand = await sql<{ n: string }>(
@@ -38,7 +46,7 @@ export async function POST(request: Request) {
       [session.store.id, normalized.isbn13, title],
     );
     const wishlists = await matchWishlists(session.store.id, normalized.isbn13, title);
-    const listCents = metadata?.list_price_cents ?? (local[0] as { retail_price_cents?: number } | undefined)?.retail_price_cents ?? 1500;
+    const listCents = metadata?.list_price_cents ?? (local[0] as { retail_price_cents?: number } | undefined)?.retail_price_cents ?? 0;
     const category = suggestCategory(title ?? "", metadata?.category);
     const quote = quoteBuyback({
       grade: "VG",
@@ -63,6 +71,7 @@ export async function POST(request: Request) {
       normalized,
       local,
       metadata,
+      metadataNote,
       onHand: Number(onHand[0]?.n ?? 0),
       wishlists,
       suggestedCategory: category,

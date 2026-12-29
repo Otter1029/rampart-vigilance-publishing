@@ -289,6 +289,7 @@ export function CounterCheckout({
         <div className="fields">
           <label className="field">Gift card amount<input value={giftTender} onChange={(event) => setGiftTender(event.target.value)} /></label>
           <label className="field">Gift card code<input value={lookupCode} onChange={(event) => setLookupCode(event.target.value)} placeholder="CB-XXXX-XXXX-XXXX" /></label>
+          <button className="btn" type="button" onClick={() => void lookup()}>Look up gift card</button>
           <label className="field">Store credit amount<input value={creditTender} onChange={(event) => setCreditTender(event.target.value)} /></label>
           <label className="field">Customer search<input value={customerQuery} onChange={(event) => setCustomerQuery(event.target.value)} /></label>
           <label className="field">Cash tendered<input value={cashTendered} onChange={(event) => setCashTendered(event.target.value)} /></label>
