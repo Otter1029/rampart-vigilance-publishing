@@ -413,7 +413,7 @@ export function FloorScanPanel({
           void adapter.stop();
           setCameraOpen(false);
         }
-      }, (error) => setCameraError(error.message));
+      }, (error) => setCameraError(error.message), () => dispatcher.current.cameraMiss());
       setTorchAvailable(adapter.getCapabilities().torch);
     });
     return () => {

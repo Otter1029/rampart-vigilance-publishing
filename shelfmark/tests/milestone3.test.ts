@@ -63,6 +63,17 @@ describe("milestone 3 floor scans", () => {
     expect(second).toBeNull();
   });
 
+  it("holds a camera barcode until it leaves the frame, then allows the next copy", () => {
+    const dispatcher = new ScanDispatcher(800);
+    const first = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:00Z" }, 1000);
+    const held = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:02Z" }, 3000);
+    dispatcher.cameraMiss();
+    const nextCopy = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:04Z" }, 5000);
+    expect(first?.normalized_isbn13).toBe("9780306809422");
+    expect(held).toBeNull();
+    expect(nextCopy?.normalized_isbn13).toBe("9780306809422");
+  });
+
   it("advances SEC-BAY-TIER shelf codes", () => {
     expect(nextShelfCode("TEX-01-A")).toBe("TEX-01-B");
   });

@@ -40,7 +40,7 @@ export function KerriCounterCheatSheet({
         <ul>
           <li>Barcoded books: Scan the back 978/979 barcode and cover the tiny 5-digit price code on the right. Mass-market paperbacks often have the 978 barcode on the inside front cover.</li>
           <li>No barcode / pre-1970 / torn jacket: Keep the book in the fallback tote. At the counter, tap No Barcode / Vintage, type Title + Author, tap the sticker price, and hit Save & Next Book.</li>
-          <li>Spotty Wi-Fi: Keep scanning and watch the Offline · N queued pill. At the counter, tap the pill, then Sync Now, and wait until it says Online · Synced (0).</li>
+          <li>Spotty Wi-Fi: Keep scanning and watch the Offline · N queued pill. Scans sync automatically when signal returns. Use Sync Now only if the queue is still waiting.</li>
         </ul>
         <h2>3. Used-Book Trade-Ins & Customer Credit</h2>
         <ul>

@@ -7,15 +7,25 @@ export type DispatchedScan = FloorScan & { source: ScanSource; captured_at: stri
 export class ScanDispatcher {
   private lastKey: string | null = null;
   private lastAt: number | null = null;
+  private cameraHoldKey: string | null = null;
   private buffer = "";
   private lastStroke = 0;
 
   constructor(private readonly cooldownMs = 800) {}
 
+  cameraMiss(): void {
+    this.cameraHoldKey = null;
+  }
+
   accept(event: RawScanEvent, now = Date.now()): DispatchedScan | null {
     const scan = normalizeFloorScan(event.raw_barcode);
     const key = scanDedupeKey(scan);
-    if (this.lastKey === key && withinCooldown(this.lastAt, now, this.cooldownMs)) return null;
+    if (event.source === "camera") {
+      if (this.cameraHoldKey === key) return null;
+      this.cameraHoldKey = key;
+    } else if (this.lastKey === key && withinCooldown(this.lastAt, now, this.cooldownMs)) {
+      return null;
+    }
     this.lastKey = key;
     this.lastAt = now;
     return { ...scan, source: event.source, captured_at: event.captured_at };

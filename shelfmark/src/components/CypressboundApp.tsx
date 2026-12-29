@@ -585,7 +585,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {error ? <div className="banner">{error}</div> : null}
         {supportToast ? <div className="banner match" role="status">{supportToast}</div> : null}
         {boot?.viewer.stage === "preview" ? <div className="banner">Preview is read-only. Open the published app to save scans, trade-ins, and orders.</div> : null}
-        {offlineBanner ? <div className="banner">Offline — showing last saved data. Scans stay in the queue until Sync Now.</div> : null}
+        {offlineBanner ? <div className="banner">Offline — showing last saved data. Scans queue on this device and sync automatically when signal returns.</div> : null}
         {boot && screen === "floor" && quickStartOpen && setupOpen ? (
           <GuidedStoreSetup
             storeName={boot.store.display_name}

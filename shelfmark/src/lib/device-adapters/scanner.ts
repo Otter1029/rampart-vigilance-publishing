@@ -17,7 +17,7 @@ export interface ScannerAdapter {
   readonly id: "web-barcode-detector" | "web-zxing" | "capacitor-mlkit";
   isSupported(): Promise<boolean>;
   getCapabilities(): ScannerCapabilities;
-  start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void): Promise<void>;
+  start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void>;
   stop(): Promise<void>;
   setTorch(enabled: boolean): Promise<void>;
 }
@@ -74,7 +74,7 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
     return { torch: Boolean(caps?.torch), continuousFocus: Boolean(caps?.focusMode?.includes("continuous")), nativeOverlay: false };
   }
 
-  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void): Promise<void> {
+  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void> {
     this.stopped = false;
     try {
       this.stream = await openCamera();
@@ -89,6 +89,7 @@ class WebBarcodeDetectorAdapter implements ScannerAdapter {
           const codes = await detector.detect(video);
           const value = codes[0]?.rawValue;
           if (value) onScan({ raw_barcode: value, source: "camera", captured_at: new Date().toISOString() });
+          else onMiss?.();
         } catch (error) {
           onError(error instanceof Error ? error : new Error("Camera scan failed."));
         }
@@ -127,7 +128,7 @@ class WebZxingFallbackAdapter implements ScannerAdapter {
     return { torch: false, continuousFocus: false, nativeOverlay: false };
   }
 
-  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void): Promise<void> {
+  async start(container: HTMLElement | null, onScan: (event: RawScanEvent) => void, onError: (err: Error) => void, onMiss?: () => void): Promise<void> {
     try {
       const { BrowserMultiFormatReader } = await import("@zxing/browser");
       const video = cameraVideo(container);
@@ -137,6 +138,7 @@ class WebZxingFallbackAdapter implements ScannerAdapter {
       const reader = new BrowserMultiFormatReader();
       const controls = await reader.decodeFromVideoElement(video, (result) => {
         if (result) onScan({ raw_barcode: result.getText(), source: "camera", captured_at: new Date().toISOString() });
+        else onMiss?.();
       });
       this.stopReader = () => controls.stop();
     } catch (error) {

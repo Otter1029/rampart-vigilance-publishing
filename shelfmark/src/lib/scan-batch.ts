@@ -1,6 +1,7 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 import { queryOne, withTransaction } from "./db";
 import { normalizeFloorScan } from "./floor-scan";
+import { quoteBuyback, stickerForPrice, suggestCategory } from "./buyback";
 import { allocateCode, duplicateCap, onHandCopies, writeLedger, yyyymm } from "./inventory";
 import { lookupIsbn, type BookMetadata } from "./lookup";
 import { loadSquareConfig } from "./square";
@@ -183,6 +184,27 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
       const title = metadata?.title || local?.title || null;
       const onHand = await onHandCopies(storeId, isbn, title || isbn, query);
       const cap = await duplicateCap(storeId, query);
+      const pricedMatch = await queryOne<{ retail_price_cents: number; cost_cents: number | null; buyback_category: string | null }>(
+        query,
+        `select retail_price_cents, cost_cents, buyback_category
+           from catalog_items
+          where store_id = $1 and archived_at is null and item_type = 'book_used'
+            and isbn_13 = $2 and condition_grade = 'VG' and retail_price_cents is not null and retail_price_cents > 0
+          order by updated_at desc
+          limit 1`,
+        [storeId, isbn],
+      );
+      let retailPrice = pricedMatch?.retail_price_cents ?? null;
+      if (retailPrice == null && metadata?.list_price_cents) {
+        retailPrice = quoteBuyback({
+          grade: "VG",
+          category: suggestCategory(title || isbn, metadata.category),
+          listCents: metadata.list_price_cents,
+          onHand,
+        }).shelfPriceCents;
+      }
+      const needsPrice = retailPrice == null || retailPrice <= 0;
+      const sticker = retailPrice && retailPrice > 0 ? stickerForPrice(retailPrice) : null;
       const sku = await allocateCode(
         storeId,
         `used-${yyyymm()}`,
@@ -194,8 +216,9 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
         query,
         `insert into catalog_items (
           store_id, item_type, sku, isbn_13, title, author, publisher, publication_year, binding, cover_url, category,
-          condition_grade, shelf_section, shelf_bin, retail_price_cents, qty_on_hand, metadata_source, is_sample
-        ) values ($1,'book_used',$2,$3,$4,$5,$6,$7,$8,$9,$10,'VG',$11,$12,$13,1,$14,false)
+          condition_grade, buyback_category, sticker_tier, square_pos_sku, shelf_section, shelf_bin, cost_cents,
+          retail_price_cents, qty_on_hand, metadata_source, is_sample, notes
+        ) values ($1,'book_used',$2,$3,$4,$5,$6,$7,$8,$9,$10,'VG',$11,$12,$13,$14,$15,$16,$17,1,$18,false,$19)
         returning id, qty_on_hand`,
         [
           storeId,
@@ -208,10 +231,15 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
           metadata?.binding ?? null,
           metadata?.cover_url ?? null,
           metadata?.category ?? null,
+          pricedMatch?.buyback_category ?? (title ? suggestCategory(title, metadata?.category) : null),
+          sticker?.tier ?? "NONE",
+          sticker?.squareSku ?? null,
           shelf.section,
           shelf.bin,
-          metadata?.list_price_cents ?? null,
+          pricedMatch?.cost_cents ?? null,
+          needsPrice ? null : retailPrice,
           metadata?.metadata_source ?? "manual",
+          needsPrice ? "Needs a price before sale." : null,
         ],
       );
       if (created) {
@@ -219,8 +247,8 @@ async function applyOneScan(storeId: string, actor: string, scan: ScanBatchItem)
       }
       const miss = !metadata;
       const duplicate = onHand + 1 >= cap && onHand >= 1;
-      const status = miss || duplicate ? "NEEDS_REVIEW" : "SYNCED";
-      const reason = miss ? "METADATA_MISS" : duplicate ? "DUPLICATE_CAP_HIT" : null;
+      const status = miss || duplicate || needsPrice ? "NEEDS_REVIEW" : "SYNCED";
+      const reason = needsPrice ? "NEEDS_PRICE" : miss ? "METADATA_MISS" : duplicate ? "DUPLICATE_CAP_HIT" : null;
       return finish(status, reason, created?.id ?? null, created?.qty_on_hand ?? 1, title || `Needs review · ${isbn}`);
     }
 
