@@ -27,7 +27,11 @@ export async function GET(request: Request) {
     }
     const journalNo = `CB-${start.replaceAll("-", "")}`;
     const csv = system === "XERO"
-      ? renderXeroCsv(journal.lines, `CypressBound ${start} to ${end}`, end)
+      ? renderXeroCsv(journal.lines, `CypressBound ${start} to ${end}`, end, {
+        taxRate: journal.map.tax_rate_name,
+        trackingName: journal.map.tracking_name,
+        trackingOption: journal.map.tracking_option,
+      })
       : renderQboCsv(journal.lines, journalNo, end);
     if (!formulaSafeCsv(csv)) {
       return json({ error: "Export blocked because a cell failed formula-injection checks." }, 500);

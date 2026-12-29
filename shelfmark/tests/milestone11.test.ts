@@ -289,7 +289,7 @@ describe("milestone 11 payments, gift cards, and accounting", () => {
     const qbo = await exportJournal(new Request(`http://127.0.0.1:43123/api/v1/staff/accounting/export?store=the-printed-page-ingram&system=QBO&start=${today}&end=${today}`));
     expect(qbo.status).toBe(200);
     const qboCsv = await qbo.text();
-    expect(qboCsv.startsWith("JournalNo,JournalDate,AccountName,Debits,Credits,Description,Name")).toBe(true);
+    expect(qboCsv.startsWith("Journal No.,Journal Date,Account Name,Journal/Description,Debits,Credits,Name")).toBe(true);
 
     const xero = await exportJournal(new Request(`http://127.0.0.1:43123/api/v1/staff/accounting/export?store=the-printed-page-ingram&system=XERO&start=${today}&end=${today}&preview=1`));
     expect(xero.status).toBe(200);

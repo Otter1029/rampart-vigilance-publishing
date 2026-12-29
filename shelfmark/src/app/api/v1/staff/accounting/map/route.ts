@@ -36,6 +36,9 @@ export async function PUT(request: Request) {
       "clearing_external_acct",
       "clearing_cash_acct",
       "processor_fee_expense_acct",
+      "tax_rate_name",
+      "tracking_name",
+      "tracking_option",
     ];
     for (const field of fields) {
       const value = text(body[field]);
