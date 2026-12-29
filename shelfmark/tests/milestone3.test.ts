@@ -66,9 +66,11 @@ describe("milestone 3 floor scans", () => {
   it("holds a camera barcode until it leaves the frame, then allows the next copy", () => {
     const dispatcher = new ScanDispatcher(800);
     const first = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:00Z" }, 1000);
-    const held = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:02Z" }, 3000);
-    dispatcher.cameraMiss();
-    const nextCopy = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:04Z" }, 5000);
+    const held = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:01Z" }, 1800);
+    dispatcher.cameraMiss(2000);
+    expect(dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:02Z" }, 2200)).toBeNull();
+    dispatcher.cameraMiss(3700);
+    const nextCopy = dispatcher.accept({ raw_barcode: "9780306809422", source: "camera", captured_at: "2026-12-30T16:00:04Z" }, 3800);
     expect(first?.normalized_isbn13).toBe("9780306809422");
     expect(held).toBeNull();
     expect(nextCopy?.normalized_isbn13).toBe("9780306809422");
