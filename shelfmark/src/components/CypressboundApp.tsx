@@ -1213,7 +1213,7 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                   onBlur={(event) => {
                     const cents = Math.round(Number(event.currentTarget.value) * 100);
                     if (!line.isbn_13 || !Number.isFinite(cents) || cents <= 0) return;
-                    void api<{ data?: { suggested_resale_cents?: number; trade_in_credit_cents?: number; online_eligible?: boolean } }>(`/api/v1/staff/pricing/comps?${storeQuery}`, {
+                    void api<{ data?: { suggested_resale_cents?: number; trade_in_credit_cents?: number; online_eligible?: boolean; duplicate_cap_note?: string | null } }>(`/api/v1/staff/pricing/comps?${storeQuery}`, {
                       method: "POST",
                       body: JSON.stringify({ isbn: line.isbn_13, price_cents: cents, source: "manual", condition_grade: line.condition_grade, buyback_category: line.buyback_category, on_hand: line.onHand }),
                     }).then((payload) => {
@@ -1225,8 +1225,13 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                         comp_price_cents: cents,
                         shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents,
                         creditCents: payload.data?.trade_in_credit_cents ?? row.creditCents,
+                        note: payload.data?.duplicate_cap_note || row.note,
                       } : row);
-                      void requote(next);
+                      void requote(next).then(() => {
+                        if (payload.data?.duplicate_cap_note) {
+                          setLines((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, note: payload.data?.duplicate_cap_note || row.note, shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents } : row));
+                        }
+                      });
                     }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that comp."));
                   }}
                 />

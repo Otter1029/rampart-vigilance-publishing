@@ -91,7 +91,14 @@ export async function lookupComps(storeId: string, isbn: string) {
 }
 
 export function recalcFromComp(input: { priceCents: number; grade?: UsedGrade; category?: BuybackCategory; onHand?: number }) {
-  const quote = quoteBuyback({
+  const market = quoteBuyback({
+    grade: input.grade ?? "VG",
+    category: input.category ?? "OTHER",
+    listCents: input.priceCents,
+    onHand: 0,
+    listPriceAssumed: false,
+  });
+  const buyback = quoteBuyback({
     grade: input.grade ?? "VG",
     category: input.category ?? "OTHER",
     listCents: input.priceCents,
@@ -99,10 +106,14 @@ export function recalcFromComp(input: { priceCents: number; grade?: UsedGrade; c
     listPriceAssumed: false,
   });
   return {
-    suggested_resale_cents: quote.shelfPriceCents,
-    trade_in_credit_cents: quote.creditCents,
-    online_eligible: estimateOnlineNet(quote.shelfPriceCents) >= 800,
+    suggested_resale_cents: market.shelfPriceCents,
+    trade_in_credit_cents: buyback.creditCents,
+    online_eligible: estimateOnlineNet(market.shelfPriceCents) >= 800,
     list_price_assumed: false,
+    duplicate_cap_hit: buyback.duplicateCapHit,
+    duplicate_cap_note: buyback.duplicateCapHit
+      ? `Manual comp saved. Duplicate cap is a buying rule: with ${input.onHand ?? 0} already on hand, a new copy is accepted only at the $1.00 tier.`
+      : null,
   };
 }
 
