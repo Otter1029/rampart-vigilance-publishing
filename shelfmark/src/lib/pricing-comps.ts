@@ -3,6 +3,7 @@ import { sql, sqlOne } from "./db";
 import { isValidIsbn13 } from "./isbn";
 import { quoteBuyback, type BuybackCategory, type UsedGrade } from "./buyback";
 import { estimateOnlineNet } from "./buyback";
+import { loadSquareConfig } from "./square";
 
 export type PricingComp = {
   source: string;
@@ -29,14 +30,21 @@ async function getJson(url: string): Promise<unknown | null> {
   }
 }
 
+export async function fetchGoogleBooksComp(isbn13: string, googleKey?: string | null): Promise<PricingComp | null> {
+  const params = new URLSearchParams({ q: `isbn:${isbn13}` });
+  const key = googleKey?.trim() || "";
+  if (key) params.set("key", key);
+  const payload = await getJson(`https://www.googleapis.com/books/v1/volumes?${params.toString()}`) as { items?: Array<{ saleInfo?: { listPrice?: { amount?: number }; retailPrice?: { amount?: number } } }> } | null;
+  const sale = payload?.items?.[0]?.saleInfo;
+  const amount = sale?.listPrice?.amount ?? sale?.retailPrice?.amount;
+  if (typeof amount !== "number") return { source: "google_books", price_cents: null, url: `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}` };
+  return { source: "google_books", price_cents: Math.round(amount * 100), url: `https://books.google.com/books?vid=ISBN${isbn13}` };
+}
+
 export const googleBooksAdapter: PricingCompAdapter = {
   source: "google_books",
   async fetch(isbn13) {
-    const payload = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}`) as { items?: Array<{ saleInfo?: { listPrice?: { amount?: number }; retailPrice?: { amount?: number } } }> } | null;
-    const sale = payload?.items?.[0]?.saleInfo;
-    const amount = sale?.listPrice?.amount ?? sale?.retailPrice?.amount;
-    if (typeof amount !== "number") return { source: "google_books", price_cents: null, url: `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}` };
-    return { source: "google_books", price_cents: Math.round(amount * 100), url: `https://books.google.com/books?vid=ISBN${isbn13}` };
+    return fetchGoogleBooksComp(isbn13);
   },
 };
 
@@ -70,8 +78,11 @@ export async function lookupComps(storeId: string, isbn: string) {
     [storeId, isbn13],
   );
   if (cached.length === 0) {
+    const square = await loadSquareConfig(storeId);
     for (const adapter of pricingAdapters) {
-      const comp = await adapter.fetch(isbn13);
+      const comp = adapter.source === "google_books"
+        ? await fetchGoogleBooksComp(isbn13, square.googleBooksKey)
+        : await adapter.fetch(isbn13);
       if (!comp) continue;
       await sql(
         `insert into isbn_market_comps (store_id, isbn13, source, price_cents, url, fetched_at, expires_at)

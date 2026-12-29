@@ -53,6 +53,8 @@ export function FloorScanPanel({
   onError,
   onScanned,
   onLookup,
+  lookupBusy = false,
+  lookupNote = "",
 }: {
   storeId: string;
   storeQuery: string;
@@ -61,6 +63,8 @@ export function FloorScanPanel({
   onError: (value: string) => void;
   onScanned: () => void;
   onLookup?: (value: string) => void;
+  lookupBusy?: boolean;
+  lookupNote?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraHost = useRef<HTMLDivElement>(null);
@@ -216,6 +220,10 @@ export function FloorScanPanel({
 
   const queueScan = useCallback(async (raw: string, source: PendingScan["source"]) => {
     if (mode === "lookup") {
+      if (source === "camera") {
+        const held = dispatcher.current.accept({ raw_barcode: raw, source, captured_at: new Date().toISOString() });
+        if (!held) return;
+      }
       onLookup?.(raw);
       setCode("");
       inputRef.current?.focus({ preventScroll: true });
@@ -401,19 +409,35 @@ export function FloorScanPanel({
     };
   }, [wakeWanted]);
 
+  const queueScanRef = useRef(queueScan);
+  const continuousRef = useRef(continuous);
+  queueScanRef.current = queueScan;
+  continuousRef.current = continuous;
+
   useEffect(() => {
     if (!cameraOpen) return;
     let cancelled = false;
+    setCameraError("");
     void createCameraScannerAdapter().then(async (adapter) => {
-      if (cancelled) return;
+      if (cancelled) {
+        await adapter.stop();
+        return;
+      }
       adapterRef.current = adapter;
       await adapter.start(cameraHost.current, (event) => {
-        void queueScan(event.raw_barcode, "camera");
-        if (!continuous) {
+        void queueScanRef.current(event.raw_barcode, "camera");
+        if (!continuousRef.current) {
           void adapter.stop();
           setCameraOpen(false);
         }
-      }, (error) => setCameraError(error.message));
+      }, (error) => {
+        if (!cancelled) setCameraError(error.message.replace(/\.+$/, ""));
+      }, () => dispatcher.current.cameraMiss());
+      if (cancelled) {
+        await adapter.stop();
+        return;
+      }
+      setCameraError("");
       setTorchAvailable(adapter.getCapabilities().torch);
     });
     return () => {
@@ -421,7 +445,7 @@ export function FloorScanPanel({
       void adapterRef.current?.stop();
       adapterRef.current = null;
     };
-  }, [cameraOpen, continuous, queueScan]);
+  }, [cameraOpen]);
 
   const pending = pendingCount(rows);
   const codes = [...FLOOR_SECTIONS.flatMap(([section]) => shelfCodesForSection(section)), ...HOLD_BINS];
@@ -522,10 +546,15 @@ export function FloorScanPanel({
       </div>
       <form className="scanrow" onSubmit={(event) => { event.preventDefault(); void queueScan(code, "manual"); setCode(""); inputRef.current?.focus({ preventScroll: true }); }}>
         <input ref={inputRef} className={rapid ? "rapid-scan-input" : undefined} value={code} onChange={(event) => setCode(event.target.value)} placeholder="Scan or type ISBN, UPC, PLU, or SKU" inputMode="numeric" autoFocus />
+        <button className="btn primary scan-submit" type="submit" disabled={mode === "lookup" && lookupBusy}>
+          {mode === "lookup" ? (lookupBusy ? "Looking up…" : "Look Up") : "Add"}
+        </button>
         <button className="btn primary camera-toggle" type="button" onClick={() => { setCameraError(""); setCameraOpen((value) => !value); }}>{cameraOpen ? "Close camera" : "Camera Scan"}</button>
       </form>
+      {mode === "lookup" && lookupBusy ? <p className="lookup-status" role="status">Looking up that code…</p> : null}
+      {mode === "lookup" && lookupNote ? <p className="banner lookup-status" role="status">{lookupNote}</p> : null}
       <button className="btn" type="button" onClick={() => setVintageOpen(true)}>No Barcode / Vintage</button>
-      {cameraError ? <p className="banner">{cameraError}. Type the ISBN or use a USB scanner.</p> : null}
+      {cameraError ? <p className="banner">{cameraError.replace(/\.+$/, "")}. Type the ISBN or use a USB scanner.</p> : null}
       {cameraOpen ? (
         <div className="camera viewfinder">
           <div ref={cameraHost} />

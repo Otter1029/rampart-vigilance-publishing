@@ -187,8 +187,9 @@ th { color: var(--muted); font-weight: 600; }
 .settings-screen { display: grid; gap: 14px; max-width: 100%; }
 .sheet { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 10px 0; }
 .code-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.viewfinder { position: relative; min-height: 180px; max-height: 220px; }
+.viewfinder { position: relative; min-height: 180px; max-height: none; overflow: visible; }
 .viewfinder video, .camera video { width: 100%; max-height: 180px; object-fit: cover; }
+.viewfinder .toolbar { padding: 8px 10px 10px; }
 .reticle { pointer-events: none; position: absolute; inset: 18% 17%; border: 2px solid rgba(255,255,255,0.85); border-radius: 8px; }
 .camera .hint { color: #f7f3ea; padding: 6px 10px; margin: 0; font-size: 0.85rem; }
 .scan-toast { position: sticky; bottom: 76px; display: flex; justify-content: space-between; gap: 8px; align-items: center; background: #1e4636; color: white; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
@@ -348,10 +349,15 @@ footer {
   border-radius: 12px;
   overflow: hidden;
 }
+.camera.viewfinder { overflow: visible; }
 .camera video { width: 100%; max-height: 280px; object-fit: cover; }
 .camera-scan-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: 100%; }
 .camera-keep-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; white-space: nowrap; overflow-wrap: normal; }
 .scan-sync-wait { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.scan-submit { min-height: 48px; min-width: 48px; }
+.lookup-status { margin: 0 0 12px; }
+.lookup-help:focus { outline: 2px solid var(--forest); outline-offset: 2px; }
+.trade-price-input { min-height: 48px; font-size: 1.05rem; }
 
 .inbox-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; }
 .inquiry-row { width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 6px; border-bottom: 1px solid var(--line); cursor: pointer; min-height: 44px; }

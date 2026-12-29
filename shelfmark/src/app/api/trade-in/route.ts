@@ -6,6 +6,7 @@ import { intOrNull, json, readJson, text } from "@/lib/http";
 import { allocateCode, duplicateCap, flagWishlistMatches, matchWishlists, onHandCopies, writeLedger, yyyymm } from "@/lib/inventory";
 import { isValidIsbn13 } from "@/lib/isbn";
 import { safeCoverUrl } from "@/lib/lookup";
+import { TITLE_NOT_FOUND, tradeInLineBlocked } from "@/lib/trade-in-scan";
 import { quoteTradeInBatch, type TradeInBatchLine } from "@/lib/trade-in-batch";
 
 export const dynamic = "force-dynamic";
@@ -56,12 +57,12 @@ async function snapshotBatchLines(
     prepared.push({
       grade,
       category: parseCategory(line.buyback_category),
-      listCents: listCents ?? 1500,
+      listCents: listCents ?? 0,
       startingOnHand: await onHandCopies(storeId, isbn13, title, query),
       accepted: line.accepted !== false,
       isbn: isbn13 ?? "",
       title,
-      listPriceAssumed: line.list_price_assumed === true || listCents === null,
+      listPriceAssumed: line.list_price_assumed === true || listCents === null || listCents <= 0,
     });
   }
   return prepared;
@@ -111,10 +112,13 @@ export async function POST(request: Request) {
     }
 
     for (const line of lines) {
-      if (!text(line.title)) return json({ error: "Every trade-in line needs a title." }, 400);
+      if (!text(line.title) || text(line.title) === TITLE_NOT_FOUND) return json({ error: "Enter the title before accepting this book." }, 400);
       if (!parseGrade(line.condition_grade)) return json({ error: "Each line needs a valid condition grade." }, 400);
       const isbn = text(line.isbn_13);
       if (isbn && !isValidIsbn13(isbn)) return json({ error: "ISBN-13 check digit is not valid." }, 400);
+      if (line.accepted !== false && tradeInLineBlocked({ title: text(line.title), listPriceAssumed: line.list_price_assumed === true, listCents: intOrNull(line.list_cents) ?? 0 })) {
+        return json({ error: "Enter a list price before accepting a book with no found price." }, 400);
+      }
     }
 
     try {
