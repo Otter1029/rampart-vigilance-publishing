@@ -83,7 +83,9 @@ describe("live phase remediation", () => {
       }),
     }));
     expect(created.status).toBe(200);
-    const createdBody = await created.json() as { item: { id: string; qty_on_hand: number } };
+    const createdBody = await created.json() as { item: { id: string; qty_on_hand: number; title: string } };
+    expect(createdBody.item.title).toBe("Phase ISBN Book");
+    expect(`Saved ${createdBody.item.title}.`).toBe("Saved Phase ISBN Book.");
 
     const duplicate = await POST(new Request("http://127.0.0.1:43123/api/catalog?store=the-printed-page-ingram", {
       method: "POST",
