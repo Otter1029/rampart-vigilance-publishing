@@ -589,7 +589,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         {error ? <div className="banner">{error}</div> : null}
         {supportToast ? <div className="banner match" role="status">{supportToast}</div> : null}
         {boot?.viewer.stage === "preview" ? <div className="banner">Preview is read-only. Open the published app to save scans, trade-ins, and orders.</div> : null}
-        {offlineBanner ? <div className="banner">Offline — showing last saved data. Scans stay in the queue until Sync Now.</div> : null}
+        {offlineBanner ? <div className="banner">Offline — showing last saved data. Scans queue on this device and sync automatically when signal returns.</div> : null}
         {boot && screen === "floor" && quickStartOpen && setupOpen ? (
           <GuidedStoreSetup
             storeName={boot.store.display_name}
@@ -629,7 +629,7 @@ export function CypressboundApp({ initialScreen = "floor" }: { initialScreen?: S
         ) : null}
         {boot && (screen === "floor" || screen === "trade") ? <FundraiserCounterStrip storeQuery={storeQuery} onOpenCustomer={() => setCustomerOpen(true)} /> : null}
         {boot && screen === "floor" && floorNotice ? <div className="banner" role="status">{floorNotice}</div> : null}
-        {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={markFloorScan} onSaved={(item) => { setLabelItem(item); setLabelTick((value) => value + 1); setFloorNotice(`Saved ${item.title}.`); window.scrollTo({ top: 0, behavior: "smooth" }); }} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
+        {boot && screen === "floor" ? <FloorScreen storeId={boot.store.id} storeQuery={storeQuery} operator={boot.viewer.name} stats={boot.stats} onChanged={() => reload()} onError={setError} onScanned={markFloorScan} onSaved={(item) => { setLabelItem(item); setLabelTick((value) => value + 1); setFloorNotice(`Saved ${item.title?.trim() || "item"}.`); window.scrollTo({ top: 0, behavior: "smooth" }); }} onShare={(kind, item) => { setSharePreset({ kind, item }); openScreen("share"); }} /> : null}
         {boot && screen === "floor" ? <BarcodeLabelCard storeQuery={storeQuery} focusItem={labelItem} refreshKey={labelTick} onError={setError} /> : null}
         {boot && screen === "floor" ? <NudgesPanel storeQuery={storeQuery} onError={setError} /> : null}
         {boot && screen === "trade" ? <TradeScreen storeQuery={storeQuery} storeName={boot.branding?.display_name || boot.store.display_name} receiptFooter={boot.branding?.receipt_footer || boot.store.address} onChanged={() => { markChecklist({ trade_in: true }); reload(); }} onError={setError} /> : null}
@@ -1333,7 +1333,7 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                   onBlur={(event) => {
                     const cents = Math.round(Number(event.currentTarget.value) * 100);
                     if (!line.isbn_13 || !Number.isFinite(cents) || cents <= 0) return;
-                    void api<{ data?: { suggested_resale_cents?: number; trade_in_credit_cents?: number; online_eligible?: boolean } }>(`/api/v1/staff/pricing/comps?${storeQuery}`, {
+                    void api<{ data?: { suggested_resale_cents?: number; trade_in_credit_cents?: number; online_eligible?: boolean; duplicate_cap_note?: string | null } }>(`/api/v1/staff/pricing/comps?${storeQuery}`, {
                       method: "POST",
                       body: JSON.stringify({ isbn: line.isbn_13, price_cents: cents, source: "manual", condition_grade: line.condition_grade, buyback_category: line.buyback_category, on_hand: line.onHand }),
                     }).then((payload) => {
@@ -1345,8 +1345,18 @@ function TradeScreen({ storeQuery, storeName, receiptFooter, onChanged, onError 
                         comp_price_cents: cents,
                         shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents,
                         creditCents: payload.data?.trade_in_credit_cents ?? row.creditCents,
+                        note: payload.data?.duplicate_cap_note || row.note,
                       } : row);
-                      void requote(next);
+                      void requote(next).then(() => {
+                        if (payload.data?.duplicate_cap_note) {
+                          setLines((current) => current.map((row, rowIndex) => rowIndex === index ? {
+                            ...row,
+                            note: payload.data?.duplicate_cap_note || row.note,
+                            shelfPriceCents: payload.data?.suggested_resale_cents ?? row.shelfPriceCents,
+                            stickerLabel: payload.data?.suggested_resale_cents ? `Market shelf from manual comp` : row.stickerLabel,
+                          } : row));
+                        }
+                      });
                     }).catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save that comp."));
                   }}
                 />
@@ -1688,7 +1698,7 @@ function SettingsScreen({ storeQuery, boot, onChanged, onError }: { storeQuery: 
         <button className={tab === "accounting" ? "active" : ""} type="button" role="tab" aria-selected={tab === "accounting"} onClick={() => setTab("accounting")}>Accounting</button>
       </div>
       {tab === "billing" ? <PlanBillingScreen storeQuery={storeQuery} onError={onError} /> : null}
-      {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} onError={onError} /> : null}
+      {tab === "locations" ? <MultiLocationScreen storeQuery={storeQuery} currentStoreId={boot.store.id} ownedStores={boot.stores.map((store) => ({ id: store.id, display_name: store.display_name }))} role={boot.role} onError={onError} /> : null}
       {tab === "payments" ? <PaymentsSettingsCard storeQuery={storeQuery} storeId={boot.store.id} role={boot.role} squareEnvironment={boot.square.environment} onError={onError} /> : null}
       {tab === "accounting" ? <AccountingExportScreen storeQuery={storeQuery} role={boot.role} onError={onError} /> : null}
       {tab === "store" ? (

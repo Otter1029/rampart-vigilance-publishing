@@ -2,6 +2,7 @@
 import { quoteBuyback, suggestCategory, type BuybackCategory, type UsedGrade } from "./buyback";
 import { sql, sqlOne, withTransaction, type SqlQuery } from "./db";
 import { csvEscape, formatMoney, toCsv } from "./money";
+import { suggestPriceWithModel } from "./pricing-model";
 
 export const MARKDOWN_BUCKETS = [90, 180, 365] as const;
 export type MarkdownBucket = (typeof MARKDOWN_BUCKETS)[number];
@@ -208,13 +209,14 @@ export async function refreshStoreIntelligence(storeId: string, actor: string): 
       if (item.item_type !== "book_used" || item.retail_price_cents === null) continue;
       const copies = await copiesOnHand(query, storeId, item);
       const comps = item.isbn_13
-        ? await query<{ price_cents: number | null }>(
-          `select price_cents from isbn_market_comps
+        ? await query<{ source: string; price_cents: number | null }>(
+          `select source, price_cents from isbn_market_comps
             where store_id = $1 and isbn13 = $2 and price_cents is not null and price_cents > 0`,
           [storeId, item.isbn_13],
         )
         : [];
-      const compMedian = medianCents(comps.map((row) => row.price_cents ?? 0));
+      const pricedComps = comps.filter((row): row is { source: string; price_cents: number } => Boolean(row.price_cents && row.price_cents > 0));
+      const compMedian = medianCents(pricedComps.map((row) => row.price_cents));
       const advice = adviseUsedBookPrice({
         title: item.title,
         currentPriceCents: item.retail_price_cents,
@@ -225,23 +227,38 @@ export async function refreshStoreIntelligence(storeId: string, actor: string): 
         grade: item.condition_grade,
         category: item.buyback_category || item.category,
       });
-      if (advice.suggested_cents === item.retail_price_cents && advice.flag === "BASELINE") continue;
+      const floor = priceFloorCents(marginFloor, item.cost_cents ?? 0);
+      const model = await suggestPriceWithModel(storeId, {
+        title: item.title,
+        condition: item.condition_grade,
+        currentPriceCents: item.retail_price_cents,
+        copies,
+        comps: pricedComps,
+        floorCents: floor,
+      });
+      const suggested = model?.suggested_cents ?? advice.suggested_cents;
+      const source = model ? "ai" : "rule-based";
+      const rationale = model
+        ? `AI suggestion. ${model.rationale}`
+        : `Rule-based suggestion. ${advice.rationale}`;
+      if (suggested === item.retail_price_cents && advice.flag === "BASELINE" && !model) continue;
       await query(
         `insert into pricing_recommendations (
           store_id, catalog_item_id, current_price_cents, suggested_cents, margin_floor_cents, buyback_cost_cents,
-          comp_median_cents, copies_on_hand, flag, rationale, status
-        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING')`,
+          comp_median_cents, copies_on_hand, flag, rationale, status, advice_source
+        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING',$11)`,
         [
           storeId,
           item.id,
           item.retail_price_cents,
-          advice.suggested_cents,
+          suggested,
           marginFloor,
           item.cost_cents ?? 0,
           compMedian,
           copies,
           advice.flag,
-          advice.rationale,
+          rationale,
+          source,
         ],
       );
       pricing += 1;

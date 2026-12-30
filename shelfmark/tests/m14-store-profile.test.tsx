@@ -111,6 +111,32 @@ describe("store profile and public about page", () => {
     expect(about).toContain("A quiet room of shelves for neighbors.");
     expect(about).toContain("610 Highway 39");
     expect(about).toContain("https://example.com");
+    await sql(
+      `update stores
+          set hours_json = $2::jsonb,
+              hours_text = $3
+        where slug = $1`,
+      [
+        STORE,
+        JSON.stringify({
+          mon: { open: false, start: "10:00", end: "17:00" },
+          tue: { open: true, start: "10:00", end: "17:00" },
+          wed: { open: true, start: "10:00", end: "17:00" },
+          thu: { open: true, start: "10:00", end: "17:00" },
+          fri: { open: true, start: "10:00", end: "17:00" },
+          sat: { open: true, start: "10:00", end: "17:00" },
+          sun: { open: false, start: "10:00", end: "17:00" },
+        }),
+        "Monday closed. Tuesday 10:00–17:00. Wednesday 10:00–17:00. Thursday 10:00–17:00. Friday 10:00–17:00. Saturday 10:00–17:00. Sunday closed",
+      ],
+    );
+    const hoursStorefront = renderToStaticMarkup(await StorefrontPage({ params: Promise.resolve({ storeSlug: STORE }) }));
+    const hoursAbout = renderToStaticMarkup(await StoreAboutPage({ params: Promise.resolve({ storeSlug: STORE }) }));
+    for (const line of ["Monday closed", "Tuesday 10:00–17:00", "Wednesday 10:00–17:00", "Thursday 10:00–17:00", "Friday 10:00–17:00", "Saturday 10:00–17:00", "Sunday closed"]) {
+      expect(hoursAbout).toContain(line);
+      expect(hoursStorefront).toContain(line);
+    }
+    expect(hoursStorefront).toContain("Visit");
     for (const html of [about, storefront]) {
       expect(html).not.toContain(OWNER_LOGIN_EMAIL);
       expect(html).not.toMatch(/employee record/i);

@@ -39,7 +39,11 @@ export function PublicStorefront({
       <section className="public-store-card">
         <h2>Visit</h2>
         <p>{profile.address}</p>
-        {hours.length ? <p>{hours[0]}</p> : null}
+        {hours.length ? (
+          <ul className="public-store-hours">
+            {hours.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        ) : null}
       </section>
       <PoweredByPill href={poweredByUrl} show={showPoweredBy} />
     </main>

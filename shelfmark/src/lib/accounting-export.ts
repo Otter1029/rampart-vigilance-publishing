@@ -15,6 +15,9 @@ export type AccountMap = {
   clearing_external_acct: string;
   clearing_cash_acct: string;
   processor_fee_expense_acct: string;
+  tax_rate_name: string;
+  tracking_name: string | null;
+  tracking_option: string | null;
 };
 
 export type JournalLine = {
@@ -69,7 +72,10 @@ export async function saveAccountMap(storeId: string, patch: Partial<AccountMap>
        clearing_external_acct = $10,
        clearing_cash_acct = $11,
        processor_fee_expense_acct = $12,
-       updated_by = $13,
+       tax_rate_name = $13,
+       tracking_name = $14,
+       tracking_option = $15,
+       updated_by = $16,
        updated_at = now()
      where store_id = $1`,
     [
@@ -85,6 +91,9 @@ export async function saveAccountMap(storeId: string, patch: Partial<AccountMap>
       next.clearing_external_acct,
       next.clearing_cash_acct,
       next.processor_fee_expense_acct,
+      next.tax_rate_name || "Tax Exempt",
+      next.tracking_name || null,
+      next.tracking_option || null,
       actor,
     ],
   );
@@ -101,6 +110,7 @@ export async function buildJournal(storeId: string, start: string, end: string):
   const lines: JournalLine[] = [];
 
   const payments = await sql<{
+    id: string;
     order_ref: string;
     provider: string;
     subtotal_cents: number;
@@ -110,7 +120,7 @@ export async function buildJournal(storeId: string, start: string, end: string):
     refunded_cents: number;
     status: string;
   }>(
-    `select order_ref, provider, subtotal_cents, tax_cents, total_cents, platform_fee_cents, refunded_cents, status
+    `select id, order_ref, provider, subtotal_cents, tax_cents, total_cents, platform_fee_cents, refunded_cents, status
        from payment_transactions
       where store_id = $1
         and created_at::date >= $2::date
@@ -120,21 +130,50 @@ export async function buildJournal(storeId: string, start: string, end: string):
   );
 
   for (const payment of payments) {
-    const net = payment.total_cents - payment.refunded_cents;
-    if (net <= 0) continue;
+    if (payment.total_cents <= 0) continue;
     const giftSale = payment.order_ref.startsWith("GC-");
-    add(lines, clearingAccount(map, payment.provider), net, 0, `${payment.provider} ${payment.order_ref}`);
+    add(lines, clearingAccount(map, payment.provider), payment.total_cents, 0, `${payment.provider} ${payment.order_ref}`);
     if (giftSale) {
-      add(lines, map.gift_card_liability_acct, 0, net, `Gift card liability ${payment.order_ref}`);
+      add(lines, map.gift_card_liability_acct, 0, payment.total_cents, `Gift card liability ${payment.order_ref}`);
     } else {
-      const tax = Math.min(payment.tax_cents, net);
-      const sales = net - tax;
+      const tax = Math.min(payment.tax_cents, payment.total_cents);
+      const sales = payment.total_cents - tax;
       add(lines, map.sales_revenue_acct, 0, sales, `Sales ${payment.order_ref}`);
       add(lines, map.sales_tax_payable_acct, 0, tax, `Sales tax ${payment.order_ref}`);
     }
-    if (payment.platform_fee_cents > 0 && payment.refunded_cents === 0) {
+    if (payment.platform_fee_cents > 0) {
       add(lines, map.processor_fee_expense_acct, payment.platform_fee_cents, 0, `Processor fee ${payment.order_ref}`);
       add(lines, clearingAccount(map, payment.provider), 0, payment.platform_fee_cents, `Processor fee clearing ${payment.order_ref}`);
+    }
+  }
+
+  const refunds = await sql<{
+    payment_id: string;
+    amount_cents: number;
+    order_ref: string;
+    provider: string;
+    tax_cents: number;
+    total_cents: number;
+  }>(
+    `select r.payment_id, r.amount_cents, p.order_ref, p.provider, p.tax_cents, p.total_cents
+       from payment_refund_requests r
+       join payment_transactions p on p.id = r.payment_id and p.store_id = r.store_id
+      where r.store_id = $1
+        and r.created_at::date >= $2::date
+        and r.created_at::date <= $3::date`,
+    [storeId, start, end],
+  );
+  for (const refund of refunds) {
+    if (refund.amount_cents <= 0 || refund.total_cents <= 0) continue;
+    const giftSale = refund.order_ref.startsWith("GC-");
+    add(lines, clearingAccount(map, refund.provider), 0, refund.amount_cents, `Refund ${refund.provider} ${refund.order_ref}`);
+    if (giftSale) {
+      add(lines, map.gift_card_liability_acct, refund.amount_cents, 0, `Gift card refund ${refund.order_ref}`);
+    } else {
+      const tax = Math.min(refund.tax_cents, Math.round((refund.tax_cents * refund.amount_cents) / refund.total_cents));
+      const sales = refund.amount_cents - tax;
+      add(lines, map.sales_revenue_acct, sales, 0, `Refund sales ${refund.order_ref}`);
+      add(lines, map.sales_tax_payable_acct, tax, 0, `Refund sales tax ${refund.order_ref}`);
     }
   }
 
@@ -209,27 +248,52 @@ function accountCode(account: string): string {
   return match?.[1] ?? account;
 }
 
+export function usDate(isoDate: string): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return isoDate;
+  return `${match[2]}/${match[3]}/${match[1]}`;
+}
+
 export function renderQboCsv(lines: JournalLine[], journalNo: string, journalDate: string): string {
+  const date = usDate(journalDate);
   return toCsv(
-    ["JournalNo", "JournalDate", "AccountName", "Debits", "Credits", "Description", "Name"],
+    ["Journal No.", "Journal Date", "Account Name", "Journal/Description", "Debits", "Credits", "Name"],
     lines.map((line) => [
       journalNo,
-      journalDate,
+      date,
       line.account,
+      line.description,
       line.debit_cents ? (line.debit_cents / 100).toFixed(2) : "",
       line.credit_cents ? (line.credit_cents / 100).toFixed(2) : "",
-      line.description,
       line.name,
     ]),
   );
 }
 
-export function renderXeroCsv(lines: JournalLine[], narration: string, journalDate: string): string {
+export function renderXeroCsv(
+  lines: JournalLine[],
+  narration: string,
+  journalDate: string,
+  options?: { taxRate?: string; trackingName?: string | null; trackingOption?: string | null },
+): string {
+  const date = usDate(journalDate);
+  const taxRate = options?.taxRate || "Tax Exempt";
+  const trackingName = options?.trackingName || "";
+  const trackingOption = options?.trackingOption || "";
   const rows: Array<Array<string | number>> = [];
-  for (const line of lines) {
+  lines.forEach((line, index) => {
     const amount = line.debit_cents ? line.debit_cents / 100 : -(line.credit_cents / 100);
-    rows.push([narration, journalDate, line.description, accountCode(line.account), "BAS Excluded", amount.toFixed(2), "", ""]);
-  }
+    rows.push([
+      index === 0 ? narration : "",
+      index === 0 ? date : "",
+      line.description,
+      accountCode(line.account),
+      taxRate,
+      amount.toFixed(2),
+      trackingName,
+      trackingOption,
+    ]);
+  });
   return toCsv(
     ["*Narration", "*Date", "Description", "*AccountCode", "*TaxRate", "*Amount", "TrackingName1", "TrackingOption1"],
     rows,

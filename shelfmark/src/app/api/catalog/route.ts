@@ -130,7 +130,7 @@ export async function POST(request: Request) {
 
     const cover = safeCoverUrl(text(body.cover_url));
     try {
-      const row = await sqlOne<{ id: string; qty_on_hand: number }>(
+      const row = await sqlOne<{ id: string; qty_on_hand: number; title: string }>(
         `insert into catalog_items (
           store_id, item_type, sku, isbn_13, isbn_10, upc, title, subtitle, author, publisher, publication_year, binding,
           cover_url, image_urls, category, condition_grade, buyback_category, shelf_section, shelf_bin, cost_cents, retail_price_cents,
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
           $13,$14,$15,$16,$17,$18,$19,$20,$21,
           $22,$23,$24,$25,$26,$27,$28,
           $29,$30,$31,false
-        ) returning id, qty_on_hand`,
+        ) returning *`,
         [
           session.store.id,
           itemType,
