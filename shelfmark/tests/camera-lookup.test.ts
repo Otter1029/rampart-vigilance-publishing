@@ -9,6 +9,7 @@ import { sql, sqlOne } from "../src/lib/db";
 import { CAMERA_HOLD_RELEASE_MS, ScanDispatcher } from "../src/lib/device-adapters/scan-dispatcher";
 import type { ScannerAdapter } from "../src/lib/device-adapters/scanner";
 
+
 const ISBN = "9780306809422";
 
 type ScanHandler = (event: { raw_barcode: string; source: "camera"; captured_at: string }) => void;
@@ -122,7 +123,7 @@ describe("floor camera panel", () => {
     host!.querySelector<HTMLButtonElement>("button.camera-toggle")!.click();
     await vi.waitFor(() => {
       expect(host?.textContent).toContain("Permission denied");
-      expect(host?.textContent).toContain("Type the ISBN or use a USB scanner.");
+      expect(host?.textContent).toContain("Scan from photo");
     });
   });
 
