@@ -3,7 +3,7 @@
 
 import { csrfFetch } from "@/lib/csrf-fetch";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createCameraScannerAdapter, type ScannerAdapter } from "@/lib/device-adapters/scanner";
+import { BookCameraScanner } from "@/components/BookCameraScanner";
 import { confirmScanFeedback } from "@/lib/device-adapters/haptics";
 import { ScanDispatcher } from "@/lib/device-adapters/scan-dispatcher";
 import {
@@ -67,8 +67,6 @@ export function FloorScanPanel({
   lookupNote?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const cameraHost = useRef<HTMLDivElement>(null);
-  const adapterRef = useRef<ScannerAdapter | null>(null);
   const dispatcher = useRef(new ScanDispatcher(800));
   const [code, setCode] = useState("");
   const [shelf, setShelf] = useState("TEX-01-A");
@@ -76,8 +74,6 @@ export function FloorScanPanel({
   const [queueOpen, setQueueOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [continuous, setContinuous] = useState(true);
-  const [torch, setTorch] = useState(false);
-  const [torchAvailable, setTorchAvailable] = useState(false);
   const [muted, setMuted] = useState(false);
   const [online, setOnline] = useState(true);
   const [rows, setRows] = useState<PendingScan[]>([]);
@@ -87,7 +83,6 @@ export function FloorScanPanel({
   const [vintageOpen, setVintageOpen] = useState(false);
   const [vintageTab, setVintageTab] = useState<"manual" | "isbn">("manual");
   const [vintage, setVintage] = useState({ title: "", author: "", price: "500", year: "", binding: "", hold: false, isbn: "" });
-  const [cameraError, setCameraError] = useState("");
   const [mode, setMode] = useState<"bay" | "lookup">("bay");
   const [rapid, setRapid] = useState(true);
   const [duplicateNote, setDuplicateNote] = useState("");
@@ -416,38 +411,7 @@ export function FloorScanPanel({
 
   useEffect(() => {
     if (!cameraOpen) return;
-    let cancelled = false;
-    setCameraError("");
     dispatcher.current.resetCameraHold();
-    void createCameraScannerAdapter().then(async (adapter) => {
-      if (cancelled) {
-        await adapter.stop();
-        return;
-      }
-      adapterRef.current = adapter;
-      const started = await adapter.start(cameraHost.current, (event) => {
-        void queueScanRef.current(event.raw_barcode, "camera");
-        if (!continuousRef.current) {
-          void adapter.stop();
-          setCameraOpen(false);
-        }
-      }, (error) => {
-        if (!cancelled) setCameraError(error.message.replace(/\.+$/, ""));
-      }, () => dispatcher.current.cameraMiss(Date.now()));
-      if (cancelled) {
-        await adapter.stop();
-        return;
-      }
-      if (started) {
-        setCameraError("");
-        setTorchAvailable(adapter.getCapabilities().torch);
-      }
-    });
-    return () => {
-      cancelled = true;
-      void adapterRef.current?.stop();
-      adapterRef.current = null;
-    };
   }, [cameraOpen]);
 
   const pending = pendingCount(rows);
@@ -552,23 +516,24 @@ export function FloorScanPanel({
         <button className="btn primary scan-submit" type="submit" disabled={mode === "lookup" && lookupBusy}>
           {mode === "lookup" ? (lookupBusy ? "Looking up…" : "Look Up") : "Add"}
         </button>
-        <button className="btn primary camera-toggle" type="button" onClick={() => { setCameraError(""); setCameraOpen((value) => !value); }}>{cameraOpen ? "Close camera" : "Camera Scan"}</button>
+        <button className="btn primary camera-toggle" type="button" onClick={() => { setCameraOpen((value) => !value); }}>{cameraOpen ? "Close camera" : "Camera Scan"}</button>
       </form>
       {mode === "lookup" && lookupBusy ? <p className="lookup-status" role="status">Looking up that code…</p> : null}
       {mode === "lookup" && lookupNote ? <p className="banner lookup-status" role="status">{lookupNote}</p> : null}
       <button className="btn" type="button" onClick={() => setVintageOpen(true)}>No Barcode / Vintage</button>
-      {cameraError ? <p className="banner">{cameraError.replace(/\.+$/, "")}. Type the ISBN or use a USB scanner.</p> : null}
       {cameraOpen ? (
-        <div className="camera viewfinder">
-          <div ref={cameraHost} />
-          <div className="reticle" aria-hidden="true" />
-          <p className="hint">Hold 5–8 in away · tilt glossy covers ~15° · cover 5-digit price add-on</p>
-          <div className="toolbar">
-            {torchAvailable ? <button className="btn" type="button" onClick={() => { const next = !torch; setTorch(next); void adapterRef.current?.setTorch(next); }}>Torch</button> : null}
-            <button className="btn" type="button" onClick={() => setContinuous((value) => !value)}>{continuous ? "Continuous" : "Single"}</button>
-            <button className="btn" type="button" onClick={() => setCameraOpen(false)}>Close</button>
-          </div>
-        </div>
+        <BookCameraScanner
+          onCode={(value) => {
+            void queueScanRef.current(value, "camera");
+            if (!continuousRef.current) setCameraOpen(false);
+          }}
+          extraControls={(
+            <>
+              <button className="btn" type="button" onClick={() => setContinuous((value) => !value)}>{continuous ? "Continuous" : "Single"}</button>
+              <button className="btn" type="button" onClick={() => setCameraOpen(false)}>Close</button>
+            </>
+          )}
+        />
       ) : null}
       {duplicateNote ? <p className="banner" role="status">{duplicateNote}</p> : null}
       {toast ? (
