@@ -1,0 +1,29 @@
+{
+  "name": "CypressBound",
+  "short_name": "CypressBound",
+  "description": "Floor tools for independent bookstores. Install free with Add to Home Screen. Native iOS and Android store builds remain held.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F2E8",
+  "theme_color": "#173B2D",
+  "icons": [
+    {
+      "src": "/icons/cypressbound.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/cypressbound-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/cypressbound-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

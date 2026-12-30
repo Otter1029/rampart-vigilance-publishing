@@ -1,0 +1,21 @@
+{
+  "name": "cypressbound-companion",
+  "version": "0.12.0",
+  "private": true,
+  "description": "CypressBound iOS and Android companion wrapper",
+  "scripts": {
+    "build": "npx cap sync",
+    "sync": "npx cap sync",
+    "ios": "npx cap sync ios && npx cap open ios",
+    "android": "npx cap sync android && npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/ios": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "typescript": "^5"
+  }
+}

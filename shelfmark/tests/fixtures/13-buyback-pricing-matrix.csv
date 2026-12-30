@@ -1,0 +1,145 @@
+Category,Condition,List_Price_Tier,List_Price_Basis_USD,Est_TPP_Shelf_Price_USD,Sticker_Tier,Store_Credit_Rate_Pct,Store_Credit_Payout_USD,Cash_Exception_Eligible,Cash_Rate_Pct,Cash_Payout_USD,Gross_Margin_After_Credit_USD,Gross_Margin_After_Cash_USD,Channel_Route
+Hill Country & Texas History,LN,$5,5.00,5.00,Blue ($5),30%,1.50,No - Credit Only,0%,0.00,3.50,N/A,In-Store Sticker
+Hill Country & Texas History,LN,$10,10.00,8.00,Purple ($8),30%,2.40,No - Credit Only,0%,0.00,5.60,N/A,In-Store Sticker
+Hill Country & Texas History,LN,$15,15.00,10.00,Pink ($10),30%,3.00,No - Credit Only,0%,0.00,7.00,N/A,In-Store Sticker
+Hill Country & Texas History,LN,$20,20.00,12.00,Special (>$10),30%,3.60,No - Credit Only,0%,0.00,8.40,N/A,In-Store / Online Check
+Hill Country & Texas History,LN,$25,25.00,15.00,Special (>$10),30%,4.50,Owner Approval ($25+ Comp),15%,2.25,10.50,12.75,In-Store / Online Check
+Hill Country & Texas History,LN,$30,30.00,18.00,Special (>$10),30%,5.40,Owner Approval ($25+ Comp),15%,2.70,12.60,15.30,In-Store / Online Check
+Hill Country & Texas History,LN,$40,40.00,22.00,Special (>$10),30%,6.60,Owner Approval ($25+ Comp),15%,3.30,15.40,18.70,In-Store / Online Check
+Hill Country & Texas History,LN,$50+,50.00,28.00,Special (>$10),30%,8.40,Owner Approval ($25+ Comp),15%,4.20,19.60,23.80,In-Store / Online Check
+Hill Country & Texas History,VG,$5,5.00,5.00,Blue ($5),30%,1.50,No - Credit Only,0%,0.00,3.50,N/A,In-Store Sticker
+Hill Country & Texas History,VG,$10,10.00,6.00,Teal ($6),30%,1.80,No - Credit Only,0%,0.00,4.20,N/A,In-Store Sticker
+Hill Country & Texas History,VG,$15,15.00,10.00,Pink ($10),30%,3.00,No - Credit Only,0%,0.00,7.00,N/A,In-Store Sticker
+Hill Country & Texas History,VG,$20,20.00,12.00,Special (>$10),30%,3.60,No - Credit Only,0%,0.00,8.40,N/A,In-Store / Online Check
+Hill Country & Texas History,VG,$25,25.00,14.00,Special (>$10),30%,4.20,Owner Approval ($25+ Comp),10%,1.40,9.80,12.60,In-Store / Online Check
+Hill Country & Texas History,VG,$30,30.00,16.00,Special (>$10),30%,4.80,Owner Approval ($25+ Comp),10%,1.60,11.20,14.40,In-Store / Online Check
+Hill Country & Texas History,VG,$40,40.00,20.00,Special (>$10),30%,6.00,Owner Approval ($25+ Comp),10%,2.00,14.00,18.00,In-Store / Online Check
+Hill Country & Texas History,VG,$50+,50.00,25.00,Special (>$10),30%,7.50,Owner Approval ($25+ Comp),10%,2.50,17.50,22.50,In-Store / Online Check
+Hill Country & Texas History,G,$5,5.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Hill Country & Texas History,G,$10,10.00,6.00,Teal ($6),25%,1.50,No - Credit Only,0%,0.00,4.50,N/A,In-Store Sticker
+Hill Country & Texas History,G,$15,15.00,8.00,Purple ($8),25%,2.00,No - Credit Only,0%,0.00,6.00,N/A,In-Store Sticker
+Hill Country & Texas History,G,$20,20.00,10.00,Pink ($10),25%,2.50,No - Credit Only,0%,0.00,7.50,N/A,In-Store / Online Check
+Hill Country & Texas History,G,$25,25.00,12.00,Special (>$10),25%,3.00,Owner Approval ($25+ Comp),10%,1.20,9.00,10.80,In-Store / Online Check
+Hill Country & Texas History,G,$30,30.00,14.00,Special (>$10),25%,3.50,Owner Approval ($25+ Comp),10%,1.40,10.50,12.60,In-Store / Online Check
+Hill Country & Texas History,G,$40,40.00,18.00,Special (>$10),25%,4.50,Owner Approval ($25+ Comp),10%,1.80,13.50,16.20,In-Store / Online Check
+Hill Country & Texas History,G,$50+,50.00,22.00,Special (>$10),25%,5.50,Owner Approval ($25+ Comp),10%,2.20,16.50,19.80,In-Store / Online Check
+Military & Veteran Nonfiction,LN,$5,5.00,4.00,Green ($4),30%,1.20,No - Credit Only,0%,0.00,2.80,N/A,In-Store Sticker
+Military & Veteran Nonfiction,LN,$10,10.00,6.00,Teal ($6),30%,1.80,No - Credit Only,0%,0.00,4.20,N/A,In-Store Sticker
+Military & Veteran Nonfiction,LN,$15,15.00,8.00,Purple ($8),30%,2.40,No - Credit Only,0%,0.00,5.60,N/A,In-Store Sticker
+Military & Veteran Nonfiction,LN,$20,20.00,10.00,Pink ($10),30%,3.00,No - Credit Only,0%,0.00,7.00,N/A,In-Store / Online Check
+Military & Veteran Nonfiction,LN,$25,25.00,12.00,Special (>$10),30%,3.60,Owner Approval ($25+ Comp),15%,1.80,8.40,10.20,In-Store / Online Check
+Military & Veteran Nonfiction,LN,$30,30.00,15.00,Special (>$10),30%,4.50,Owner Approval ($25+ Comp),15%,2.25,10.50,12.75,In-Store / Online Check
+Military & Veteran Nonfiction,LN,$40,40.00,18.00,Special (>$10),30%,5.40,Owner Approval ($25+ Comp),15%,2.70,12.60,15.30,In-Store / Online Check
+Military & Veteran Nonfiction,LN,$50+,50.00,24.00,Special (>$10),30%,7.20,Owner Approval ($25+ Comp),15%,3.60,16.80,20.40,In-Store / Online Check
+Military & Veteran Nonfiction,VG,$5,5.00,4.00,Green ($4),30%,1.20,No - Credit Only,0%,0.00,2.80,N/A,In-Store Sticker
+Military & Veteran Nonfiction,VG,$10,10.00,6.00,Teal ($6),30%,1.80,No - Credit Only,0%,0.00,4.20,N/A,In-Store Sticker
+Military & Veteran Nonfiction,VG,$15,15.00,8.00,Purple ($8),30%,2.40,No - Credit Only,0%,0.00,5.60,N/A,In-Store Sticker
+Military & Veteran Nonfiction,VG,$20,20.00,10.00,Pink ($10),30%,3.00,No - Credit Only,0%,0.00,7.00,N/A,In-Store / Online Check
+Military & Veteran Nonfiction,VG,$25,25.00,12.00,Special (>$10),30%,3.60,Owner Approval ($25+ Comp),10%,1.20,8.40,10.80,In-Store / Online Check
+Military & Veteran Nonfiction,VG,$30,30.00,14.00,Special (>$10),30%,4.20,Owner Approval ($25+ Comp),10%,1.40,9.80,12.60,In-Store / Online Check
+Military & Veteran Nonfiction,VG,$40,40.00,16.00,Special (>$10),30%,4.80,Owner Approval ($25+ Comp),10%,1.60,11.20,14.40,In-Store / Online Check
+Military & Veteran Nonfiction,VG,$50+,50.00,22.00,Special (>$10),30%,6.60,Owner Approval ($25+ Comp),10%,2.20,15.40,19.80,In-Store / Online Check
+Military & Veteran Nonfiction,G,$5,5.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Military & Veteran Nonfiction,G,$10,10.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store Sticker
+Military & Veteran Nonfiction,G,$15,15.00,6.00,Teal ($6),25%,1.50,No - Credit Only,0%,0.00,4.50,N/A,In-Store Sticker
+Military & Veteran Nonfiction,G,$20,20.00,8.00,Purple ($8),25%,2.00,No - Credit Only,0%,0.00,6.00,N/A,In-Store / Online Check
+Military & Veteran Nonfiction,G,$25,25.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),10%,1.00,7.50,9.00,In-Store / Online Check
+Military & Veteran Nonfiction,G,$30,30.00,12.00,Special (>$10),25%,3.00,Owner Approval ($25+ Comp),10%,1.20,9.00,10.80,In-Store / Online Check
+Military & Veteran Nonfiction,G,$40,40.00,14.00,Special (>$10),25%,3.50,Owner Approval ($25+ Comp),10%,1.40,10.50,12.60,In-Store / Online Check
+Military & Veteran Nonfiction,G,$50+,50.00,18.00,Special (>$10),25%,4.50,Owner Approval ($25+ Comp),10%,1.80,13.50,16.20,In-Store / Online Check
+Westerns,LN,$5,5.00,3.00,Yellow ($3),30%,0.90,No - Credit Only,0%,0.00,2.10,N/A,In-Store Sticker
+Westerns,LN,$10,10.00,4.00,Green ($4),30%,1.20,No - Credit Only,0%,0.00,2.80,N/A,In-Store Sticker
+Westerns,LN,$15,15.00,6.00,Teal ($6),30%,1.80,No - Credit Only,0%,0.00,4.20,N/A,In-Store Sticker
+Westerns,LN,$20,20.00,8.00,Purple ($8),30%,2.40,No - Credit Only,0%,0.00,5.60,N/A,In-Store / Online Check
+Westerns,LN,$25,25.00,10.00,Pink ($10),30%,3.00,Owner Approval ($25+ Comp),15%,1.50,7.00,8.50,Online Pull (AMZ/eBay)
+Westerns,LN,$30,30.00,12.00,Special (>$10),30%,3.60,Owner Approval ($25+ Comp),15%,1.80,8.40,10.20,Online Pull (AMZ/eBay)
+Westerns,LN,$40,40.00,14.00,Special (>$10),30%,4.20,Owner Approval ($25+ Comp),15%,2.10,9.80,11.90,Online Pull (AMZ/eBay)
+Westerns,LN,$50+,50.00,18.00,Special (>$10),30%,5.40,Owner Approval ($25+ Comp),15%,2.70,12.60,15.30,Online Pull (AMZ/eBay)
+Westerns,VG,$5,5.00,3.00,Yellow ($3),30%,0.90,No - Credit Only,0%,0.00,2.10,N/A,In-Store Sticker
+Westerns,VG,$10,10.00,4.00,Green ($4),30%,1.20,No - Credit Only,0%,0.00,2.80,N/A,In-Store Sticker
+Westerns,VG,$15,15.00,5.00,Blue ($5),30%,1.50,No - Credit Only,0%,0.00,3.50,N/A,In-Store Sticker
+Westerns,VG,$20,20.00,6.00,Teal ($6),30%,1.80,No - Credit Only,0%,0.00,4.20,N/A,In-Store / Online Check
+Westerns,VG,$25,25.00,8.00,Purple ($8),30%,2.40,Owner Approval ($25+ Comp),10%,0.80,5.60,7.20,Online Pull (AMZ/eBay)
+Westerns,VG,$30,30.00,10.00,Pink ($10),30%,3.00,Owner Approval ($25+ Comp),10%,1.00,7.00,9.00,Online Pull (AMZ/eBay)
+Westerns,VG,$40,40.00,12.00,Special (>$10),30%,3.60,Owner Approval ($25+ Comp),10%,1.20,8.40,10.80,Online Pull (AMZ/eBay)
+Westerns,VG,$50+,50.00,16.00,Special (>$10),30%,4.80,Owner Approval ($25+ Comp),10%,1.60,11.20,14.40,Online Pull (AMZ/eBay)
+Westerns,G,$5,5.00,2.00,Orange ($2),25%,0.50,No - Credit Only,0%,0.00,1.50,N/A,In-Store Sticker
+Westerns,G,$10,10.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Westerns,G,$15,15.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Westerns,G,$20,20.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store / Online Check
+Westerns,G,$25,25.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+Westerns,G,$30,30.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),10%,0.80,6.00,7.20,Online Pull (AMZ/eBay)
+Westerns,G,$40,40.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),10%,1.00,7.50,9.00,Online Pull (AMZ/eBay)
+Westerns,G,$50+,50.00,12.00,Special (>$10),25%,3.00,Owner Approval ($25+ Comp),10%,1.20,9.00,10.80,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",LN,$5,5.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",LN,$10,10.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",LN,$15,15.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",LN,$20,20.00,6.00,Teal ($6),25%,1.50,No - Credit Only,0%,0.00,4.50,N/A,In-Store / Online Check
+"Popular Fiction, Mystery & Sci-Fi",LN,$25,25.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),15%,1.20,6.00,6.80,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",LN,$30,30.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),15%,1.50,7.50,8.50,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",LN,$40,40.00,12.00,Special (>$10),25%,3.00,Owner Approval ($25+ Comp),15%,1.80,9.00,10.20,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",LN,$50+,50.00,15.00,Special (>$10),25%,3.75,Owner Approval ($25+ Comp),15%,2.25,11.25,12.75,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",VG,$5,5.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",VG,$10,10.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",VG,$15,15.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",VG,$20,20.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store / Online Check
+"Popular Fiction, Mystery & Sci-Fi",VG,$25,25.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",VG,$30,30.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),10%,0.80,6.00,7.20,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",VG,$40,40.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),10%,1.00,7.50,9.00,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",VG,$50+,50.00,12.00,Special (>$10),25%,3.00,Owner Approval ($25+ Comp),10%,1.20,9.00,10.80,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",G,$5,5.00,2.00,Orange ($2),25%,0.50,No - Credit Only,0%,0.00,1.50,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",G,$10,10.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",G,$15,15.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+"Popular Fiction, Mystery & Sci-Fi",G,$20,20.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store / Online Check
+"Popular Fiction, Mystery & Sci-Fi",G,$25,25.00,5.00,Blue ($5),25%,1.25,Owner Approval ($25+ Comp),10%,0.50,3.75,4.50,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",G,$30,30.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",G,$40,40.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),10%,0.80,6.00,7.20,Online Pull (AMZ/eBay)
+"Popular Fiction, Mystery & Sci-Fi",G,$50+,50.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),10%,1.00,7.50,9.00,Online Pull (AMZ/eBay)
+Classics & Literary Staples,LN,$5,5.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Classics & Literary Staples,LN,$10,10.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Classics & Literary Staples,LN,$15,15.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store Sticker
+Classics & Literary Staples,LN,$20,20.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store / Online Check
+Classics & Literary Staples,LN,$25,25.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),15%,0.90,4.50,5.10,Online Pull (AMZ/eBay)
+Classics & Literary Staples,LN,$30,30.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),15%,1.20,6.00,6.80,Online Pull (AMZ/eBay)
+Classics & Literary Staples,LN,$40,40.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),15%,1.50,7.50,8.50,Online Pull (AMZ/eBay)
+Classics & Literary Staples,LN,$50+,50.00,12.00,Special (>$10),25%,3.00,Owner Approval ($25+ Comp),15%,1.80,9.00,10.20,Online Pull (AMZ/eBay)
+Classics & Literary Staples,VG,$5,5.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Classics & Literary Staples,VG,$10,10.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Classics & Literary Staples,VG,$15,15.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Classics & Literary Staples,VG,$20,20.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store / Online Check
+Classics & Literary Staples,VG,$25,25.00,5.00,Blue ($5),25%,1.25,Owner Approval ($25+ Comp),10%,0.50,3.75,4.50,Online Pull (AMZ/eBay)
+Classics & Literary Staples,VG,$30,30.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+Classics & Literary Staples,VG,$40,40.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),10%,0.80,6.00,7.20,Online Pull (AMZ/eBay)
+Classics & Literary Staples,VG,$50+,50.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),10%,1.00,7.50,9.00,Online Pull (AMZ/eBay)
+Classics & Literary Staples,G,$5,5.00,2.00,Orange ($2),25%,0.50,No - Credit Only,0%,0.00,1.50,N/A,In-Store Sticker
+Classics & Literary Staples,G,$10,10.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Classics & Literary Staples,G,$15,15.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Classics & Literary Staples,G,$20,20.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store / Online Check
+Classics & Literary Staples,G,$25,25.00,4.00,Green ($4),25%,1.00,Owner Approval ($25+ Comp),10%,0.40,3.00,3.60,Online Pull (AMZ/eBay)
+Classics & Literary Staples,G,$30,30.00,5.00,Blue ($5),25%,1.25,Owner Approval ($25+ Comp),10%,0.50,3.75,4.50,Online Pull (AMZ/eBay)
+Classics & Literary Staples,G,$40,40.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+Classics & Literary Staples,G,$50+,50.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),10%,0.80,6.00,7.20,Online Pull (AMZ/eBay)
+Kids & YA,LN,$5,5.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Kids & YA,LN,$10,10.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Kids & YA,LN,$15,15.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Kids & YA,LN,$20,20.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store / Online Check
+Kids & YA,LN,$25,25.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),15%,0.90,4.50,5.10,Online Pull (AMZ/eBay)
+Kids & YA,LN,$30,30.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),15%,0.90,4.50,5.10,Online Pull (AMZ/eBay)
+Kids & YA,LN,$40,40.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),15%,1.20,6.00,6.80,Online Pull (AMZ/eBay)
+Kids & YA,LN,$50+,50.00,10.00,Pink ($10),25%,2.50,Owner Approval ($25+ Comp),15%,1.50,7.50,8.50,Online Pull (AMZ/eBay)
+Kids & YA,VG,$5,5.00,2.00,Orange ($2),25%,0.50,No - Credit Only,0%,0.00,1.50,N/A,In-Store Sticker
+Kids & YA,VG,$10,10.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Kids & YA,VG,$15,15.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store Sticker
+Kids & YA,VG,$20,20.00,5.00,Blue ($5),25%,1.25,No - Credit Only,0%,0.00,3.75,N/A,In-Store / Online Check
+Kids & YA,VG,$25,25.00,5.00,Blue ($5),25%,1.25,Owner Approval ($25+ Comp),10%,0.50,3.75,4.50,Online Pull (AMZ/eBay)
+Kids & YA,VG,$30,30.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+Kids & YA,VG,$40,40.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
+Kids & YA,VG,$50+,50.00,8.00,Purple ($8),25%,2.00,Owner Approval ($25+ Comp),10%,0.80,6.00,7.20,Online Pull (AMZ/eBay)
+Kids & YA,G,$5,5.00,2.00,Orange ($2),25%,0.50,No - Credit Only,0%,0.00,1.50,N/A,In-Store Sticker
+Kids & YA,G,$10,10.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Kids & YA,G,$15,15.00,3.00,Yellow ($3),25%,0.75,No - Credit Only,0%,0.00,2.25,N/A,In-Store Sticker
+Kids & YA,G,$20,20.00,4.00,Green ($4),25%,1.00,No - Credit Only,0%,0.00,3.00,N/A,In-Store / Online Check
+Kids & YA,G,$25,25.00,4.00,Green ($4),25%,1.00,Owner Approval ($25+ Comp),10%,0.40,3.00,3.60,Online Pull (AMZ/eBay)
+Kids & YA,G,$30,30.00,5.00,Blue ($5),25%,1.25,Owner Approval ($25+ Comp),10%,0.50,3.75,4.50,Online Pull (AMZ/eBay)
+Kids & YA,G,$40,40.00,5.00,Blue ($5),25%,1.25,Owner Approval ($25+ Comp),10%,0.50,3.75,4.50,Online Pull (AMZ/eBay)
+Kids & YA,G,$50+,50.00,6.00,Teal ($6),25%,1.50,Owner Approval ($25+ Comp),10%,0.60,4.50,5.40,Online Pull (AMZ/eBay)
