@@ -196,7 +196,8 @@ describe("P0 live fixes", () => {
       "thursday7854@aol.com",
     ]) {
       expect(canClaimFlagship(email)).toBe(true);
-      expect(canIdentityClaimFlagship({ email, kind: "person", appVisibility: "team", teamRole: "member" })).toBe(true);
+      expect(canIdentityClaimFlagship({ email, kind: "person", verified: true, emailVerified: true, appVisibility: "team", teamRole: "member" })).toBe(true);
+      expect(canIdentityClaimFlagship({ email, kind: "person", verified: true, emailVerified: false, appVisibility: "team", teamRole: "member" })).toBe(false);
     }
 
     expect(canIdentityClaimFlagship({

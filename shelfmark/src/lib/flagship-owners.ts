@@ -12,6 +12,8 @@ const DEFAULT_FLAGSHIP_OWNER_EMAILS = [
 export type FlagshipClaimIdentity = {
   email?: string | null;
   kind?: string | null;
+  verified?: boolean | null;
+  emailVerified?: boolean | null;
   appVisibility?: string | null;
   teamRole?: string | null;
 };
@@ -38,6 +40,7 @@ export function canIdentityClaimFlagship(
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   if (identity.kind && identity.kind !== "person") return false;
+  if (identity.verified !== true || identity.emailVerified !== true) return false;
   return canClaimFlagship(identity.email, env);
 }
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.

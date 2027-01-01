@@ -53,6 +53,8 @@ export type RequestIdentity = {
   stage: string;
   simulated: boolean;
   kind: string;
+  verified: boolean;
+  emailVerified: boolean;
   appVisibility?: string;
   teamRole?: string;
 };
@@ -237,6 +239,8 @@ function fromViewer(identity: VerifiedIdentity): RequestIdentity {
     stage: identity.stage,
     simulated: identity.simulated,
     kind: identity.kind,
+    verified: identity.verified,
+    emailVerified: identity.emailVerified,
     appVisibility: identity.appVisibility,
     teamRole: "teamRole" in identity ? identity.teamRole : undefined,
   };
@@ -254,6 +258,8 @@ export async function resolveRequestIdentity(request: Request): Promise<RequestI
       stage: "production",
       simulated: false,
       kind: "person",
+      verified: true,
+      emailVerified: true,
     };
   }
 

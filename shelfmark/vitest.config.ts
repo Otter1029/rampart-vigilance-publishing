@@ -9,6 +9,8 @@ export default defineConfig({
     env: {
       CYPRESSBOUND_PGLITE_DIR: "memory",
       CYPRESSBOUND_SINGLE_STORE_PILOT: "off",
+      CYPRESSBOUND_JWT_SECRET: "vitest-staff-jwt-secret",
+      CYPRESSBOUND_CUSTOMER_JWT_SECRET: "vitest-customer-jwt-secret",
     },
     exclude: ["**/node_modules/**", "**/e2e/**"],
   },

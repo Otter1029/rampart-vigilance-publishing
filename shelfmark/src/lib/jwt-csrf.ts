@@ -1,13 +1,9 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
 // Edge-safe JWT check for CSRF. Middleware cannot import node:crypto or the database.
 
-const LOCAL_DEV_JWT = "cypressbound-local-dev-jwt";
-
 export function csrfJwtSecret(): string | null {
   const fromEnv = process.env.CYPRESSBOUND_JWT_SECRET?.trim();
-  if (fromEnv) return fromEnv;
-  if (process.env.NODE_ENV === "production") return null;
-  return LOCAL_DEV_JWT;
+  return fromEnv || null;
 }
 
 function base64Url(bytes: ArrayBuffer): string {

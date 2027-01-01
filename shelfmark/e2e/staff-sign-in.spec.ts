@@ -1,10 +1,12 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-const OWNER_PASSWORD = "printed-page-owner";
-const OWNER_PASSWORD_NEXT = "printed-page-owner-2";
+const OWNER_PASSWORD = randomBytes(18).toString("base64url");
+const OWNER_PASSWORD_NEXT = randomBytes(18).toString("base64url");
+const CLERK_PASSWORD = randomBytes(18).toString("base64url");
 const ARTIFACTS = process.env.M14_E2E_ARTIFACTS || "/opt/cursor/artifacts/m14-auth-e2e";
 
 type Seed = {
@@ -210,7 +212,7 @@ test("clerk sets a password and a reused invite link fails", async ({ page }) =>
   expect(clerkInviteUrl).toContain("/reset-password?token=");
   await page.goto(clerkInviteUrl);
   await expect(page.getByRole("heading", { name: "Set your password" })).toBeVisible();
-  await page.getByLabel("New password", { exact: true }).fill("clerk-password-1");
+  await page.getByLabel("New password", { exact: true }).fill(CLERK_PASSWORD);
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(page.getByText("Password saved. You can sign in now.")).toBeVisible();
   await page.goto(clerkInviteUrl);
@@ -226,13 +228,13 @@ test("clerk cannot open staff management", async ({ page }) => {
   const token = new URL(invited.path ?? "", "http://127.0.0.1:43124").searchParams.get("token") ?? "";
   const saved = await page.request.post("/api/auth/reset-password", {
     headers: csrfHeaders(),
-    data: { token, password: "clerk-password-1" },
+    data: { token, password: CLERK_PASSWORD },
   });
   expect(saved.status()).toBe(200);
   await page.goto("/");
   await signOut(page);
   await openStaffSignIn(page);
-  await signIn(page, "clerk-scope-e2e@example.com", "clerk-password-1");
+  await signIn(page, "clerk-scope-e2e@example.com", CLERK_PASSWORD);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Store settings" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign-in" })).toBeVisible();
@@ -253,13 +255,13 @@ test("owner can turn off a clerk, switch with a PIN, and a stale clerk session i
   const token = new URL(invited.path ?? "", "http://127.0.0.1:43124").searchParams.get("token") ?? "";
   expect((await page.request.post("/api/auth/reset-password", {
     headers: csrfHeaders(),
-    data: { token, password: "clerk-password-1" },
+    data: { token, password: CLERK_PASSWORD },
   })).status()).toBe(200);
 
   await page.goto("/");
   await signOut(page);
   await openStaffSignIn(page);
-  await signIn(page, email, "clerk-password-1");
+  await signIn(page, email, CLERK_PASSWORD);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   const clerkCookies = await context.cookies();
   await signOut(page);
@@ -282,7 +284,7 @@ test("owner can turn off a clerk, switch with a PIN, and a stale clerk session i
 
   await signOut(page);
   await openStaffSignIn(page);
-  await signIn(page, email, "clerk-password-1");
+  await signIn(page, email, CLERK_PASSWORD);
   await expect(page.getByText("That email or password did not match.")).toBeVisible();
 
   const stale = await request.get(`/api/bootstrap?store=${data.store}`, {

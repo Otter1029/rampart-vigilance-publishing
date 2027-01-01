@@ -24,17 +24,14 @@ function b64url(value: Buffer | string): string {
 
 export async function jwtSecret(): Promise<string> {
   const secret = csrfJwtSecret();
-  if (!secret) throw new Error("CYPRESSBOUND_JWT_SECRET is required in production.");
+  if (!secret) throw new Error("CYPRESSBOUND_JWT_SECRET is required.");
   return secret;
 }
 
 export async function customerJwtSecret(): Promise<string> {
   const fromEnv = process.env.CYPRESSBOUND_CUSTOMER_JWT_SECRET?.trim();
   if (fromEnv) return fromEnv;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("CYPRESSBOUND_CUSTOMER_JWT_SECRET is required in production.");
-  }
-  return `${await jwtSecret()}:customer`;
+  throw new Error("CYPRESSBOUND_CUSTOMER_JWT_SECRET is required.");
 }
 
 export async function signAccessToken(sub: string, sid: string, now = Math.floor(Date.now() / 1000), stage = "production"): Promise<string> {

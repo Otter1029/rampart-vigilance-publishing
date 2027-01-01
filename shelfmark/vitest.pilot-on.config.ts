@@ -8,6 +8,8 @@ export default defineConfig({
     hookTimeout: 30000,
     env: {
       CYPRESSBOUND_PGLITE_DIR: "memory",
+      CYPRESSBOUND_JWT_SECRET: "vitest-staff-jwt-secret",
+      CYPRESSBOUND_CUSTOMER_JWT_SECRET: "vitest-customer-jwt-secret",
     },
     exclude: ["**/node_modules/**", "**/e2e/**"],
   },

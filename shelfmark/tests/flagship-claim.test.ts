@@ -71,15 +71,27 @@ describe("flagship owner claim lock", () => {
     expect(canIdentityClaimFlagship({
       email: "Thursday7854@aol.com",
       kind: "person",
+      verified: true,
+      emailVerified: true,
       appVisibility: "team",
       teamRole: "member",
     })).toBe(true);
     expect(canIdentityClaimFlagship({
       email: "ThePrintedPageIngram@gmail.com",
       kind: "person",
+      verified: true,
+      emailVerified: true,
       appVisibility: "team",
       teamRole: "admin",
     })).toBe(true);
+    expect(canIdentityClaimFlagship({
+      email: "ThePrintedPageIngram@gmail.com",
+      kind: "person",
+      verified: true,
+      emailVerified: false,
+      appVisibility: "team",
+      teamRole: "admin",
+    })).toBe(false);
     expect(canIdentityClaimFlagship({
       email: "aaron@rampartvigilance.com",
       kind: "person",
@@ -91,6 +103,8 @@ describe("flagship owner claim lock", () => {
       kind: "person",
       appVisibility: "team",
       teamRole: "admin",
+      verified: true,
+      emailVerified: true,
     }, { NODE_ENV: "test", FLAGSHIP_OWNER_EMAILS: "dev@example.com" })).toBe(true);
   });
 

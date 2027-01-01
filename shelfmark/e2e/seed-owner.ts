@@ -1,4 +1,5 @@
 // © 2026 Rampart Vigilance Publishing LLC (TX SOS File #805847716). All rights reserved.
+import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ensureStoreReady } from "../src/lib/seed";
@@ -10,16 +11,16 @@ import { seedStoreBranding } from "../src/lib/branding";
 const STORE = "the-printed-page-ingram";
 const STORE_B = "other-books-e2e";
 const STORE_B_OWNER_EMAIL = "owner-b-e2e@example.com";
-const STORE_B_OWNER_PASSWORD = "store-b-owner-1";
+const STORE_B_OWNER_PASSWORD = randomBytes(18).toString("base64url");
 const CLERK_A_EMAIL = "clerk-a-e2e@example.com";
-const CLERK_A_PASSWORD = "clerk-a-password-1";
+const CLERK_A_PASSWORD = randomBytes(18).toString("base64url");
 const MANAGER_EMAIL = "manager-e2e@example.com";
-const MANAGER_PASSWORD = "manager-password-1";
+const MANAGER_PASSWORD = randomBytes(18).toString("base64url");
 const STORE_B_MANAGER_EMAIL = "manager-b-e2e@example.com";
-const STORE_B_MANAGER_PASSWORD = "store-b-manager-1";
+const STORE_B_MANAGER_PASSWORD = randomBytes(18).toString("base64url");
 const STORE_C = "third-books-e2e";
 const MULTI_OWNER_EMAIL = "owner-c-e2e@example.com";
-const MULTI_OWNER_PASSWORD = "store-c-owner-1";
+const MULTI_OWNER_PASSWORD = randomBytes(18).toString("base64url");
 const MULTI_OWNER_SUB = "staff:owner-c-e2e";
 const VIEWER_OWNER_EMAIL = "viewer-owner-e2e@example.com";
 const VIEWER_OWNER_SUB = "staff:viewer-owner-e2e";
